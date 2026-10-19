@@ -1,26 +1,159 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #0a1317;
+  --canvas: #ffffff;
+  --surface-soft: #f1f4f7;
+  
+  /* Meta Brand Tokens from DESIGN.md */
+  --meta-cobalt: #0064e0;
+  --meta-cobalt-deep: #0457cb;
+  --meta-cobalt-soft: #0091ff;
+  --meta-ink-button: #000000;
+  --meta-ink-deep: #0a1317;
+  --meta-ink: #1c1e21;
+  --meta-charcoal: #444950;
+  --meta-slate: #4b4c4f;
+  --meta-steel: #5d6c7b;
+  --meta-stone: #8595a4;
+  --meta-hairline: #ced0d4;
+  --meta-hairline-soft: #dee3e9;
+  
+  /* Semantic Tokens */
+  --meta-success: #31a24c;
+  --meta-warning: #f7b928;
+  --meta-critical: #e41e3f;
+  
+  --sidebar-width: 260px;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-canvas: var(--canvas);
+  --color-surface-soft: var(--surface-soft);
+  --color-cobalt: var(--meta-cobalt);
+  --color-cobalt-deep: var(--meta-cobalt-deep);
+  --color-ink-deep: var(--meta-ink-deep);
+  --color-ink: var(--meta-ink);
+  --color-charcoal: var(--meta-charcoal);
+  --color-steel: var(--meta-steel);
+  --color-hairline: var(--meta-hairline);
+  --color-hairline-soft: var(--meta-hairline-soft);
+  --color-success: var(--meta-success);
+  --color-warning: var(--meta-warning);
+  --color-critical: var(--meta-critical);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--meta-ink);
+  font-family: var(--font-sans, "Inter", system-ui, -apple-system, sans-serif);
+  letter-spacing: -0.011em;
+}
+
+/* Custom minimal scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #ced0d4;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #8595a4;
+}
+
+/* Meta Pill Button Signature */
+.btn-pill-primary {
+  background-color: var(--meta-ink-button);
+  color: #ffffff;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.875rem;
+  letter-spacing: -0.01em;
+  transition: all 0.15s ease-out;
+}
+.btn-pill-primary:hover {
+  background-color: var(--meta-charcoal);
+}
+
+.btn-pill-cobalt {
+  background-color: var(--meta-cobalt);
+  color: #ffffff;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.875rem;
+  letter-spacing: -0.01em;
+  transition: all 0.15s ease-out;
+}
+.btn-pill-cobalt:hover {
+  background-color: var(--meta-cobalt-deep);
+}
+
+.btn-pill-secondary {
+  background-color: transparent;
+  color: var(--meta-ink-deep);
+  border: 1.5px solid var(--meta-ink-deep);
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.875rem;
+  letter-spacing: -0.01em;
+  transition: all 0.15s ease-out;
+}
+.btn-pill-secondary:hover {
+  background-color: var(--surface-soft);
+}
+
+.btn-pill-ghost {
+  background-color: transparent;
+  color: var(--meta-steel);
+  border: 1px solid var(--meta-hairline);
+  border-radius: 9999px;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  transition: all 0.15s ease-out;
+}
+.btn-pill-ghost:hover {
+  background-color: var(--surface-soft);
+  color: var(--meta-ink-deep);
+  border-color: var(--meta-charcoal);
+}
+
+/* Card feature styling from DESIGN.md */
+.card-meta {
+  background-color: #ffffff;
+  border: 1px solid var(--meta-hairline-soft);
+  border-radius: 20px;
+  box-shadow: 0 1px 3px rgba(20, 22, 26, 0.04);
+}
+
+.card-meta-flat {
+  background-color: #ffffff;
+  border: 1px solid var(--meta-hairline-soft);
+  border-radius: 24px;
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out;
+}
+
+@media print {
+  .no-print { display: none !important; }
 }

@@ -1,0 +1,1133 @@
+"use client";
+
+import React, { useState, useEffect, useCallback, useMemo, Suspense } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  FolderArchive,
+  Building2,
+  Clock,
+  AlertTriangle,
+  PlusCircle,
+  Search,
+  RotateCcw,
+  Eye,
+  Pencil,
+  Trash2,
+  CheckCircle2,
+  XCircle,
+  FileText,
+  Download,
+  MapPin,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  X,
+  FileCheck,
+} from "lucide-react";
+import type {
+  ProjectDataWithDivision,
+  DashboardStats,
+} from "@/types";
+import { useUser } from "@/lib/UserContext";
+import { formatRupiah, formatTanggal, isDocumentComplete, countDocuments } from "@/lib/utils";
+
+// List of official 9 DPUPKP Divisions
+const DPUPKP_DIVISIONS = [
+  { id: 1, name: "Bidang Bina Marga (Jalan & Jembatan)", code: "BM" },
+  { id: 2, name: "Bidang Sumber Daya Air & Drainase", code: "SDA" },
+  { id: 3, name: "Bidang Perumahan & Kawasan Permukiman", code: "PKP" },
+  { id: 4, name: "Bidang Penataan Bangunan & Gedung Daerah", code: "PB" },
+  { id: 5, name: "Bidang Pengawasan & Regulasi Jasa Konstruksi", code: "WAS" },
+  { id: 6, name: "UPT Pengelolaan Air Limbah (PAL)", code: "UPT-PAL" },
+  { id: 7, name: "UPT Penerangan Jalan Umum (PJU)", code: "UPT-PJU" },
+  { id: 8, name: "UPT Rumah Susun Sederhana Sewa (Rusunawa)", code: "UPT-RUSUN" },
+  { id: 9, name: "Sekretariat DPUPKP Kota Yogyakarta", code: "SEKRETARIAT" },
+];
+
+function DashboardPageContent() {
+  const { user } = useUser();
+  const searchParams = useSearchParams();
+
+  // State Management
+  const [projects, setProjects] = useState<ProjectDataWithDivision[]>([]);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Filters State
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTahun, setSelectedTahun] = useState("");
+  const [selectedDivision, setSelectedDivision] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("");
+
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalCount, setTotalCount] = useState(0);
+
+  // Modal State
+  const [detailProject, setDetailProject] = useState<ProjectDataWithDivision | null>(null);
+  const [projectToDelete, setProjectToDelete] = useState<ProjectDataWithDivision | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [notification, setNotification] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  const isSuperAdmin = user?.role_id === 1;
+
+  // Auto-dismiss notification
+  useEffect(() => {
+    if (notification) {
+      const timer = setTimeout(() => setNotification(null), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [notification]);
+
+  // Fetch Dashboard Stats (Super Admin only)
+  const fetchStats = useCallback(async () => {
+    if (!isSuperAdmin) return;
+    try {
+      setStatsLoading(true);
+      const res = await fetch("/api/stats");
+      if (res.ok) {
+        const data = await res.json();
+        setStats(data);
+      }
+    } catch (err) {
+      console.error("Gagal memuat statistik:", err);
+    } finally {
+      setStatsLoading(false);
+    }
+  }, [isSuperAdmin]);
+
+  // Fetch Projects List with applied filters
+  const fetchProjects = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const params = new URLSearchParams();
+      if (searchQuery.trim()) params.set("search", searchQuery.trim());
+      if (selectedTahun) params.set("tahun", selectedTahun);
+      if (selectedDivision) params.set("division_id", selectedDivision);
+      if (selectedStatus) params.set("status", selectedStatus);
+      params.set("page", currentPage.toString());
+      params.set("limit", pageSize.toString());
+
+      const res = await fetch(`/api/projects?${params.toString()}`);
+      if (!res.ok) {
+        throw new Error("Gagal mengambil data proyek");
+      }
+
+      const json = await res.json();
+      const projectList: ProjectDataWithDivision[] =
+        json.projects || json.data || (Array.isArray(json) ? json : []);
+
+      setProjects(projectList);
+      setTotalCount(
+        json.total ?? json.pagination?.total ?? (Array.isArray(json) ? json.length : projectList.length)
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan saat memuat data";
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, [searchQuery, selectedTahun, selectedDivision, selectedStatus, currentPage, pageSize]);
+
+  // Initial load
+  useEffect(() => {
+    fetchProjects();
+  }, [fetchProjects]);
+
+  useEffect(() => {
+    if (isSuperAdmin) {
+      fetchStats();
+    }
+  }, [isSuperAdmin, fetchStats]);
+
+  // Handle Deletion
+  const handleDeleteConfirm = async () => {
+    if (!projectToDelete || !isSuperAdmin) return;
+    try {
+      setIsDeleting(true);
+      const res = await fetch(`/api/projects/${projectToDelete.id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || errorData.message || "Gagal menghapus arsip proyek");
+      }
+
+      setNotification({
+        type: "success",
+        message: `Arsip "${projectToDelete.kode_arsip}" berhasil dihapus dari sistem.`,
+      });
+      setProjectToDelete(null);
+
+      // Refresh list & stats
+      fetchProjects();
+      if (isSuperAdmin) fetchStats();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal menghapus data arsip";
+      setNotification({
+        type: "error",
+        message: msg,
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // Reset Filters
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setSelectedTahun("");
+    setSelectedDivision("");
+    setSelectedStatus("");
+    setCurrentPage(1);
+  };
+
+  // Can user edit this project
+  const canUserEdit = (projectDivisionId: number) => {
+    if (!user) return false;
+    if (user.role_id === 1) return true; // Super admin can edit anything
+    return user.division_id === projectDivisionId;
+  };
+
+  // Compute calculated stats fallback if /api/stats is not available
+  const computedStats = useMemo(() => {
+    if (stats) return stats;
+    const total_arsip = totalCount;
+    const belum_lengkap = projects.filter((p) => !isDocumentComplete(p)).length;
+    return {
+      total_arsip,
+      arsip_bidang_saya: total_arsip,
+      file_terbaru: projects.slice(0, 5).length,
+      dokumen_belum_lengkap: belum_lengkap,
+      arsip_per_bidang: [],
+      arsip_per_tahun: [],
+      status_dokumen: [],
+    };
+  }, [stats, totalCount, projects]);
+
+  // Total pages
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
+  return (
+    <div className="space-y-6">
+      {/* Toast Notification */}
+      {notification && (
+        <div
+          className={`flex items-center justify-between rounded-full border px-5 py-3 shadow-xs transition-all ${
+            notification.type === "success"
+              ? "border-[#bbf2c4] bg-[#eefbf0] text-[#1c7832]"
+              : "border-[#fca5a5] bg-[#fff0f2] text-[#e41e3f]"
+          }`}
+          role="alert"
+        >
+          <div className="flex items-center gap-2.5">
+            {notification.type === "success" ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#31a24c]" />
+            ) : (
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[#e41e3f]" />
+            )}
+            <p className="text-xs font-bold">{notification.message}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNotification(null)}
+            className="rounded-full p-1 text-[#5d6c7b] hover:bg-black/5"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* SUPER ADMIN ONLY: 4 Statistics Cards (Meta Design: Clean, Minimalist, White Canvas) */}
+      {isSuperAdmin && (
+        <div>
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-[#0a1317]">
+                Ringkasan Eksekutif Arsip
+              </h2>
+              <p className="text-xs text-[#5d6c7b]">
+                Statistik keseluruhan berkas proyek strategis DPUPKP Kota Yogyakarta
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                fetchStats();
+                fetchProjects();
+              }}
+              title="Perbarui Data"
+              className="flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-3.5 py-1.5 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] hover:text-[#0a1317] transition-colors"
+            >
+              <RotateCcw className={`h-3.5 w-3.5 ${statsLoading ? "animate-spin" : ""}`} />
+              <span>Muat Ulang</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Card 1: Total Arsip */}
+            <div className="rounded-[24px] border border-[#dee3e9] bg-white p-5 shadow-[0_1px_3px_rgba(20,22,26,0.04)]">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
+                    Total Arsip Proyek
+                  </p>
+                  <p className="mt-2 text-3xl font-extrabold text-[#0a1317] tracking-tight">
+                    {computedStats.total_arsip}
+                  </p>
+                  <p className="mt-1 text-xs text-[#8595a4]">Seluruh proyek terdata</p>
+                </div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f1f4f7] text-[#0a1317]">
+                  <FolderArchive className="h-5 w-5" />
+                </div>
+              </div>
+              <div className="mt-4 flex items-center gap-1.5 text-[11px] font-semibold text-[#0064e0]">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#0064e0]"></span>
+                <span>Basis Data Terpusat DPUPKP</span>
+              </div>
+            </div>
+
+            {/* Card 2: Arsip Bidang Saya */}
+            <div className="rounded-[24px] border border-[#dee3e9] bg-white p-5 shadow-[0_1px_3px_rgba(20,22,26,0.04)]">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
+                    Arsip Bidang Saya
+                  </p>
+                  <p className="mt-2 text-2xl font-extrabold text-[#0a1317] tracking-tight">
+                    Semua Bidang
+                  </p>
+                  <p className="mt-1 text-xs text-[#8595a4]">9 Unit Kerja / UPT</p>
+                </div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f1f4f7] text-[#0a1317]">
+                  <Building2 className="h-5 w-5" />
+                </div>
+              </div>
+              <div className="mt-4 flex items-center gap-1.5 text-[11px] font-semibold text-[#5d6c7b]">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#31a24c]"></span>
+                <span>Akses Penuh Seluruh Wilayah</span>
+              </div>
+            </div>
+
+            {/* Card 3: File Terbaru */}
+            <div className="rounded-[24px] border border-[#dee3e9] bg-white p-5 shadow-[0_1px_3px_rgba(20,22,26,0.04)]">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
+                    File Terbaru
+                  </p>
+                  <p className="mt-2 text-3xl font-extrabold text-[#0a1317] tracking-tight">
+                    {computedStats.file_terbaru}
+                  </p>
+                  <p className="mt-1 text-xs text-[#8595a4]">30 hari terakhir</p>
+                </div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f1f4f7] text-[#0a1317]">
+                  <Clock className="h-5 w-5" />
+                </div>
+              </div>
+              <div className="mt-4 flex items-center gap-1.5 text-[11px] font-semibold text-[#31a24c]">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#31a24c]"></span>
+                <span>Aktivitas Pengunggahan Aktif</span>
+              </div>
+            </div>
+
+            {/* Card 4: Dokumen Belum Lengkap */}
+            <div className="rounded-[24px] border border-[#dee3e9] bg-white p-5 shadow-[0_1px_3px_rgba(20,22,26,0.04)]">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
+                    Belum Lengkap
+                  </p>
+                  <p className="mt-2 text-3xl font-extrabold text-[#0a1317] tracking-tight">
+                    {computedStats.dokumen_belum_lengkap}
+                  </p>
+                  <p className="mt-1 text-xs text-[#8595a4]">Perlu tindak lanjut berkas</p>
+                </div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f1f4f7] text-[#0a1317]">
+                  <AlertTriangle className="h-5 w-5 text-[#f7b928]" />
+                </div>
+              </div>
+              <div className="mt-4 flex items-center gap-1.5 text-[11px] font-semibold text-[#a16207]">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#f7b928]"></span>
+                <span>Belum memenuhi 6 berkas</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* USER BIASA ONLY: Direct Section Header with RBAC Context (NO STATS/CHARTS) */}
+      {!isSuperAdmin && (
+        <div className="rounded-[24px] border border-[#dee3e9] bg-white p-6 shadow-[0_1px_3px_rgba(20,22,26,0.04)]">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-[#0a1317] px-3 py-1 text-xs font-bold text-white">
+                  {user?.division_code || "Unit Kerja"}
+                </span>
+                <h2 className="text-lg font-bold tracking-tight text-[#0a1317]">
+                  Data Arsip Proyek - Semua Bidang
+                </h2>
+              </div>
+              <p className="mt-1.5 text-xs text-[#5d6c7b]">
+                Anda masuk sebagai staf unit{" "}
+                <span className="font-bold text-[#0a1317]">
+                  {user?.division_name || "DPUPKP"}
+                </span>
+                . Anda dapat meninjau dan mengunduh seluruh arsip DPUPKP, serta mengelola (tambah /
+                edit) data proyek unit kerja Anda.
+              </p>
+            </div>
+            <Link
+              href="/dashboard/tambah"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0064e0] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#0457cb] transition-colors shrink-0"
+            >
+              <PlusCircle className="h-4 w-4" />
+              <span>Tambah Arsip Baru</span>
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Main Data Table Section (Meta Design Language: Rounded 24px, White Canvas, Hairline Borders) */}
+      <div className="rounded-[24px] border border-[#dee3e9] bg-white shadow-[0_1px_3px_rgba(20,22,26,0.04)] overflow-hidden">
+        {/* Table Top Toolbar */}
+        <div className="border-b border-[#dee3e9] p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            {/* Header info */}
+            <div>
+              <h3 className="text-sm font-bold text-[#0a1317] flex items-center gap-2">
+                <FileCheck className="h-4 w-4 text-[#0064e0]" />
+                <span>Daftar Arsip & Dokumen Proyek Strategis</span>
+                <span className="rounded-full bg-[#f1f4f7] px-2.5 py-0.5 text-xs font-bold text-[#5d6c7b] border border-[#dee3e9]">
+                  {totalCount} Proyek
+                </span>
+              </h3>
+              <p className="text-xs text-[#5d6c7b] mt-0.5">
+                Kelengkapan 6 dokumen wajib: SPK, SPMK, BA/BAST, SPEKTEK, RAB, dan As-Built Drawing
+              </p>
+            </div>
+
+            {/* Action buttons */}
+            <div className="flex items-center gap-2">
+              <Link
+                href="/dashboard/tambah"
+                className="inline-flex items-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#0457cb] transition-colors"
+              >
+                <PlusCircle className="h-4 w-4" />
+                <span>Tambah Arsip</span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                title="Reset Semua Filter"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-3.5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] hover:text-[#0a1317] transition-colors"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Reset Filter</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Filter Controls Bar (Search Pill & Pill Selects) */}
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
+            {/* Search input (search-pill token from DESIGN.md) */}
+            <div className="relative lg:col-span-4">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8595a4]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Cari kode, nama proyek, lokasi..."
+                className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] pl-10 pr-8 py-2 text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8595a4] hover:text-[#0a1317]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Filter Tahun */}
+            <div className="lg:col-span-2">
+              <select
+                value={selectedTahun}
+                onChange={(e) => {
+                  setSelectedTahun(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] px-4 py-2 text-xs font-medium text-[#1c1e21] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+              >
+                <option value="">Semua Tahun</option>
+                <option value="2026">Tahun 2026</option>
+                <option value="2025">Tahun 2025</option>
+                <option value="2024">Tahun 2024</option>
+                <option value="2023">Tahun 2023</option>
+                <option value="2022">Tahun 2022</option>
+              </select>
+            </div>
+
+            {/* Filter Bidang / Divisi */}
+            <div className="lg:col-span-4">
+              <select
+                value={selectedDivision}
+                onChange={(e) => {
+                  setSelectedDivision(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] px-4 py-2 text-xs font-medium text-[#1c1e21] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+              >
+                <option value="">Semua Bidang / UPT / Unit</option>
+                {DPUPKP_DIVISIONS.map((div) => (
+                  <option key={div.id} value={div.id.toString()}>
+                    [{div.code}] {div.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Filter Status Dokumen */}
+            <div className="lg:col-span-2">
+              <select
+                value={selectedStatus}
+                onChange={(e) => {
+                  setSelectedStatus(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] px-4 py-2 text-xs font-medium text-[#1c1e21] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+              >
+                <option value="">Semua Status</option>
+                <option value="lengkap">Lengkap (6/6 File)</option>
+                <option value="belum">Belum Lengkap (&lt; 6 File)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Table Content */}
+        <div className="table-container min-h-[350px]">
+          {loading ? (
+            <div className="flex h-64 flex-col items-center justify-center gap-3">
+              <Loader2 className="h-6 w-6 animate-spin text-[#0064e0]" />
+              <p className="text-xs font-medium text-[#5d6c7b]">Memuat data arsip proyek...</p>
+            </div>
+          ) : error ? (
+            <div className="flex h-64 flex-col items-center justify-center gap-2 p-6 text-center">
+              <AlertTriangle className="h-8 w-8 text-[#e41e3f]" />
+              <h4 className="text-sm font-bold text-[#0a1317]">Gagal Mengambil Data</h4>
+              <p className="max-w-md text-xs text-[#5d6c7b]">{error}</p>
+              <button
+                type="button"
+                onClick={fetchProjects}
+                className="mt-2 rounded-full bg-[#0a1317] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#444950]"
+              >
+                Coba Lagi
+              </button>
+            </div>
+          ) : projects.length === 0 ? (
+            <div className="flex h-64 flex-col items-center justify-center gap-3 p-6 text-center">
+              <FolderArchive className="h-10 w-10 text-[#ced0d4]" />
+              <div>
+                <p className="text-sm font-bold text-[#0a1317]">Tidak ada data arsip ditemukan</p>
+                <p className="text-xs text-[#8595a4] mt-0.5">
+                  Coba sesuaikan kata kunci pencarian atau ubah filter bidang dan status.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="rounded-full border border-[#dee3e9] bg-white px-4 py-1.5 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7]"
+              >
+                Atur Ulang Filter
+              </button>
+            </div>
+          ) : (
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#dee3e9] bg-[#f8fafc] text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
+                  <th scope="col" className="w-12 px-3 py-3.5 text-center">
+                    No
+                  </th>
+                  <th scope="col" className="px-3.5 py-3.5">
+                    Kode Arsip
+                  </th>
+                  <th scope="col" className="min-w-[200px] px-3.5 py-3.5">
+                    Nama Proyek
+                  </th>
+                  <th scope="col" className="px-3.5 py-3.5">
+                    Bidang
+                  </th>
+                  <th scope="col" className="px-3 py-3.5 text-center">
+                    Tahun
+                  </th>
+                  <th scope="col" className="min-w-[160px] px-3.5 py-3.5">
+                    Lokasi
+                  </th>
+                  <th scope="col" className="px-3.5 py-3.5 text-right whitespace-nowrap">
+                    Nilai Proyek
+                  </th>
+                  <th scope="col" className="px-3.5 py-3.5 text-center">
+                    Status Berkas
+                  </th>
+                  <th scope="col" className="w-28 px-3.5 py-3.5 text-center">
+                    Aksi
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#dee3e9] text-[#1c1e21]">
+                {projects.map((project, idx) => {
+                  const complete = isDocumentComplete(project);
+                  const docsCount = countDocuments(project);
+                  const rowNumber = (currentPage - 1) * pageSize + idx + 1;
+                  const canEdit = canUserEdit(project.division_id);
+
+                  return (
+                    <tr
+                      key={project.id}
+                      onClick={() => setDetailProject(project)}
+                      className="cursor-pointer transition-colors hover:bg-[#f8fafc] group"
+                    >
+                      {/* No */}
+                      <td className="px-3 py-3.5 text-center text-[#8595a4] font-medium">
+                        {rowNumber}
+                      </td>
+
+                      {/* Kode Arsip */}
+                      <td className="px-3.5 py-3.5 whitespace-nowrap">
+                        <span className="font-mono text-[11px] font-bold text-[#0a1317] bg-[#f1f4f7] px-2.5 py-1 rounded-full border border-[#dee3e9]">
+                          {project.kode_arsip}
+                        </span>
+                      </td>
+
+                      {/* Nama Proyek & Program */}
+                      <td className="px-3.5 py-3.5">
+                        <p className="font-bold text-[#0a1317] group-hover:text-[#0064e0] transition-colors line-clamp-2">
+                          {project.nama_proyek}
+                        </p>
+                        {project.sub_kegiatan && (
+                          <p className="mt-0.5 text-[11px] text-[#5d6c7b] line-clamp-1">
+                            {project.sub_kegiatan}
+                          </p>
+                        )}
+                      </td>
+
+                      {/* Bidang */}
+                      <td className="px-3.5 py-3.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="rounded-full bg-[#f1f4f7] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0a1317] border border-[#dee3e9] shrink-0">
+                            {project.division_code || `DIV-${project.division_id}`}
+                          </span>
+                          <span
+                            className="truncate text-[11px] text-[#5d6c7b] max-w-[140px]"
+                            title={project.division_name}
+                          >
+                            {project.division_name || "Bidang DPUPKP"}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Tahun */}
+                      <td className="px-3 py-3.5 text-center font-bold text-[#0a1317]">
+                        {project.tahun}
+                      </td>
+
+                      {/* Lokasi */}
+                      <td className="px-3.5 py-3.5">
+                        <div className="flex items-start gap-1 text-[11px] text-[#5d6c7b]">
+                          <MapPin className="h-3.5 w-3.5 text-[#8595a4] shrink-0 mt-0.5" />
+                          <span
+                            className="line-clamp-2 max-w-[180px]"
+                            title={project.lokasi}
+                          >
+                            {project.lokasi}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Nilai Proyek */}
+                      <td className="px-3.5 py-3.5 text-right whitespace-nowrap">
+                        <span className="font-mono font-bold text-[#0a1317]">
+                          {formatRupiah(project.nilai_proyek)}
+                        </span>
+                      </td>
+
+                      {/* Status (Pill Badges from DESIGN.md) */}
+                      <td className="px-3.5 py-3.5 text-center whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold border ${
+                            complete
+                              ? "bg-[#eefbf0] text-[#1c7832] border-[#bbf2c4]"
+                              : "bg-[#fffbeb] text-[#a16207] border-[#fef08a]"
+                          }`}
+                        >
+                          {complete ? (
+                            <CheckCircle2 className="h-3 w-3" />
+                          ) : (
+                            <AlertTriangle className="h-3 w-3" />
+                          )}
+                          <span>
+                            {complete ? "Lengkap" : `Belum (${docsCount.filled}/6)`}
+                          </span>
+                        </span>
+                      </td>
+
+                      {/* Aksi (Circular Icon Buttons from DESIGN.md) */}
+                      <td
+                        className="px-3.5 py-3.5 text-center whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-center justify-center gap-1.5">
+                          {/* Lihat Detail */}
+                          <button
+                            type="button"
+                            onClick={() => setDetailProject(project)}
+                            className="flex h-7 w-7 items-center justify-center rounded-full border border-[#dee3e9] text-[#444950] hover:bg-[#f1f4f7] hover:text-[#0a1317] hover:border-[#ced0d4] transition-colors"
+                            title="Lihat Detail & Berkas"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+
+                          {/* Edit - RBAC conditional */}
+                          {canEdit ? (
+                            <Link
+                              href={`/dashboard/${project.id}/edit`}
+                              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#dee3e9] text-[#0064e0] hover:bg-[#eff6ff] hover:border-[#bfdbfe] transition-colors"
+                              title="Ubah Data Proyek"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Link>
+                          ) : (
+                            <span
+                              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#dee3e9] text-[#ced0d4] cursor-not-allowed opacity-40"
+                              title="Hanya pemilik bidang atau Super Admin yang dapat mengedit"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </span>
+                          )}
+
+                          {/* Hapus - Super Admin only */}
+                          {isSuperAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setProjectToDelete(project)}
+                              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#dee3e9] text-[#e41e3f] hover:bg-[#fff0f2] hover:border-[#fca5a5] transition-colors"
+                              title="Hapus Data (Khusus Super Admin)"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* Pagination Bar */}
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-[#dee3e9] px-6 py-3.5 sm:flex-row bg-[#f8fafc]">
+          <div className="flex items-center gap-1.5 text-xs text-[#5d6c7b]">
+            <span>Menampilkan</span>
+            <span className="font-bold text-[#0a1317]">
+              {totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1}
+            </span>
+            <span>–</span>
+            <span className="font-bold text-[#0a1317]">
+              {Math.min(currentPage * pageSize, totalCount)}
+            </span>
+            <span>dari</span>
+            <span className="font-bold text-[#0a1317]">{totalCount}</span>
+            <span>arsip</span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {/* Per-page selector */}
+            <div className="flex items-center gap-1.5 text-xs text-[#5d6c7b]">
+              <span className="hidden sm:inline">Per halaman:</span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="rounded-full border border-[#dee3e9] bg-white px-3 py-1 text-xs font-semibold text-[#1c1e21] focus:outline-none"
+              >
+                <option value={10}>10</option>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+              </select>
+            </div>
+
+            {/* Pagination Controls */}
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                disabled={currentPage <= 1 || loading}
+                className="rounded-full border border-[#dee3e9] bg-white p-1.5 text-[#444950] hover:bg-[#f1f4f7] disabled:cursor-not-allowed disabled:opacity-30"
+                aria-label="Halaman Sebelumnya"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+
+              <div className="flex items-center px-2 text-xs font-bold text-[#0a1317]">
+                Hal {currentPage} / {totalPages}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                disabled={currentPage >= totalPages || loading}
+                className="rounded-full border border-[#dee3e9] bg-white p-1.5 text-[#444950] hover:bg-[#f1f4f7] disabled:cursor-not-allowed disabled:opacity-30"
+                aria-label="Halaman Selanjutnya"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* MODAL 1: Detail Proyek & Kelengkapan Berkas (Meta Design Language: Rounded 28px, Clean Minimalist) */}
+      {detailProject && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1317]/50 p-4 backdrop-blur-xs animate-fade-in"
+          onClick={() => setDetailProject(null)}
+        >
+          <div
+            className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-[28px] bg-white shadow-2xl overflow-hidden border border-[#dee3e9]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-[#dee3e9] bg-white px-6 py-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0a1317] text-white">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-[#0a1317] bg-[#f1f4f7] px-2.5 py-0.5 rounded-full border border-[#dee3e9]">
+                      {detailProject.kode_arsip}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${
+                        isDocumentComplete(detailProject)
+                          ? "bg-[#eefbf0] text-[#1c7832] border-[#bbf2c4]"
+                          : "bg-[#fffbeb] text-[#a16207] border-[#fef08a]"
+                      }`}
+                    >
+                      {isDocumentComplete(detailProject)
+                        ? "Dokumen Lengkap"
+                        : "Dokumen Belum Lengkap"}
+                    </span>
+                  </div>
+                  <h3 className="mt-1 text-base font-bold text-[#0a1317] line-clamp-1">
+                    {detailProject.nama_proyek}
+                  </h3>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDetailProject(null)}
+                className="rounded-full p-2 text-[#5d6c7b] hover:bg-[#f1f4f7] hover:text-[#0a1317]"
+                aria-label="Tutup"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-6 text-[#1c1e21] text-xs">
+              {/* Project Meta Grid */}
+              <div className="grid grid-cols-1 gap-4 rounded-[20px] border border-[#dee3e9] bg-[#f8fafc] p-5 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <span className="text-[11px] font-bold text-[#5d6c7b] uppercase tracking-wider">
+                    Tahun Anggaran
+                  </span>
+                  <p className="mt-0.5 text-sm font-bold text-[#0a1317]">
+                    {detailProject.tahun}
+                  </p>
+                </div>
+
+                <div>
+                  <span className="text-[11px] font-bold text-[#5d6c7b] uppercase tracking-wider">
+                    Bidang / Unit Kerja
+                  </span>
+                  <p className="mt-0.5 text-sm font-bold text-[#0a1317]">
+                    {detailProject.division_name || `Divisi ID ${detailProject.division_id}`}
+                  </p>
+                </div>
+
+                <div>
+                  <span className="text-[11px] font-bold text-[#5d6c7b] uppercase tracking-wider">
+                    Nilai Proyek
+                  </span>
+                  <p className="mt-0.5 font-mono text-sm font-extrabold text-[#0064e0]">
+                    {formatRupiah(detailProject.nilai_proyek)}
+                  </p>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <span className="text-[11px] font-bold text-[#5d6c7b] uppercase tracking-wider">
+                    Lokasi Pekerjaan
+                  </span>
+                  <p className="mt-0.5 text-xs text-[#0a1317] flex items-center gap-1.5 font-medium">
+                    <MapPin className="h-3.5 w-3.5 text-[#e41e3f] shrink-0" />
+                    <span>{detailProject.lokasi}</span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Hierarchy Info */}
+              <div className="space-y-2 border-t border-[#dee3e9] pt-5">
+                <h4 className="font-bold text-[11px] uppercase tracking-wider text-[#5d6c7b]">
+                  Struktur Program Kerja
+                </h4>
+                <div className="grid grid-cols-1 gap-2 rounded-[16px] bg-[#f8fafc] border border-[#dee3e9] p-4 text-[#444950]">
+                  <div>
+                    <span className="font-bold text-[#5d6c7b]">Program: </span>
+                    <span className="font-medium text-[#0a1317]">{detailProject.program || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="font-bold text-[#5d6c7b]">Kegiatan: </span>
+                    <span className="font-medium text-[#0a1317]">{detailProject.kegiatan || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="font-bold text-[#5d6c7b]">Sub Kegiatan: </span>
+                    <span className="font-medium text-[#0a1317]">
+                      {detailProject.sub_kegiatan || "—"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Deskripsi */}
+              {detailProject.deskripsi_singkat && (
+                <div className="space-y-1.5 border-t border-[#dee3e9] pt-5">
+                  <h4 className="font-bold text-[11px] uppercase tracking-wider text-[#5d6c7b]">
+                    Deskripsi Pekerjaan
+                  </h4>
+                  <p className="rounded-[16px] bg-[#f8fafc] border border-[#dee3e9] p-4 leading-relaxed text-[#444950]">
+                    {detailProject.deskripsi_singkat}
+                  </p>
+                </div>
+              )}
+
+              {/* Checklist 6 Dokumen Strategis */}
+              <div className="space-y-3 border-t border-[#dee3e9] pt-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="font-bold text-sm text-[#0a1317]">
+                      Kelengkapan 6 Berkas Arsip Wajib
+                    </h4>
+                    <p className="text-[11px] text-[#5d6c7b]">
+                      Seluruh berkas tersimpan aman dalam repositori terintegrasi DPUPKP
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#f1f4f7] px-3 py-1 text-xs font-bold text-[#0a1317] border border-[#dee3e9]">
+                    {countDocuments(detailProject).filled} dari 6 Terunggah
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {[
+                    {
+                      label: "1. Surat Perintah Kerja (SPK)",
+                      file: detailProject.file_spk,
+                    },
+                    {
+                      label: "2. Surat Perintah Mulai Kerja (SPMK)",
+                      file: detailProject.file_spmk,
+                    },
+                    {
+                      label: "3. Berita Acara (BAST / BA)",
+                      file: detailProject.file_ba,
+                    },
+                    {
+                      label: "4. Spesifikasi Teknis (SPEKTEK)",
+                      file: detailProject.file_spektek,
+                    },
+                    {
+                      label: "5. Rencana Anggaran Biaya (RAB)",
+                      file: detailProject.file_rab,
+                    },
+                    {
+                      label: "6. As-Built Drawing (Gambar Kerja)",
+                      file: detailProject.file_asb_drawing,
+                    },
+                  ].map((doc, idx) => {
+                    const hasFile = Boolean(doc.file);
+                    return (
+                      <div
+                        key={idx}
+                        className={`flex items-center justify-between rounded-[16px] border p-3.5 ${
+                          hasFile
+                            ? "border-[#bbf2c4] bg-[#eefbf0]/40"
+                            : "border-[#fef08a] bg-[#fffbeb]/40"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 overflow-hidden">
+                          {hasFile ? (
+                            <CheckCircle2 className="h-4 w-4 text-[#31a24c] shrink-0" />
+                          ) : (
+                            <XCircle className="h-4 w-4 text-[#f7b928] shrink-0" />
+                          )}
+                          <div className="overflow-hidden">
+                            <p className="font-bold text-[#0a1317] truncate text-[11px]">
+                              {doc.label}
+                            </p>
+                            <p className="text-[10px] text-[#5d6c7b] truncate">
+                              {hasFile ? doc.file : "Belum diunggah"}
+                            </p>
+                          </div>
+                        </div>
+
+                        {hasFile && doc.file && (
+                          <a
+                            href={doc.file}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#0a1317] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:bg-[#444950] shrink-0 transition-colors"
+                            title="Unduh / Buka Dokumen"
+                          >
+                            <Download className="h-3 w-3" />
+                            <span>Unduh</span>
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Upload Metadata */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#dee3e9] pt-4 text-[11px] text-[#5d6c7b]">
+                <span>
+                  Diunggah oleh:{" "}
+                  <strong className="text-[#0a1317]">
+                    {detailProject.uploader_name || `User ID ${detailProject.uploaded_by}`}
+                  </strong>
+                </span>
+                <span>
+                  Tanggal:{" "}
+                  <strong className="text-[#0a1317]">
+                    {formatTanggal(detailProject.uploaded_at)}
+                  </strong>
+                </span>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between border-t border-[#dee3e9] bg-[#f8fafc] px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setDetailProject(null)}
+                className="rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7]"
+              >
+                Tutup
+              </button>
+
+              {canUserEdit(detailProject.division_id) && (
+                <Link
+                  href={`/dashboard/${detailProject.id}/edit`}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0064e0] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#0457cb]"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>Ubah Data Arsip Ini</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: Delete Confirmation Modal (Super Admin Only) */}
+      {projectToDelete && isSuperAdmin && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1317]/50 p-4 backdrop-blur-xs animate-fade-in"
+          onClick={() => !isDeleting && setProjectToDelete(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-[28px] bg-white p-6 shadow-2xl border border-[#dee3e9]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fff0f2] text-[#e41e3f] border border-[#fca5a5]">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-base font-bold text-[#0a1317]">
+                  Konfirmasi Hapus Data Arsip
+                </h3>
+                <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
+                  Apakah Anda yakin ingin menghapus data arsip{" "}
+                  <strong className="text-[#0a1317] font-mono">
+                    {projectToDelete.kode_arsip}
+                  </strong>{" "}
+                  – <span className="font-semibold">{projectToDelete.nama_proyek}</span>?
+                </p>
+                <div className="mt-3 rounded-[14px] bg-[#fff0f2] border border-[#fca5a5] p-3 text-[11px] text-[#e41e3f] font-medium">
+                  Tindakan ini tidak dapat dibatalkan. Seluruh data proyek dan berkas terkait
+                  akan dihapus secara permanen.
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setProjectToDelete(null)}
+                disabled={isDeleting}
+                className="rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteConfirm}
+                disabled={isDeleting}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#e41e3f] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#b91c1c] disabled:opacity-50 transition-colors"
+              >
+                {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{isDeleting ? "Menghapus..." : "Ya, Hapus Data"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[300px] w-full items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-[#0a1317]" />
+        </div>
+      }
+    >
+      <DashboardPageContent />
+    </Suspense>
+  );
+}

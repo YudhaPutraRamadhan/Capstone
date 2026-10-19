@@ -1,0 +1,768 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useUser } from "@/lib/UserContext";
+import type { Division, Role } from "@/types";
+import {
+  Users,
+  UserPlus,
+  Edit2,
+  Shield,
+  Key,
+  X,
+  Check,
+  AlertCircle,
+  Loader2,
+  Search,
+  UserCheck,
+  ArrowLeft,
+  ShieldAlert,
+} from "lucide-react";
+
+interface UserItem {
+  id: number;
+  name: string;
+  username: string;
+  password?: string;
+  role_id: number;
+  role_name?: string;
+  division_id: number | null;
+  division_name?: string | null;
+  division_code?: string | null;
+}
+
+export default function UsersManagementPage() {
+  const { user } = useUser();
+
+  const [users, setUsers] = useState<UserItem[]>([]);
+  const [divisions, setDivisions] = useState<Division[]>([]);
+  const [roles, setRoles] = useState<Role[]>([
+    { id: 1, role_name: "Super Admin" },
+    { id: 2, role_name: "User Biasa" },
+  ]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Modal states
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
+  const [modalSubmitting, setModalSubmitting] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+
+  // Add form data
+  const [addForm, setAddForm] = useState({
+    name: "",
+    username: "",
+    password: "",
+    role_id: 2,
+    division_id: "",
+  });
+
+  // Edit form data
+  const [editForm, setEditForm] = useState({
+    name: "",
+    username: "",
+    password: "",
+    role_id: 2,
+    division_id: "",
+  });
+
+  // Fetch users and divisions
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      setErrorMessage(null);
+
+      // Fetch users
+      const usersRes = await fetch("/api/users");
+      if (usersRes.ok) {
+        const data = await usersRes.json();
+        const userList: UserItem[] = Array.isArray(data) ? data : data.users || [];
+        setUsers(userList);
+      } else {
+        throw new Error("Gagal memuat daftar pengguna sistem.");
+      }
+
+      // Fetch divisions
+      const divRes = await fetch("/api/divisions");
+      if (divRes.ok) {
+        const divData = await divRes.json();
+        const divList: Division[] = Array.isArray(divData) ? divData : divData.divisions || [];
+        setDivisions(divList);
+      }
+    } catch (err: unknown) {
+      console.error("Gagal memuat data pengguna:", err);
+      if (err instanceof Error) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage("Terjadi kesalahan saat memuat data.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  // Open Edit Modal
+  const handleOpenEdit = (userItem: UserItem) => {
+    setSelectedUser(userItem);
+    setEditForm({
+      name: userItem.name,
+      username: userItem.username,
+      password: "", // Leave blank if not changing
+      role_id: userItem.role_id,
+      division_id: userItem.division_id ? String(userItem.division_id) : "",
+    });
+    setModalError(null);
+    setIsEditModalOpen(true);
+  };
+
+  // Submit Add User
+  const handleAddSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalError(null);
+
+    if (!addForm.name.trim() || !addForm.username.trim() || !addForm.password.trim()) {
+      setModalError("Nama, username, dan password wajib diisi.");
+      return;
+    }
+
+    if (addForm.role_id === 2 && !addForm.division_id) {
+      setModalError("Pengguna dengan peran 'User Biasa' wajib memiliki penempatan divisi.");
+      return;
+    }
+
+    setModalSubmitting(true);
+    try {
+      const payload = {
+        name: addForm.name.trim(),
+        username: addForm.username.trim().toLowerCase(),
+        password: addForm.password.trim(),
+        role_id: Number(addForm.role_id),
+        division_id:
+          addForm.role_id === 1 ? null : addForm.division_id ? Number(addForm.division_id) : null,
+      };
+
+      const res = await fetch("/api/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Gagal menambahkan pengguna baru.");
+      }
+
+      setIsAddModalOpen(false);
+      setAddForm({
+        name: "",
+        username: "",
+        password: "",
+        role_id: 2,
+        division_id: "",
+      });
+      setSuccessMessage("Pengguna baru berhasil ditambahkan!");
+      setTimeout(() => setSuccessMessage(null), 4000);
+      fetchData();
+    } catch (err: unknown) {
+      console.error("Gagal menambahkan user:", err);
+      if (err instanceof Error) {
+        setModalError(err.message);
+      } else {
+        setModalError("Terjadi kesalahan saat menyimpan data pengguna.");
+      }
+    } finally {
+      setModalSubmitting(false);
+    }
+  };
+
+  // Submit Edit User
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedUser) return;
+    setModalError(null);
+
+    if (!editForm.name.trim() || !editForm.username.trim()) {
+      setModalError("Nama dan username wajib diisi.");
+      return;
+    }
+
+    if (editForm.role_id === 2 && !editForm.division_id) {
+      setModalError("Pengguna dengan peran 'User Biasa' wajib memiliki penempatan divisi.");
+      return;
+    }
+
+    setModalSubmitting(true);
+    try {
+      const payload: {
+        id: number;
+        name: string;
+        username: string;
+        role_id: number;
+        division_id: number | null;
+        password?: string;
+      } = {
+        id: selectedUser.id,
+        name: editForm.name.trim(),
+        username: editForm.username.trim().toLowerCase(),
+        role_id: Number(editForm.role_id),
+        division_id:
+          editForm.role_id === 1
+            ? null
+            : editForm.division_id
+            ? Number(editForm.division_id)
+            : null,
+      };
+
+      // Only include password if explicitly entered
+      if (editForm.password.trim()) {
+        payload.password = editForm.password.trim();
+      }
+
+      // Try PUT to /api/users/${id} first, fallback to /api/users
+      let res = await fetch(`/api/users/${selectedUser.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok && res.status === 404) {
+        res = await fetch("/api/users", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Gagal memperbarui data pengguna.");
+      }
+
+      setIsEditModalOpen(false);
+      setSelectedUser(null);
+      setSuccessMessage("Data pengguna berhasil diperbarui!");
+      setTimeout(() => setSuccessMessage(null), 4000);
+      fetchData();
+    } catch (err: unknown) {
+      console.error("Gagal update user:", err);
+      if (err instanceof Error) {
+        setModalError(err.message);
+      } else {
+        setModalError("Terjadi kesalahan saat memperbarui akun pengguna.");
+      }
+    } finally {
+      setModalSubmitting(false);
+    }
+  };
+
+  // RBAC check: Super Admin only
+  if (user && user.role_id !== 1) {
+    return (
+      <div className="max-w-xl mx-auto my-12 p-8 bg-white border border-red-200 rounded-2xl shadow-sm text-center space-y-5">
+        <div className="w-14 h-14 mx-auto rounded-full bg-red-50 text-red-600 flex items-center justify-center">
+          <ShieldAlert className="w-8 h-8" />
+        </div>
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Akses Terbatas (Super Admin)</h2>
+          <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+            Halaman Manajemen Pengguna hanya dapat diakses oleh akun dengan peran{" "}
+            <strong className="text-slate-900">Super Admin</strong>. Akun Anda saat ini
+            terdaftar sebagai <span className="font-semibold">{user.role_name}</span>.
+          </p>
+        </div>
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition shadow-sm"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Kembali ke Dashboard Arsip
+        </Link>
+      </div>
+    );
+  }
+
+  // Filter users by search
+  const filteredUsers = users.filter((u) => {
+    const q = searchQuery.toLowerCase();
+    const nameMatch = u.name.toLowerCase().includes(q);
+    const usernameMatch = u.username.toLowerCase().includes(q);
+    const divMatch = (u.division_name || "").toLowerCase().includes(q);
+    const roleMatch = (u.role_name || (u.role_id === 1 ? "Super Admin" : "User Biasa"))
+      .toLowerCase()
+      .includes(q);
+    return nameMatch || usernameMatch || divMatch || roleMatch;
+  });
+
+  return (
+    <div className="space-y-6 max-w-6xl mx-auto pb-12">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+        <div>
+          <div className="flex items-center gap-2 text-sm text-slate-500 mb-1">
+            <Link
+              href="/dashboard"
+              className="hover:text-blue-600 transition flex items-center gap-1"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Dashboard Arsip
+            </Link>
+            <span>/</span>
+            <span className="text-slate-800 font-medium">Manajemen Pengguna</span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
+            <Users className="w-7 h-7 text-blue-600" />
+            Manajemen Pengguna Sistem
+          </h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Kelola daftar akun petugas, peran wewenang (RBAC), penempatan bidang dinas, dan kata sandi akun DPUPKP.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setModalError(null);
+            setIsAddModalOpen(true);
+          }}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition shadow-sm"
+        >
+          <UserPlus className="w-4 h-4" />
+          <span>Tambah Pengguna</span>
+        </button>
+      </div>
+
+      {/* Notifications */}
+      {successMessage && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-sm flex items-center gap-2 animate-fade-in shadow-sm">
+          <Check className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+          <span>{successMessage}</span>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setErrorMessage(null)}
+            className="text-red-400 hover:text-red-600"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Filter and Search Bar */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div className="relative w-full sm:w-96">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari berdasarkan nama, username, bidang..."
+            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+          />
+        </div>
+
+        <div className="text-xs text-slate-500 flex items-center gap-1.5 self-end sm:self-center">
+          <UserCheck className="w-4 h-4 text-blue-600" />
+          <span>
+            Total terdaftar: <strong>{users.length}</strong> pengguna
+          </span>
+        </div>
+      </div>
+
+      {/* Users Table */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="flex flex-col items-center justify-center p-12 space-y-3">
+            <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+            <p className="text-sm text-slate-500">Memuat data pengguna...</p>
+          </div>
+        ) : filteredUsers.length === 0 ? (
+          <div className="p-12 text-center text-slate-500">
+            <Users className="w-12 h-12 mx-auto text-slate-300 mb-2" />
+            <p className="text-sm font-medium">Tidak ada data pengguna yang cocok.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-xs uppercase tracking-wider">
+                  <th className="py-3.5 px-4 w-12 text-center">No</th>
+                  <th className="py-3.5 px-4">Nama Lengkap</th>
+                  <th className="py-3.5 px-4">Username</th>
+                  <th className="py-3.5 px-4">Hak Akses (Role)</th>
+                  <th className="py-3.5 px-4">Penempatan Bidang / Divisi</th>
+                  <th className="py-3.5 px-4 text-center w-28">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredUsers.map((u, idx) => {
+                  const isSA = u.role_id === 1;
+                  return (
+                    <tr
+                      key={u.id}
+                      className="hover:bg-slate-50/70 transition-colors"
+                    >
+                      <td className="py-3.5 px-4 text-center text-xs text-slate-400 font-mono">
+                        {idx + 1}
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <div className="font-semibold text-slate-900">{u.name}</div>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <span className="font-mono text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
+                          {u.username}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                            isSA
+                              ? "bg-purple-50 text-purple-700 border border-purple-200"
+                              : "bg-blue-50 text-blue-700 border border-blue-200"
+                          }`}
+                        >
+                          <Shield className="w-3 h-3" />
+                          {isSA ? "Super Admin" : "User Biasa"}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 px-4 text-slate-700">
+                        {isSA ? (
+                          <span className="text-xs text-slate-400 italic">
+                            Semua Bidang (Akses Penuh)
+                          </span>
+                        ) : u.division_name ? (
+                          <div className="flex items-center gap-2">
+                            <span>{u.division_name}</span>
+                            {u.division_code && (
+                              <span className="text-[11px] font-mono font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
+                                {u.division_code}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-amber-600 font-medium">
+                            Belum ditentukan
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(u)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 rounded-lg text-xs font-semibold transition"
+                          title="Ubah data atau reset password"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Ubah</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Modal: Tambah Pengguna Baru */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-blue-50 text-blue-700 rounded-lg">
+                  <UserPlus className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-900">Tambah Pengguna Baru</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {modalError && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+                {modalError}
+              </div>
+            )}
+
+            <form onSubmit={handleAddSubmit} className="space-y-4 text-sm">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Nama Lengkap & Gelar <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={addForm.name}
+                  onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
+                  placeholder="Contoh: Ir. Bambang Nugroho, M.T."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Username <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={addForm.username}
+                    onChange={(e) => setAddForm({ ...addForm, username: e.target.value })}
+                    placeholder="bidang_jalan"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Kata Sandi <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={addForm.password}
+                    onChange={(e) => setAddForm({ ...addForm, password: e.target.value })}
+                    placeholder="Minimal 6 karakter"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Peran (Role) <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={addForm.role_id}
+                    onChange={(e) =>
+                      setAddForm({ ...addForm, role_id: Number(e.target.value) })
+                    }
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value={2}>User Biasa (Staf Bidang)</option>
+                    <option value={1}>Super Admin (Pengelola Penuh)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Penempatan Divisi {addForm.role_id === 2 && <span className="text-red-500">*</span>}
+                  </label>
+                  <select
+                    disabled={addForm.role_id === 1}
+                    value={addForm.division_id}
+                    onChange={(e) => setAddForm({ ...addForm, division_id: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
+                  >
+                    <option value="">-- Pilih Bidang / UPT --</option>
+                    {divisions.map((div) => (
+                      <option key={div.id} value={div.id}>
+                        {div.division_name} ({div.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={modalSubmitting}
+                  className="inline-flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold disabled:opacity-50"
+                >
+                  {modalSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <span>Simpan Pengguna</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Ubah Data Pengguna */}
+      {isEditModalOpen && selectedUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-blue-50 text-blue-700 rounded-lg">
+                  <Edit2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Ubah Data Pengguna</h3>
+                  <p className="text-xs text-slate-500 font-mono">ID #{selectedUser.id}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEditModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {modalError && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+                {modalError}
+              </div>
+            )}
+
+            <form onSubmit={handleEditSubmit} className="space-y-4 text-sm">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Nama Lengkap <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Username <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.username}
+                  onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Kata Sandi Baru (Opsional)
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={editForm.password}
+                    onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
+                    placeholder="Kosongkan jika tidak ingin mengubah sandi"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <Key className="w-4 h-4 text-slate-400 absolute right-3 top-2.5 pointer-events-none" />
+                </div>
+                <span className="text-[11px] text-slate-500 mt-1 block">
+                  Ketik kata sandi baru untuk mereset kata sandi akun ini.
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Peran (Role) <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={editForm.role_id}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, role_id: Number(e.target.value) })
+                    }
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value={2}>User Biasa (Staf Bidang)</option>
+                    <option value={1}>Super Admin (Pengelola Penuh)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Penempatan Bidang {editForm.role_id === 2 && <span className="text-red-500">*</span>}
+                  </label>
+                  <select
+                    disabled={editForm.role_id === 1}
+                    value={editForm.division_id}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, division_id: e.target.value })
+                    }
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
+                  >
+                    <option value="">-- Pilih Bidang / UPT --</option>
+                    {divisions.map((div) => (
+                      <option key={div.id} value={div.id}>
+                        {div.division_name} ({div.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsEditModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={modalSubmitting}
+                  className="inline-flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold disabled:opacity-50"
+                >
+                  {modalSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <span>Simpan Perubahan</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

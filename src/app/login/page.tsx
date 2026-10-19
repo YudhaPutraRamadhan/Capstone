@@ -1,0 +1,245 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Building2,
+  Lock,
+  User,
+  LogIn,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  ShieldCheck,
+  Check,
+  Loader2,
+} from "lucide-react";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!username.trim() || !password.trim()) {
+      setError("Silakan isi nama pengguna dan kata sandi.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          username: username.trim(),
+          password: password.trim(),
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setError(
+          data.error ||
+            data.message ||
+            "Nama pengguna atau kata sandi tidak valid. Silakan coba lagi."
+        );
+        setLoading(false);
+        return;
+      }
+
+      // Success - redirect to dashboard
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setError(
+        "Gagal terhubung ke server. Pastikan server aplikasi sedang berjalan."
+      );
+      setLoading(false);
+    }
+  };
+
+  const handleQuickFill = (u: string, p: string) => {
+    setUsername(u);
+    setPassword(p);
+    setError(null);
+  };
+
+  return (
+    <div className="min-h-screen w-full flex flex-col justify-between bg-[#f8fafc] text-[#1c1e21]">
+      {/* Subtle top hairline */}
+      <div className="h-1 w-full bg-[#0a1317]" />
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
+        <div className="w-full max-w-md bg-white rounded-[28px] border border-[#dee3e9] shadow-[0_4px_24px_rgba(20,22,26,0.06)] p-8 sm:p-10">
+          {/* Header Brand */}
+          <div className="flex flex-col items-center text-center">
+            <div className="w-14 h-14 rounded-full bg-[#0a1317] text-white flex items-center justify-center mb-4 shadow-sm">
+              <Building2 className="w-7 h-7" />
+            </div>
+
+            <span className="text-[11px] font-bold tracking-wider uppercase text-[#5d6c7b] bg-[#f1f4f7] px-3.5 py-1 rounded-full border border-[#dee3e9] mb-2.5">
+              Pemerintah Kota Yogyakarta
+            </span>
+
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#0a1317] tracking-tight">
+              Sistem Arsip Proyek
+            </h1>
+            <p className="text-xs text-[#5d6c7b] mt-1">
+              Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman
+            </p>
+          </div>
+
+          {/* Error Alert */}
+          {error && (
+            <div
+              className="mt-6 flex items-start gap-2.5 rounded-2xl bg-[#fff0f2] border border-[#fca5a5] p-3.5 text-xs text-[#e41e3f] animate-fade-in"
+              role="alert"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span className="leading-relaxed font-semibold">{error}</span>
+            </div>
+          )}
+
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            {/* Username Input */}
+            <div>
+              <label
+                htmlFor="username"
+                className="block text-xs font-bold text-[#0a1317] uppercase tracking-wider mb-1.5"
+              >
+                Nama Pengguna
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#8595a4]">
+                  <User className="w-4 h-4" />
+                </div>
+                <input
+                  id="username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Masukkan username akun"
+                  className="w-full pl-11 pr-4 py-2.5 text-xs rounded-full border border-[#dee3e9] bg-[#f1f4f7] text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* Password Input */}
+            <div>
+              <label
+                htmlFor="password"
+                className="block text-xs font-bold text-[#0a1317] uppercase tracking-wider mb-1.5"
+              >
+                Kata Sandi
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#8595a4]">
+                  <Lock className="w-4 h-4" />
+                </div>
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Masukkan kata sandi"
+                  className="w-full pl-11 pr-11 py-2.5 text-xs rounded-full border border-[#dee3e9] bg-[#f1f4f7] text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-0 right-0 pr-4 flex items-center text-[#8595a4] hover:text-[#0a1317]"
+                  tabIndex={-1}
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Submit Button (Meta button-primary: Black Pill) */}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full mt-2 flex items-center justify-center gap-2 rounded-full bg-[#0a1317] hover:bg-[#2c3036] text-white py-3 text-xs font-bold tracking-tight shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Memvalidasi Kredensial...</span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="w-4 h-4" />
+                  <span>Masuk ke Sistem</span>
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Quick Fill Section for Demonstrations */}
+          <div className="mt-8 pt-6 border-t border-[#dee3e9]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b] text-center mb-3">
+              Akses Cepat Pengujian (Demo)
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => handleQuickFill("superadmin", "admin123")}
+                className="flex flex-col items-center text-center p-3 rounded-[16px] border border-[#dee3e9] bg-[#f8fafc] hover:bg-[#f1f4f7] hover:border-[#ced0d4] transition-all cursor-pointer group"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#0a1317]">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#f7b928]" />
+                  <span>Super Admin</span>
+                </div>
+                <span className="text-[10px] text-[#5d6c7b] mt-0.5">
+                  superadmin / admin123
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleQuickFill("bidang_binamarga", "user123")}
+                className="flex flex-col items-center text-center p-3 rounded-[16px] border border-[#dee3e9] bg-[#f8fafc] hover:bg-[#f1f4f7] hover:border-[#ced0d4] transition-all cursor-pointer group"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#0a1317]">
+                  <Check className="w-3.5 h-3.5 text-[#31a24c]" />
+                  <span>User Biasa</span>
+                </div>
+                <span className="text-[10px] text-[#5d6c7b] mt-0.5">
+                  binamarga / user123
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Footer fine print */}
+      <footer className="py-4 text-center text-[11px] text-[#8595a4] border-t border-[#dee3e9]">
+        DPUPKP Kota Yogyakarta © 2026 • Sistem Digitalisasi Dokumen Berbasis RBAC
+      </footer>
+    </div>
+  );
+}

@@ -1,0 +1,20 @@
+import { NextResponse } from "next/server";
+import { clearSessionCookie } from "@/lib/auth";
+
+export async function POST() {
+  try {
+    const response = NextResponse.json({
+      message: "Logout berhasil",
+    });
+
+    response.headers.set("Set-Cookie", clearSessionCookie());
+
+    return response;
+  } catch (error) {
+    console.error("Logout error:", error);
+    return NextResponse.json(
+      { error: "Terjadi kesalahan pada server saat logout" },
+      { status: 500 }
+    );
+  }
+}
