@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Loader2 } from "lucide-react";
 
 export default function HomePage() {
   const router = useRouter();
-  const [checking, setChecking] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
@@ -31,10 +30,6 @@ export default function HomePage() {
       } catch {
         if (isMounted) {
           router.replace("/login");
-        }
-      } finally {
-        if (isMounted) {
-          setChecking(false);
         }
       }
     }

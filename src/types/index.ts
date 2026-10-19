@@ -14,9 +14,29 @@ export interface User {
   id: number;
   name: string;
   username: string;
+  /**
+   * Hash bcrypt dari kata sandi.
+   *
+   * Field ini TIDAK pernah dikirim ke browser. Seluruh query pada
+   * `/api/users` sengaja tidak memilih kolom ini.
+   */
   password: string;
   role_id: number;
   division_id: number | null;
+}
+
+/**
+ * Bentuk pengguna yang aman untuk dikirim ke klien.
+ */
+export interface UserPublic {
+  id: number;
+  name: string;
+  username: string;
+  role_id: number;
+  role_name: string;
+  division_id: number | null;
+  division_name: string | null;
+  division_code: string | null;
 }
 
 export interface SessionUser {

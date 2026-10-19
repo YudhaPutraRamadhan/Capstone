@@ -408,12 +408,18 @@ export default function TambahProyekPage() {
               <select
                 name="division_id"
                 required
-                disabled={!isSuperAdmin && !!user?.division_id}
+                disabled={
+                  loadingDivisions || (!isSuperAdmin && !!user?.division_id)
+                }
                 value={formData.division_id}
                 onChange={handleChange}
                 className="w-full px-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors disabled:bg-[#dee3e9]/50 disabled:text-[#8595a4] disabled:cursor-not-allowed"
               >
-                <option value="">-- Pilih Bidang / Divisi --</option>
+                <option value="">
+                  {loadingDivisions
+                    ? "-- Memuat daftar bidang... --"
+                    : "-- Pilih Bidang / Divisi --"}
+                </option>
                 {divisions.map((div) => (
                   <option key={div.id} value={div.id}>
                     {div.division_name} ({div.code})

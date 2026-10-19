@@ -7,7 +7,13 @@
 
 ## 1. Cara Menjalankan Aplikasi di Komputer / Laptop Demo
 
-Buka terminal di folder `d:\Capstone` (PowerShell / Command Prompt), lalu jalankan perintah berikut:
+Buka terminal di folder proyek (PowerShell / Command Prompt), lalu jalankan perintah berikut:
+
+### Persiapan Awal (sekali saja):
+```bash
+npm install          # pasang dependensi
+npm run db:seed      # bangun basis data + 10 akun + 12 arsip contoh
+```
 
 ### Mode Development (Direkomendasikan saat Demo):
 ```bash
@@ -22,11 +28,13 @@ npm run start
 ```
 Buka browser ke alamat: **`http://localhost:3000`**
 
+> **Catatan:** untuk mode produksi, salin `.env.example` menjadi `.env.local` lalu isi `SESSION_SECRET` dengan nilai acak minimal 32 karakter sebelum menjalankan `npm run build`.
+
 ---
 
 ## 2. Daftar Akun Pengguna untuk Demonstrasi
 
-Database lokal SQLite (`data/dpupkp.sqlite`) telah diisi lengkap dengan **10 akun pengguna** sesuai spesifikasi DPUPKP Kota Yogyakarta:
+Basis data lokal SQLite (`data/dpupkp.sqlite`) dapat dibangun dengan `npm run db:seed` dan telah diisi lengkap dengan **10 akun pengguna** sesuai spesifikasi DPUPKP Kota Yogyakarta. Seluruh kata sandi disimpan sebagai *hash bcrypt* (bukan teks biasa) sebagai penerapan prinsip keamanan data.
 
 | No | Tipe Peran (*Role*) | Unit Kerja / Bidang | Username | Password |
 | :-: | :--- | :--- | :--- | :--- |
@@ -99,7 +107,7 @@ Berikut adalah urutan presentasi yang terstruktur dan memikat:
    - Tahun: `2026`
    - Program, Kegiatan, Sub Kegiatan, Lokasi, Nilai Proyek (misal: Rp 1.500.000.000)
    - Nama Proyek: contoh `Peningkatan Jalan Malioboro Zona Selatan`
-3. Unggah lampiran berkas (bebas memilih file format PDF, DWG, XLSX, DOCX tanpa batasan ukuran).
+3. Unggah lampiran berkas (format PDF, DWG, XLSX, DOCX, dan format arsip lainnya yang relevan; tanpa batas ukuran praktis — bawaan 2 GB dan dapat dikonfigurasi).
 4. Klik **Simpan Arsip Proyek**. Data akan langsung tersimpan ke basis data SQLite dan muncul di tabel utama!
 
 ---
@@ -112,8 +120,15 @@ Berikut adalah urutan presentasi yang terstruktur dan memikat:
 2. **Implementasi RBAC Sesuai Regulasi:**
    - 10 pengguna representatif dari 5 Bidang, 3 UPT, 1 Sekretariat, dan 1 Super Admin.
    - Menghindari insiden penghapusan tidak disengaja (*human error*).
+   - Otorisasi ditegakkan di **lapisan server**, bukan sekadar menyembunyikan tombol di antarmuka — sehingga tidak dapat dilewati dengan memanipulasi tampilan.
 3. **Dukungan Audit & Pengecekan Integritas Daerah:**
-   - Pencarian berbasis tabel instan (dalam hitungan detik).
+   - Pencarian berbasis tabel instan (dalam hitungan detik) dengan *debounce* agar tetap responsif.
+   - Paginasi dilakukan di sisi server sehingga performa tetap baik pada data bertumbuh.
    - Indikator status kelengkapan dokumen (*Lengkap* vs *Belum Lengkap*) memudahkan identifikasi proyek yang belum melengkapi Berita Acara atau As-Built Drawing.
-4. **Teknologi Modern & Ringan:**
+4. **Keamanan Data yang Sesuai Prinsip *Defense in Depth*:**
+   - Kata sandi disimpan sebagai *hash bcrypt*, tidak pernah dikirim ke peramban.
+   - Sesi pengguna ditandatangani HMAC-SHA256 sehingga cookie tidak dapat dipalsukan.
+   - Dokumen arsip hanya dapat diunduh oleh pengguna yang telah login.
+   - Pembatasan laju login mencegah serangan *brute force*.
+5. **Teknologi Modern & Ringan:**
    - Menggunakan Next.js 16 (App Router), TypeScript, Tailwind CSS v4, Lucide Icons, dan SQLite lokal portable yang tidak memerlukan instalasi server database rumit saat demonstrasi offline.

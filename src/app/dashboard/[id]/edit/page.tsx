@@ -22,6 +22,7 @@ import {
   Edit3,
   RefreshCw,
   ShieldAlert,
+  Trash2,
 } from "lucide-react";
 
 interface FileState {
@@ -54,6 +55,10 @@ export default function EditProyekPage() {
   const [uploadProgress, setUploadProgress] = useState<string>("");
   const [divisions, setDivisions] = useState<Division[]>([]);
   const [unauthorized, setUnauthorized] = useState(false);
+  // Menandai bahwa data proyek berhasil dimuat dari server. Until flag ini
+  // bernilai true, form tidak boleh dikirim karena lampiran dokumen yang
+  // ada di server berisiko terhapus.
+  const [dataLoaded, setDataLoaded] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -89,6 +94,16 @@ export default function EditProyekPage() {
     asb_drawing: null,
   });
 
+  // Dokumen yang sudah tersimpan di server dan sengaja dilepas oleh pengguna
+  const [removedFiles, setRemovedFiles] = useState<Record<keyof FileState, boolean>>({
+    spk: false,
+    spmk: false,
+    ba: false,
+    spektek: false,
+    rab: false,
+    asb_drawing: false,
+  });
+
   // Load project data and divisions
   useEffect(() => {
     if (!id) return;
@@ -114,16 +129,27 @@ export default function EditProyekPage() {
         const projData = await projRes.json();
         const project: ProjectDataWithDivision = projData.project || projData;
 
-        // RBAC validation
-        if (user) {
-          const isSuperAdmin = user.role_id === 1;
-          const isOwnerDivision = user.division_id === project.division_id;
-          if (!isSuperAdmin && !isOwnerDivision) {
-            setUnauthorized(true);
-            setLoading(false);
-            return;
-          }
+        // RBAC validation — fail-closed.
+        // Bila sesi pengguna belum diketahui, hentikan pemuatan (tidak
+        // menampilkan form edit) alih-alih membiarkan form terbuka.
+        if (!user) {
+          setUnauthorized(true);
+          setLoading(false);
+          return;
         }
+
+        const isSuperAdmin = user.role_id === 1;
+        const isOwnerDivision = user.division_id === project.division_id;
+        if (!isSuperAdmin && !isOwnerDivision) {
+          setUnauthorized(true);
+          setLoading(false);
+          return;
+        }
+
+        // Tandai data berhasil dimuat. Tanpa penanda ini, form edit tetap
+        // bisa terkirim dengan lampiran dokumen kosong sehingga seluruh
+        // lampiran proyek terhapus.
+        setDataLoaded(true);
 
         // Populate fields
         setFormData({
@@ -183,6 +209,17 @@ export default function EditProyekPage() {
   // Handle new file selection
   const handleNewFileChange = (field: keyof FileState, file: File | null) => {
     setNewFiles((prev) => ({ ...prev, [field]: file }));
+    // Memilih berkas baru berarti lampiran lama tidak lagi ditandai untuk
+    // dilepas.
+    if (file) {
+      setRemovedFiles((prev) => ({ ...prev, [field]: false }));
+    }
+  };
+
+  // Handle pelepasan dokumen yang sudah tersimpan
+  const handleRemoveExistingFile = (field: keyof FileState) => {
+    setRemovedFiles((prev) => ({ ...prev, [field]: true }));
+    setNewFiles((prev) => ({ ...prev, [field]: null }));
   };
 
   // Upload single file helper
@@ -208,6 +245,16 @@ export default function EditProyekPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+
+    // Guard: data proyek harus benar-benar berhasil dimuat. Tanpa guard ini,
+    // lampiran dokumen di server akan terkirim sebagai `null` dan seluruh
+    // berkas proyek terhapus.
+    if (!dataLoaded) {
+      setErrorMessage(
+        "Data arsip belum berhasil dimuat. Silakan muat ulang halaman sebelum melakukan perubahan."
+      );
+      return;
+    }
 
     // Validation
     if (!formData.kode_arsip.trim()) {
@@ -257,11 +304,24 @@ export default function EditProyekPage() {
         ["asb_drawing", "file_asb_drawing"],
       ];
 
+      // Dokumen yang pengguna minta dilepas dikirim sebagai `null` sehingga
+      // tautan lampirannya dilepas dari basis data.
+      for (const [stateKey, payloadKey] of fileMap) {
+        if (removedFiles[stateKey]) {
+          finalFiles[payloadKey] = null;
+        }
+      }
+
       for (const [stateKey, payloadKey] of fileMap) {
         const newFile = newFiles[stateKey];
         if (newFile) {
           setUploadProgress(`Mengunggah berkas pengganti ${newFile.name}...`);
           const path = await uploadFile(newFile);
+          if (!path) {
+            throw new Error(
+              `Berkas ${newFile.name} gagal diunggah. Perubahan tidak disimpan.`
+            );
+          }
           finalFiles[payloadKey] = path;
         }
       }
@@ -701,6 +761,7 @@ export default function EditProyekPage() {
               const currentExisting = existingFiles[field.key];
               const newlySelected = newFiles[field.key];
               const existingFileName = currentExisting ? currentExisting.split("/").pop() : null;
+              const isRemoved = removedFiles[field.key];
 
               return (
                 <div
@@ -708,6 +769,8 @@ export default function EditProyekPage() {
                   className={`border rounded-xl p-4 transition-all ${
                     newlySelected
                       ? "bg-amber-50/40 border-amber-300"
+                      : isRemoved
+                      ? "bg-red-50/40 border-red-300"
                       : currentExisting
                       ? "bg-blue-50/20 border-slate-200"
                       : "bg-slate-50/50 border-dashed border-slate-300"
@@ -731,6 +794,11 @@ export default function EditProyekPage() {
                         <RefreshCw className="w-3 h-3" />
                         Akan Diganti
                       </span>
+                    ) : isRemoved ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded-full">
+                        <Trash2 className="w-3 h-3" />
+                        Akan Dilepas
+                      </span>
                     ) : currentExisting ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                         <CheckCircle2 className="w-3 h-3" />
@@ -747,20 +815,40 @@ export default function EditProyekPage() {
                   <div className="mt-3 space-y-2">
                     {/* Existing file info */}
                     {currentExisting && !newlySelected && (
-                      <div className="flex items-center justify-between p-2 bg-slate-100/70 rounded-lg text-xs">
-                        <div className="flex items-center gap-1.5 truncate text-slate-700 font-mono">
-                          <FileText className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+                      <div
+                        className={`flex items-center justify-between p-2 rounded-lg text-xs ${
+                          isRemoved
+                            ? "bg-red-50 border border-red-200"
+                            : "bg-slate-100/70"
+                        }`}
+                      >
+                        <div
+                          className={`flex items-center gap-1.5 truncate font-mono ${
+                            isRemoved ? "text-red-700 line-through" : "text-slate-700"
+                          }`}
+                        >
+                          <FileText className="w-3.5 h-3.5 flex-shrink-0" />
                           <span className="truncate">{existingFileName}</span>
                         </div>
-                        <a
-                          href={currentExisting}
-                          target="_blank"
-                          rel="noreferrer"
-                          download
-                          className="text-blue-600 hover:text-blue-800 font-medium flex-shrink-0 ml-2"
-                        >
-                          Lihat
-                        </a>
+                        <div className="flex items-center gap-3 flex-shrink-0 ml-2">
+                          <a
+                            href={currentExisting}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-blue-600 hover:text-blue-800 font-medium"
+                          >
+                            Lihat
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveExistingFile(field.key)}
+                            className="text-red-600 hover:text-red-800 font-medium inline-flex items-center gap-1"
+                            title="Lepas lampiran dokumen ini dari arsip"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Lepas
+                          </button>
+                        </div>
                       </div>
                     )}
 
@@ -798,6 +886,9 @@ export default function EditProyekPage() {
                           onChange={(e) => {
                             const file = e.target.files?.[0] || null;
                             handleNewFileChange(field.key, file);
+                            // Reset nilai input agar berkas yang sama dapat
+                            // dipilih kembali setelah dibatalkan.
+                            e.target.value = "";
                           }}
                         />
                       </label>

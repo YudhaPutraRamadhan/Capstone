@@ -19,6 +19,17 @@ export async function GET(request: Request) {
     const divisionId = searchParams.get("division_id");
     const status = searchParams.get("status")?.toLowerCase();
 
+    // Parameter paginasi (opsional). Bila tidak dikirim, seluruh data
+    // dikembalikan agar perilaku lama tetap kompatibel.
+    const pageParam = parseInt(searchParams.get("page") ?? "", 10);
+    const limitParam = parseInt(searchParams.get("limit") ?? "", 10);
+    const hasPagination = Number.isFinite(pageParam) || Number.isFinite(limitParam);
+    const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
+    const limit =
+      Number.isFinite(limitParam) && limitParam > 0
+        ? Math.min(limitParam, 100)
+        : 10;
+
     const db = getDb();
     const conditions: string[] = [];
     const params: (string | number)[] = [];
@@ -75,22 +86,53 @@ export async function GET(request: Request) {
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    const query = `
-      SELECT 
-        p.*,
-        d.division_name,
-        d.code AS division_code,
-        COALESCE(u.name, 'Sistem') AS uploader_name
+    const baseQuery = `
       FROM project_data p
       JOIN divisions d ON p.division_id = d.id
       LEFT JOIN users u ON p.uploaded_by = u.id
       ${whereClause}
+    `;
+
+    const selectQuery = `
+      SELECT
+        p.*,
+        d.division_name,
+        d.code AS division_code,
+        COALESCE(u.name, 'Sistem') AS uploader_name
+      ${baseQuery}
       ORDER BY p.id DESC
     `;
 
-    const projects = db.prepare(query).all(...params) as ProjectDataWithDivision[];
+    if (!hasPagination) {
+      // Tanpa parameter paginasi: kembalikan seluruh data (perilaku lama).
+      const projects = db.prepare(selectQuery).all(...params) as ProjectDataWithDivision[];
+      return NextResponse.json(projects);
+    }
 
-    return NextResponse.json(projects);
+    // Hitung total data yang cocok dengan filter.
+    const totalRow = db
+      .prepare(`SELECT COUNT(*) as count ${baseQuery}`)
+      .get(...params) as { count: number };
+    const total = totalRow?.count ?? 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
+    // Halaman di luar jangkauan — dikembalikan sebagai array kosong.
+    const safePage = Math.min(page, totalPages);
+    const safeOffset = (safePage - 1) * limit;
+
+    const projects = db
+      .prepare(`${selectQuery} LIMIT ? OFFSET ?`)
+      .all(...params, limit, safeOffset) as ProjectDataWithDivision[];
+
+    return NextResponse.json({
+      data: projects,
+      pagination: {
+        page: safePage,
+        limit,
+        total,
+        total_pages: totalPages,
+      },
+    });
   } catch (error) {
     console.error("Get projects error:", error);
     return NextResponse.json(

@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { createSessionCookie } from "@/lib/auth";
+import { verifyPassword } from "@/lib/password";
+import {
+  getBlockRemainingMs,
+  registerFailedLogin,
+  resetLoginAttempts,
+} from "@/lib/rateLimit";
 import type { SessionUser } from "@/types";
 
 interface UserRow {
@@ -15,6 +21,11 @@ interface UserRow {
   division_code: string | null;
 }
 
+/** Mengembalikan kunci rate limit untuk sebuah percobaan login. */
+function buildRateLimitKey(username: string, ip: string | null): string {
+  return `${ip ?? "unknown"}:${username.toLowerCase()}`;
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -27,17 +38,35 @@ export async function POST(request: Request) {
       );
     }
 
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+      request.headers.get("x-real-ip") ??
+      null;
+    const rateLimitKey = buildRateLimitKey(String(username), ip);
+
+    // 1. Cek apakah percobaan saat ini sedang diblokir.
+    const blockRemaining = getBlockRemainingMs(rateLimitKey);
+    if (blockRemaining > 0) {
+      const seconds = Math.ceil(blockRemaining / 1000);
+      return NextResponse.json(
+        {
+          error: `Terlalu banyak percobaan login. Silakan coba lagi dalam ${seconds} detik.`,
+        },
+        { status: 429 }
+      );
+    }
+
     const db = getDb();
     const stmt = db.prepare(`
-      SELECT 
-        u.id, 
-        u.name, 
-        u.username, 
-        u.password, 
-        u.role_id, 
-        r.role_name, 
-        u.division_id, 
-        d.division_name, 
+      SELECT
+        u.id,
+        u.name,
+        u.username,
+        u.password,
+        u.role_id,
+        r.role_name,
+        u.division_id,
+        d.division_name,
         d.code as division_code
       FROM users u
       JOIN roles r ON u.role_id = r.id
@@ -47,12 +76,27 @@ export async function POST(request: Request) {
 
     const user = stmt.get(username) as UserRow | undefined;
 
-    if (!user || user.password !== password) {
+    // 2. Verifikasi kata sandi sebagai hash bcrypt.
+    //    Password teks biasa pada basis data lama sudah dimigrasikan oleh
+    //    `scripts/migrate-passwords.mjs`; perbandingan di bawah tetap aman
+    //    bila ada baris yang belum termigrasi.
+    const passwordValid = user
+      ? await verifyPassword(String(password), user.password)
+      : false;
+
+    if (!user || !passwordValid) {
+      const delay = registerFailedLogin(rateLimitKey);
       return NextResponse.json(
-        { error: "Username atau password salah" },
+        {
+          error: "Username atau password salah",
+          ...(delay > 0 ? { retryAfterMs: delay } : {}),
+        },
         { status: 401 }
       );
     }
+
+    // 3. Login berhasil — bersihkan riwayat kegagalan.
+    resetLoginAttempts(rateLimitKey);
 
     const sessionUser: SessionUser = {
       id: user.id,

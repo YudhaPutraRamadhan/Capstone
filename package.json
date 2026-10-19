@@ -6,10 +6,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:seed": "node scripts/seed.mjs --force",
+    "db:migrate-passwords": "node scripts/migrate-passwords.mjs",
+    "test:security": "node scripts/test-security.mjs",
+    "test:pagination": "node scripts/test-pagination.mjs",
+    "test": "npm run test:security && npm run test:pagination"
   },
   "dependencies": {
     "@types/better-sqlite3": "^9.6.0",
+    "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.0.3",
     "lucide-react": "^1.58.0",
     "next": "16.4.2",

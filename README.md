@@ -441,6 +441,76 @@ Pengembangan sistem menggunakan pendekatan iteratif **Agile** melalui 5 tahapan 
 * **Pemodelan Visual:** PlantUML / Draw.io (Mermaid untuk diagram *flowchart* pada dokumen ini)
 * **Web Browser:** Google Chrome / Mozilla Firefox / Microsoft Edge
 
+### 3.4 Mekanisme Keamanan Sistem
+
+Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol di antarmuka, melainkan menerapkan arbitrator pada **lapisan server** secara berlapis (*defense in depth*). Berikut rincian mekanisme yang telah diterapkan:
+
+#### a. Autentikasi
+| Aspek | Implementasi |
+| :--- | :--- |
+| **Penyimpanan kata sandi** | Disimpan sebagai **hash bcrypt** (cost factor 10) — bukan teks biasa. Verifikasi menggunakan `bcrypt.compare` yang tahan *timing attack*. |
+| **Token sesi** | Berformat `<base64url(payload)>.<base64url(HMAC-SHA256)>`. Cookie `dpupkp_session` ditandatangani dengan kunci rahasia server, sehingga **tidak dapat dipalsukan** oleh pihak klien (termasuk dalam menaikkan `role_id` menjadi Super Admin). |
+| **Perbandingan tanda tangan** | Menggunakan `crypto.timingSafeEqual` agar tidak bocor melalui analisis *timing*. |
+| **Validasi payload** | Setiap field payload divalidasi secara *runtime* (bukan sekadar *cast* TypeScript), termasuk masa berlaku token (`exp`). |
+| **Proteksi cookie** | Atribut `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age` 7 hari, dan `Secure` otomatis aktif pada mode produksi. |
+| **Pembatasan laju (*rate limiting*)** | Percobaan login gagal diblokir sementara dengan jeda eksponensial (maks. 5 percobaan), mencegah serangan *brute force* maupun *credential stuffing*. |
+
+#### b. Otorisasi (RBAC)
+| Kewenangan | Penegakan di server |
+| :--- | :--- |
+| Menambah data | User Biasa terkunci pada `division_id` miliknya; percobaan menunjuk divisi lain ditolak `403`. |
+| Mengubah data | Hanya Super Admin atau pemilik divisi proyek (`canEditProject`). |
+| Menghapus data | Eksklusif Super Admin (`canDeleteProject`). |
+| Kelola pengguna | Eksklusif Super Admin pada seluruh *endpoint* `GET`/`POST`/`PUT`/`DELETE` `/api/users`. |
+| Melihat data | Terbuka lintas divisi (memenuai kebutuhan transparansi antar unit kerja). |
+
+#### c. Proteksi Data
+| Aspek | Implementasi |
+| :--- | :--- |
+| **Endpoint dokumen** | `/docs/[filename]` kini memerlukan sesi valid. Akses anonim akan dialihkan ke halaman login. |
+| **Penyimpanan berkas** | Dokumen disimpan di `data/uploads/` — **di luar** folder `public/`, sehingga tidak dapat disajikan sebagai aset statis tanpa pemeriksaan autentikasi. |
+| **Penyajian berkas** | Selalu sebagai lampiran (`Content-Disposition: attachment`) dengan header `X-Content-Type-Options: nosniff` dan `Content-Security-Policy: sandbox`, sehingga berkas aktif (`.html`, `.svg`, `.js`) tidak dapat dieksekusi pada *origin* aplikasi. |
+| **Allow-list format** | Unggahan dibatasi pada format dokumen yang relevan (PDF, XLSX, XLS, DOC, DOCX, DWG, DXF, PNG, JPG, JPEG, ZIP, RAR, 7Z). Format di luar daftar ditolak `400`. |
+| **Batas ukuran** | Bawaan 2 GB, dapat dikonfigurasi lewat `MAX_UPLOAD_BYTES`. Unggahan dialirkan ke disk (*streaming*) sehingga tidak membebani memori server. |
+| **Kebocoran kredensial** | Kolom `password` **tidak pernah** dipilih pada kueri `/api/users`, sehingga hash kata sandi tidak pernah dikirim ke peramban. |
+| **Perlindungan akun** | Pengguna tidak dapat menurunkan peran akunnya sendiri, dan sistem selalu menyisakan minimal satu akun Super Admin. |
+
+#### d. Ketahanan Sistem dan Pemeliharaan
+| Aspek | Implementasi |
+| :--- | :--- |
+| **Paginasi** | Dilakukan di sisi server (`LIMIT`/`OFFSET`) dengan penghitungan total, bukan di sisi klien, sehingga performa tetap baik pada data bertumbuh. |
+| **Basis data** | Tidak lagi disimpan di *version control*. Basis data dapat dibangun ulang sepenuhnya melalui `npm run db:seed`. |
+| **Uji otomatis** | `npm test` menjalankan 40 pengujian integrasi yang memverifikasi penolakan cookie palsuan, ausencia kebocoran kata sandi, proteksi dokumen, pembatasan format unggahan, *rate limiting*, otorisasi peran, dan kebenaran paginasi. |
+
+### 3.5 Cara Menjalankan Proyek
+
+```bash
+# 1. Pasang dependensi
+npm install
+
+# 2. Siapkan konfigurasi lingkungan (wajib diisi pada mode produksi)
+cp .env.example .env.local
+#    Lalu isi SESSION_SECRET dengan nilai acak minimal 32 karakter
+
+# 3. Bangun ulang basis data beserta data awal (10 akun + 12 arsip contoh)
+npm run db:seed
+
+# 4. Jalankan aplikasi
+npm run dev          # mode pengembangan — http://localhost:3000
+# npm run build && npm run start   # mode produksi
+```
+
+**Skrip pendukung yang tersedia:**
+
+| Perintah | Fungsi |
+| :--- | :--- |
+| `npm run db:seed` | Membangun ulang basis data SQLite beserta data awal (kata sandi di-*hash* dengan bcrypt). |
+| `npm run db:migrate-passwords` | Mengubah kata sandi lama yang masih plaintext menjadi hash bcrypt. |
+| `npm test` | Menjalankan seluruh pengujian integrasi yang memverifikasi penolakan cookie palsuan, ketiadaan kebocoran kata sandi, proteksi dokumen, pembatasan format unggahan, *rate limiting*, otorisasi peran, dan kebenaran paginasi. |
+| `npm run lint` | Pemeriksaan kualitas kode dengan ESLint. |
+
+> **Catatan demo:** kata sandi awal untuk seluruh akun tersimpan sebagai *seed* pada `scripts/seed-data.mjs` dalam bentuk teks biasa, lalu di-*hash* saat basis data dibangun. Pada lingkungan produksi, seluruh kata sandi wajib diganti.
+
 ---
 
 ## Rekapitulasi Logbook Pelaksanaan Capstone 1

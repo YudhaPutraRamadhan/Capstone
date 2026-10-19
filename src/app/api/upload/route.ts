@@ -2,6 +2,75 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import path from "path";
 import fs from "fs";
+import { Readable } from "stream";
+import { pipeline } from "stream/promises";
+import { createWriteStream } from "fs";
+
+/**
+ * Folder penyimpanan berkas unggahan.
+ *
+ * Berkas SENGAJA disimpan di luar folder `public/`. Folder `public/`
+ * disajikan Next.js sebagai aset statis secara langsung (melewati Route
+ * Handler), sehingga berkas di dalamnya tidak dapat diberi pemeriksaan
+ * autentikasi maupun penyajian `Content-Type` yang aman.
+ */
+export const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
+
+/**
+ * Batas ukuran unggahan dalam byte.
+ *
+ * Default 2 GB — cukup besar untuk dokumen infrastruktur (RAB, as-built
+ * drawing DWG) namun tetap mencegah penyalahgunakan. Dapat disesuaikan
+ * melalui environment variable `MAX_UPLOAD_BYTES`.
+ */
+const DEFAULT_MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
+
+function getMaxUploadBytes(): number {
+  const configured = Number(process.env.MAX_UPLOAD_BYTES);
+  if (Number.isFinite(configured) && configured > 0) {
+    return configured;
+  }
+  return DEFAULT_MAX_UPLOAD_BYTES;
+}
+
+/**
+ * Ekstensi berkas yang diizinkan.
+ *
+ *_whitelist_ ini mencegah unggahan berkas aktif (`.html`, `.svg`, `.js`)
+ * yang akan disajikan pada origin aplikasi dan berpotensi menjadi stored XSS.
+ */
+const ALLOWED_EXTENSIONS = new Set([
+  ".pdf",
+  ".xlsx",
+  ".xls",
+  ".doc",
+  ".docx",
+  ".dwg",
+  ".dxf",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".zip",
+  ".rar",
+  ".7z",
+]);
+
+/** Content-Type aman untuk setiap ekstensi yang diizinkan. */
+const CONTENT_TYPES: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".xls": "application/vnd.ms-excel",
+  ".doc": "application/msword",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".dwg": "application/acad",
+  ".dxf": "application/dxf",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".zip": "application/zip",
+  ".rar": "application/vnd.rar",
+  ".7z": "application/x-7z-compressed",
+};
 
 export async function POST(request: Request) {
   try {
@@ -30,19 +99,71 @@ export async function POST(request: Request) {
       );
     }
 
-    const uploadDir = path.join(process.cwd(), "public", "docs");
-    await fs.promises.mkdir(uploadDir, { recursive: true });
+    const maxBytes = getMaxUploadBytes();
+    if (file.size > maxBytes) {
+      return NextResponse.json(
+        {
+          error: `Ukuran berkas melebihi batas maksimum ${Math.floor(
+            maxBytes / (1024 * 1024 * 1024)
+          )} GB.`,
+        },
+        { status: 413 }
+      );
+    }
+
+    // Validasi ekstensi berdasarkan nama berkas asli.
+    const originalName = file.name;
+    const extension = path.extname(originalName).toLowerCase();
+
+    if (!ALLOWED_EXTENSIONS.has(extension)) {
+      return NextResponse.json(
+        {
+          error: `Format berkas "${extension || "tanpa ekstensi"}" tidak diizinkan. Format yang didukung: ${Array.from(
+            ALLOWED_EXTENSIONS
+          )
+            .join(", ")}`,
+        },
+        { status: 400 }
+      );
+    }
+
+    await fs.promises.mkdir(UPLOAD_DIR, { recursive: true });
 
     // Sanitize filename and prepend timestamp for uniqueness
-    const sanitizedOriginalName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const sanitizedOriginalName = originalName.replace(/[^a-zA-Z0-9._-]/g, "_");
     const uniqueFileName = `${Date.now()}_${sanitizedOriginalName}`;
-    const destinationPath = path.join(uploadDir, uniqueFileName);
+    const destinationPath = path.join(UPLOAD_DIR, uniqueFileName);
 
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    // Alirkan berkas ke disk, bukan dimuat penuh ke memori.
+    // Ini mencegah pemakaian RAM melonjak saat ada berkas besar yang diunggah.
+    const source = Readable.fromWeb(file.stream() as import("stream/web").ReadableStream);
+    const destination = createWriteStream(destinationPath);
 
-    await fs.promises.writeFile(destinationPath, buffer);
+    let written = 0;
+    source.on("data", (chunk: Buffer) => {
+      written += chunk.length;
+      if (written > maxBytes) {
+        source.destroy(
+          new Error(`Ukuran berkas melebihi batas maksimum ${maxBytes} byte`)
+        );
+        destination.destroy();
+      }
+    });
 
+    try {
+      await pipeline(source, destination);
+    } catch (error) {
+      // Hapus berkas parsial bila unggahan gagal.
+      await fs.promises.unlink(destinationPath).catch(() => {});
+      const message = error instanceof Error ? error.message : "Unggahan gagal";
+      const isTooLarge = message.includes("melebihi batas");
+      return NextResponse.json(
+        { error: isTooLarge ? message : "Terjadi kesalahan saat menyimpan berkas" },
+        { status: isTooLarge ? 413 : 500 }
+      );
+    }
+
+    // URL publik yang disajikan lewat Route Handler `/docs/[filename]`.
     const publicFilePath = `/docs/${uniqueFileName}`;
 
     return NextResponse.json({
@@ -50,8 +171,9 @@ export async function POST(request: Request) {
       filePath: publicFilePath,
       file_path: publicFilePath,
       url: publicFilePath,
-      fileName: file.name,
-      size: file.size,
+      fileName: originalName,
+      size: written,
+      contentType: CONTENT_TYPES[extension] ?? "application/octet-stream",
     });
   } catch (error) {
     console.error("File upload error:", error);

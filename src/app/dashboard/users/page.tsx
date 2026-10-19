@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
-import type { Division, Role } from "@/types";
+import type { Division } from "@/types";
 import {
   Users,
   UserPlus,
@@ -18,13 +18,13 @@ import {
   UserCheck,
   ArrowLeft,
   ShieldAlert,
+  Trash2,
 } from "lucide-react";
 
 interface UserItem {
   id: number;
   name: string;
   username: string;
-  password?: string;
   role_id: number;
   role_name?: string;
   division_id: number | null;
@@ -32,15 +32,17 @@ interface UserItem {
   division_code?: string | null;
 }
 
+/**
+ * Alokasi akun sesuai spesifikasi DPUPKP Kota Yogyakarta:
+ * 1 akun Super Admin + 9 akun User Biasa.
+ */
+const ALLOCATED_USER_LIMIT = 10;
+
 export default function UsersManagementPage() {
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
 
   const [users, setUsers] = useState<UserItem[]>([]);
   const [divisions, setDivisions] = useState<Division[]>([]);
-  const [roles, setRoles] = useState<Role[]>([
-    { id: 1, role_name: "Super Admin" },
-    { id: 2, role_name: "User Biasa" },
-  ]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -49,6 +51,7 @@ export default function UsersManagementPage() {
   // Modal states
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
   const [modalSubmitting, setModalSubmitting] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -78,11 +81,19 @@ export default function UsersManagementPage() {
       setErrorMessage(null);
 
       // Fetch users
-      const usersRes = await fetch("/api/users");
+      const usersRes = await fetch("/api/users", {
+        headers: { "Cache-Control": "no-cache" },
+      });
       if (usersRes.ok) {
         const data = await usersRes.json();
         const userList: UserItem[] = Array.isArray(data) ? data : data.users || [];
         setUsers(userList);
+      } else if (usersRes.status === 401 || usersRes.status === 403) {
+        // Sesi berakhir atau hak akses tidak mencukupi — jangan
+        // menampilkan pesan galat teknis, biarkan gate RBAC yang menangani.
+        setUsers([]);
+        setLoading(false);
+        return;
       } else {
         throw new Error("Gagal memuat daftar pengguna sistem.");
       }
@@ -93,6 +104,8 @@ export default function UsersManagementPage() {
         const divData = await divRes.json();
         const divList: Division[] = Array.isArray(divData) ? divData : divData.divisions || [];
         setDivisions(divList);
+      } else {
+        console.warn("Gagal memuat daftar divisi/unit kerja.");
       }
     } catch (err: unknown) {
       console.error("Gagal memuat data pengguna:", err);
@@ -107,8 +120,13 @@ export default function UsersManagementPage() {
   };
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    // Data pengguna hanya dimuat bila akses memang tersedia. Bila pengguna
+    // bukan Super Admin, halaman menampilkan penolakan akses sehingga tidak
+    // ada permintaan ke /api/users.
+    if (user && user.role_id === 1) {
+      fetchData();
+    }
+  }, [user]);
 
   // Open Edit Modal
   const handleOpenEdit = (userItem: UserItem) => {
@@ -227,20 +245,11 @@ export default function UsersManagementPage() {
         payload.password = editForm.password.trim();
       }
 
-      // Try PUT to /api/users/${id} first, fallback to /api/users
-      let res = await fetch(`/api/users/${selectedUser.id}`, {
+      const res = await fetch(`/api/users/${selectedUser.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-
-      if (!res.ok && res.status === 404) {
-        res = await fetch("/api/users", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-      }
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -251,7 +260,7 @@ export default function UsersManagementPage() {
       setSelectedUser(null);
       setSuccessMessage("Data pengguna berhasil diperbarui!");
       setTimeout(() => setSuccessMessage(null), 4000);
-      fetchData();
+      await fetchData();
     } catch (err: unknown) {
       console.error("Gagal update user:", err);
       if (err instanceof Error) {
@@ -264,8 +273,54 @@ export default function UsersManagementPage() {
     }
   };
 
-  // RBAC check: Super Admin only
-  if (user && user.role_id !== 1) {
+  // Submit Delete User
+  const handleDeleteSubmit = async () => {
+    if (!selectedUser) return;
+    setModalError(null);
+    setModalSubmitting(true);
+
+    try {
+      const res = await fetch(`/api/users/${selectedUser.id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Gagal menghapus akun pengguna.");
+      }
+
+      setIsDeleteModalOpen(false);
+      setSelectedUser(null);
+      setSuccessMessage(`Akun "${selectedUser.username}" berhasil dihapus.`);
+      setTimeout(() => setSuccessMessage(null), 4000);
+      await fetchData();
+    } catch (err: unknown) {
+      console.error("Gagal hapus user:", err);
+      setModalError(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat menghapus akun pengguna."
+      );
+    } finally {
+      setModalSubmitting(false);
+    }
+  };
+
+  // RBAC check: Super Admin only.
+  // Fail-closed — selama sesi belum diketahui, halaman tidak boleh
+  // menampilkan antarmuka manajemen pengguna.
+  if (userLoading || !user) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
+          <Loader2 className="w-5 h-5 animate-spin" />
+          Memuat data pengguna...
+        </div>
+      </div>
+    );
+  }
+
+  if (user.role_id !== 1) {
     return (
       <div className="max-w-xl mx-auto my-12 p-8 bg-white border border-red-200 rounded-2xl shadow-sm text-center space-y-5">
         <div className="w-14 h-14 mx-auto rounded-full bg-red-50 text-red-600 flex items-center justify-center">
@@ -291,14 +346,14 @@ export default function UsersManagementPage() {
   }
 
   // Filter users by search
+  const query = searchQuery.trim().toLowerCase();
   const filteredUsers = users.filter((u) => {
-    const q = searchQuery.toLowerCase();
-    const nameMatch = u.name.toLowerCase().includes(q);
-    const usernameMatch = u.username.toLowerCase().includes(q);
-    const divMatch = (u.division_name || "").toLowerCase().includes(q);
+    const nameMatch = u.name.toLowerCase().includes(query);
+    const usernameMatch = u.username.toLowerCase().includes(query);
+    const divMatch = (u.division_name || "").toLowerCase().includes(query);
     const roleMatch = (u.role_name || (u.role_id === 1 ? "Super Admin" : "User Biasa"))
       .toLowerCase()
-      .includes(q);
+      .includes(query);
     return nameMatch || usernameMatch || divMatch || roleMatch;
   });
 
@@ -380,7 +435,13 @@ export default function UsersManagementPage() {
         <div className="text-xs text-slate-500 flex items-center gap-1.5 self-end sm:self-center">
           <UserCheck className="w-4 h-4 text-blue-600" />
           <span>
-            Total terdaftar: <strong>{users.length}</strong> pengguna
+            Alokasi akun: <strong>{users.length}</strong> /{" "}
+            {ALLOCATED_USER_LIMIT} pengguna
+            {users.length > ALLOCATED_USER_LIMIT && (
+              <span className="ml-1 font-semibold text-amber-600">
+                (melebihi alokasi DPUPKP)
+              </span>
+            )}
           </span>
         </div>
       </div>
@@ -441,7 +502,7 @@ export default function UsersManagementPage() {
                           }`}
                         >
                           <Shield className="w-3 h-3" />
-                          {isSA ? "Super Admin" : "User Biasa"}
+                          {u.role_name || (isSA ? "Super Admin" : "User Biasa")}
                         </span>
                       </td>
 
@@ -467,15 +528,35 @@ export default function UsersManagementPage() {
                       </td>
 
                       <td className="py-3.5 px-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEdit(u)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 rounded-lg text-xs font-semibold transition"
-                          title="Ubah data atau reset password"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                          <span>Ubah</span>
-                        </button>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(u)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 rounded-lg text-xs font-semibold transition"
+                            title="Ubah data atau reset password"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                            <span>Ubah</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedUser(u);
+                              setModalError(null);
+                              setIsDeleteModalOpen(true);
+                            }}
+                            disabled={u.id === user.id}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 rounded-lg text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-slate-100 disabled:hover:text-slate-700"
+                            title={
+                              u.id === user.id
+                                ? "Akun Anda sendiri tidak dapat dihapus"
+                                : "Hapus akun pengguna"
+                            }
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -547,8 +628,10 @@ export default function UsersManagementPage() {
                     Kata Sandi <span className="text-red-500">*</span>
                   </label>
                   <input
-                    type="text"
+                    type="password"
                     required
+                    minLength={6}
+                    autoComplete="new-password"
                     value={addForm.password}
                     onChange={(e) => setAddForm({ ...addForm, password: e.target.value })}
                     placeholder="Minimal 6 karakter"
@@ -684,7 +767,9 @@ export default function UsersManagementPage() {
                 </label>
                 <div className="relative">
                   <input
-                    type="text"
+                    type="password"
+                    minLength={6}
+                    autoComplete="new-password"
                     value={editForm.password}
                     onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
                     placeholder="Kosongkan jika tidak ingin mengubah sandi"
@@ -760,6 +845,90 @@ export default function UsersManagementPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {isDeleteModalOpen && selectedUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+          onClick={() => {
+            if (!modalSubmitting) {
+              setIsDeleteModalOpen(false);
+              setSelectedUser(null);
+              setModalError(null);
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-user-title"
+          >
+            <div className="flex items-start gap-4">
+              <div className="w-11 h-11 rounded-full bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="flex-1">
+                <h3
+                  id="delete-user-title"
+                  className="text-lg font-bold text-slate-900"
+                >
+                  Hapus Akun Pengguna?
+                </h3>
+                <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+                  Akun{" "}
+                  <strong className="text-slate-900">
+                    {selectedUser.name} ({selectedUser.username})
+                  </strong>{" "}
+                  akan dihapus permanen dari basis data sistem. Tindakan ini
+                  tidak dapat dibatalkan.
+                </p>
+              </div>
+            </div>
+
+            {modalError && (
+              <div className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-700">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span className="leading-relaxed font-medium">{modalError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-3 mt-6">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDeleteModalOpen(false);
+                  setSelectedUser(null);
+                  setModalError(null);
+                }}
+                disabled={modalSubmitting}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteSubmit}
+                disabled={modalSubmitting}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition disabled:opacity-50"
+              >
+                {modalSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Menghapus...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-4 h-4" />
+                    <span>Ya, Hapus Akun</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

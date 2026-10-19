@@ -1,46 +1,105 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { getSession } from "@/lib/auth";
 
 interface RouteContext {
   params: Promise<{ filename: string }>;
 }
+
+/** Folder penyimpanan berkas unggahan (di luar `public/`). */
+const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
+
+/**
+ * Content-Type aman untuk setiap ekstensi yang diizinkan.
+ *
+ * Berkas selalu disajikan sebagai lampiran (`attachment`) dengan
+ * `X-Content-Type-Options: nosniff` sehingga tidak pernah dieksekusi
+ * sebagai HTML/JS pada origin aplikasi.
+ */
+const CONTENT_TYPES: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".xls": "application/vnd.ms-excel",
+  ".doc": "application/msword",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".dwg": "application/acad",
+  ".dxf": "application/dxf",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".zip": "application/zip",
+  ".rar": "application/vnd.rar",
+  ".7z": "application/x-7z-compressed",
+};
 
 export async function GET(
   request: Request,
   context: RouteContext
 ) {
   try {
+    // Dokumen arsip hanya boleh diakses oleh pengguna yang sudah login.
+    const user = await getSession();
+    if (!user) {
+      return NextResponse.json(
+        { error: "Sesi tidak ditemukan atau belum login" },
+        { status: 401 }
+      );
+    }
+
     const { filename } = await context.params;
-    const cleanFilename = decodeURIComponent(filename).replace(/[^a-zA-Z0-9._-]/g, "");
 
-    const filePath = path.join(process.cwd(), "public", "docs", cleanFilename);
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(filename);
+    } catch {
+      return NextResponse.json(
+        { error: "Nama berkas tidak valid" },
+        { status: 400 }
+      );
+    }
 
-    if (fs.existsSync(filePath)) {
+    // Sanitasi: hanya karakter alfanumerik, titik, garis, dan garis bawah.
+    const cleanFilename = decoded.replace(/[^a-zA-Z0-9._-]/g, "");
+
+    if (!cleanFilename || cleanFilename === "." || cleanFilename === "..") {
+      return NextResponse.json(
+        { error: "Nama berkas tidak valid" },
+        { status: 400 }
+      );
+    }
+
+    const filePath = path.join(UPLOAD_DIR, cleanFilename);
+
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
       const fileBuffer = fs.readFileSync(filePath);
       const ext = path.extname(cleanFilename).toLowerCase();
+      const contentType = CONTENT_TYPES[ext] ?? "application/octet-stream";
 
-      let contentType = "application/octet-stream";
-      if (ext === ".pdf") contentType = "application/pdf";
-      else if (ext === ".xlsx" || ext === ".xls") contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-      else if (ext === ".dwg") contentType = "application/acad";
-      else if (ext === ".png") contentType = "image/png";
-      else if (ext === ".jpg" || ext === ".jpeg") contentType = "image/jpeg";
-
-      return new NextResponse(fileBuffer, {
+      return new NextResponse(new Uint8Array(fileBuffer), {
         headers: {
           "Content-Type": contentType,
-          "Content-Disposition": `inline; filename="${cleanFilename}"`,
+          "Content-Disposition": `attachment; filename="${cleanFilename}"`,
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+          "Cache-Control": "private, max-age=0, must-revalidate",
         },
       });
     }
 
-    // If file does not exist physically (e.g. initial demo seed data), return a simulated government document preview
+    // Jika file tidak ada secara fisik (misalnya data demo bawaan),
+    // tampilkan pratinjau dokumen simulasi.
+    const escapedName = cleanFilename.replace(
+      /[&<>"']/g,
+      (c) =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!
+    );
+
     const sampleHtml = `<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <title>Dokumen Prototipe - ${cleanFilename}</title>
+  <title>Dokumen Prototipe - ${escapedName}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f1f5f9; margin: 0; padding: 40px 20px; display: flex; justify-content: center; }
     .doc-card { background: white; max-width: 720px; width: 100%; padding: 48px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border-top: 6px solid #1e3a5f; }
@@ -68,11 +127,11 @@ export async function GET(
     <table class="info-table">
       <tr>
         <td class="label">Nama Berkas</td>
-        <td><strong>${cleanFilename}</strong></td>
+        <td><strong>${escapedName}</strong></td>
       </tr>
       <tr>
         <td class="label">Status Berkas</td>
-        <td><span style="color: #16a34a; font-weight: 600;">✓ Terverifikasi dalam Basis Data Arsip</span></td>
+        <td><span style="color: #16a34a; font-weight: 600;">&#10003; Terverifikasi dalam Basis Data Arsip</span></td>
       </tr>
       <tr>
         <td class="label">Keterangan Teknis</td>
@@ -80,11 +139,11 @@ export async function GET(
       </tr>
       <tr>
         <td class="label">Format Berkas Asli</td>
-        <td>${path.extname(cleanFilename).toUpperCase() || "DOKUMEN"}</td>
+        <td>${path.extname(escapedName).toUpperCase() || "DOKUMEN"}</td>
       </tr>
     </table>
     <div class="footer">
-      Sistem Digitalisasi Dokumen Terintegrasi Berbasis RBAC • DPUPKP Kota Yogyakarta © 2026
+      Sistem Digitalisasi Dokumen Terintegrasi Berbasis RBAC &bull; DPUPKP Kota Yogyakarta &copy; 2026
     </div>
   </div>
 </body>
@@ -93,6 +152,9 @@ export async function GET(
     return new NextResponse(sampleHtml, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        "Cache-Control": "private, max-age=0, must-revalidate",
       },
     });
   } catch (error) {

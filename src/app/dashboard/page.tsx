@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import {
   FolderArchive,
   Building2,
@@ -47,7 +46,6 @@ const DPUPKP_DIVISIONS = [
 
 function DashboardPageContent() {
   const { user } = useUser();
-  const searchParams = useSearchParams();
 
   // State Management
   const [projects, setProjects] = useState<ProjectDataWithDivision[]>([]);
@@ -58,6 +56,9 @@ function DashboardPageContent() {
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState("");
+  // Nilai pencarian yang tertunda (debounce) — dipakai saat fetching agar
+  // setiap ketikan tidak memicu permintaan baru dan tabel tidak berkedip.
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedTahun, setSelectedTahun] = useState("");
   const [selectedDivision, setSelectedDivision] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
@@ -103,6 +104,13 @@ function DashboardPageContent() {
     }
   }, [isSuperAdmin]);
 
+  // Debounce pencarian: tunggu 300ms setelah ketikan terakhir sebelum
+  // melakukan permintaan ke server.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   // Fetch Projects List with applied filters
   const fetchProjects = useCallback(async () => {
     try {
@@ -110,16 +118,19 @@ function DashboardPageContent() {
       setError(null);
 
       const params = new URLSearchParams();
-      if (searchQuery.trim()) params.set("search", searchQuery.trim());
+      if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
       if (selectedTahun) params.set("tahun", selectedTahun);
       if (selectedDivision) params.set("division_id", selectedDivision);
       if (selectedStatus) params.set("status", selectedStatus);
       params.set("page", currentPage.toString());
       params.set("limit", pageSize.toString());
 
-      const res = await fetch(`/api/projects?${params.toString()}`);
+      const res = await fetch(`/api/projects?${params.toString()}`, {
+        headers: { "Cache-Control": "no-cache" },
+      });
       if (!res.ok) {
-        throw new Error("Gagal mengambil data proyek");
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Gagal mengambil data proyek");
       }
 
       const json = await res.json();
@@ -136,7 +147,7 @@ function DashboardPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [searchQuery, selectedTahun, selectedDivision, selectedStatus, currentPage, pageSize]);
+  }, [debouncedSearch, selectedTahun, selectedDivision, selectedStatus, currentPage, pageSize]);
 
   // Initial load
   useEffect(() => {
@@ -169,8 +180,13 @@ function DashboardPageContent() {
       });
       setProjectToDelete(null);
 
-      // Refresh list & stats
-      fetchProjects();
+      // Jika baris terakhir pada halaman ini dihapus, mundur satu halaman
+      // agar tabel tidak menampilkan halaman kosong.
+      if (projects.length <= 1 && currentPage > 1) {
+        setCurrentPage((prev) => prev - 1);
+      } else {
+        fetchProjects();
+      }
       if (isSuperAdmin) fetchStats();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal menghapus data arsip";
@@ -186,6 +202,7 @@ function DashboardPageContent() {
   // Reset Filters
   const handleResetFilters = () => {
     setSearchQuery("");
+    setDebouncedSearch("");
     setSelectedTahun("");
     setSelectedDivision("");
     setSelectedStatus("");
@@ -456,7 +473,10 @@ function DashboardPageContent() {
               {searchQuery && (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery("")}
+                  onClick={() => {
+                    setSearchQuery("");
+                    setCurrentPage(1);
+                  }}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8595a4] hover:text-[#0a1317]"
                 >
                   <X className="h-3.5 w-3.5" />
