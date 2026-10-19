@@ -81,7 +81,7 @@ Pada sistem lama yang berjalan saat ini, manajemen dokumen masih mengandalkan pl
 2. **Absennya Pembatasan Hak Akses Spesifik:** Menimbulkan kerentanan keamanan data operasional, di mana penghapusan data secara tidak sengaja sangat rentan terjadi.
 3. **Keterbatasan Unggahan & Pencarian:** Melambatnya akses pencarian data dan ketidakmampuan sistem menampung unggahan dokumen infrastruktur yang umumnya berukuran sangat besar (*no size limit*).
 
-Sebagai solusi komprehensif, dikembangkan **Website Pengelolaan Arsip dan Dokumen Terintegrasi berbasis Role-Based Access Control (RBAC)** menggunakan kerangka kerja **Laravel**. Sistem ini memfasilitasi kolaborasi dan transparansi antar divisi dengan hak akses terstruktur kepada 10 pengguna (1 Super Admin dan 9 User Biasa yang mewakili 5 Bidang, 3 UPT, dan 1 Sekretariat). Seluruh pengguna dapat melihat pekerjaan lintas bidang untuk kebutuhan transparansi pengawasan, namun hak untuk menambah dan mengubah data dibatasi hanya pada bidang masing-masing, serta wewenang menghapus (*delete*) data disentralisasi secara eksklusif pada Super Admin.
+Sebagai solusi komprehensif, dikembangkan **Website Pengelolaan Arsip dan Dokumen Terintegrasi berbasis Role-Based Access Control (RBAC)** menggunakan kerangka kerja **Next.js 16 (App Router) dengan bahasa pemrograman TypeScript**, di atas basis data **SQLite** lokal. Sistem ini memfasilitasi kolaborasi dan transparansi antar divisi dengan hak akses terstruktur kepada 10 pengguna (1 Super Admin dan 9 User Biasa yang mewakili 5 Bidang, 3 UPT, dan 1 Sekretariat). Seluruh pengguna dapat melihat pekerjaan lintas bidang untuk kebutuhan transparansi pengawasan, namun hak untuk menambah dan mengubah data dibatasi hanya pada bidang masing-masing, serta wewenang menghapus (*delete*) data disentralisasi secara eksklusif pada Super Admin.
 
 Dengan antarmuka interaktif berbasis tabel, pencarian dan rekapitulasi data untuk audit bulanan, audit tahunan, serta pengecekan integritas daerah yang sebelumnya membutuhkan waktu berjam-jam kini dapat diselesaikan dalam hitungan detik.
 
@@ -130,9 +130,9 @@ Menggunakan pendekatan **Thematic Analysis (Analisis Tematik)** yang mengelompok
 | 2 | **Fitur Role-Based Access Control (Otorisasi)** | Penentu hak akses yang berjalan otomatis setelah pengguna berhasil masuk ke sistem, membedakan kewenangan secara ketat antara Super Admin dan User Biasa. |
 | 3 | **Fitur Tampilan Dashboard** | Antarmuka utama sistem yang menyajikan seluruh rekapitulasi data arsip proyek strategis dalam format tabel datar untuk memaksimalkan fungsionalitas pembacaan data secara cepat tanpa elemen visual yang rumit. |
 | 4 | **Fitur Pencarian dan Detail Data Proyek** | Pencarian berbasis kata kunci pada kolom tabel untuk memfilter berkas proyek secara instan, serta kapabilitas membuka detail informasi data secara mendalam. Terbuka bagi seluruh tingkat pengguna demi memfasilitasi transparansi informasi lintas bidang. |
-| 5 | **Fitur Tambah/Unggah Data Proyek** | Memfasilitasi pengguna memasukkan entri proyek strategis baru, mencakup **9 atribut deskripsi terstruktur** (`Kode Arsip`, `Tahun`, `Program`, `Kegiatan`, `Sub Kegiatan`, `Lokasi`, `Nilai Proyek`, `Nama Proyek`, `Deskripsi Singkat`) dan **pengunggahan 6 tipe dokumen fisik sekaligus** (`SPK`, `SPMK`, `BA`, `Spektek`, `RAB`, dan `Asb Drawing`) tanpa batasan kapasitas ukuran maksimal berkas (*no size limit*). Untuk User Biasa, sistem otomatis mengunci klasifikasi data di bawah divisi pengguna yang bersangkutan. |
+| 5 | **Fitur Tambah/Unggah Data Proyek** | Memfasilitasi pengguna memasukkan entri proyek strategis baru, mencakup **9 atribut deskripsi terstruktur** (`Kode Arsip`, `Tahun`, `Program`, `Kegiatan`, `Sub Kegiatan`, `Lokasi`, `Nilai Proyek`, `Nama Proyek`, `Deskripsi Singkat`) dan **pengunggahan hingga 6 tipe dokumen fisik** (`SPK`, `SPMK`, `BA`, `Spektek`, `RAB`, dan `Asb Drawing`) tanpa batasan kapasitas ukuran maksimal berkas (*no size limit*). Lampiran berkas dapat diunggah bertahap sesuai progres pekerjaan proyek. Untuk User Biasa, sistem otomatis mengunci klasifikasi data di bawah divisi pengguna yang bersangkutan. |
 | 6 | **Fitur Ubah/Edit Data Proyek** | Memperbarui informasi teks deskripsi atau lampiran berkas proyek yang sudah ada di basis data. Akses edit bagi Super Admin terbuka secara global, sedangkan bagi User Biasa divalidasi oleh sistem dan hanya diizinkan pada dokumen milik divisinya sendiri. |
-| 7 | **Fitur Unduh File Dokumen** | Memberikan kapabilitas bagi semua pengguna untuk mengunduh lampiran berkas proyek strategis secara langsung berupa berkas digital melalui tautan pada baris tabel. |
+| 7 | **Fitur Unduh File Dokumen** | Memberikan kapabilitas bagi semua pengguna untuk mengunduh lampiran berkas proyek strategis secara langsung berupa berkas digital melalui halaman detail proyek yang menampilkan *checklist* 6 dokumen fisik. |
 | 8 | **Fitur Hapus Data Proyek** | Menghapus rekaman data proyek strategis secara permanen dari basis data. Hak operasional fitur ini dikunci secara mutlak dan hanya ditampilkan pada antarmuka Super Admin. |
 | 9 | **Fitur Kelola Pengguna** | Kontrol manajemen akun khusus bagi Super Admin untuk mendaftarkan, memonitor, atau menyesuaikan data kredensial dari total 10 pengguna sistem (1 Super Admin dan 9 User Biasa yang mewakili 5 Bidang, 3 UPT, dan 1 Sekretariat). |
 | 10 | **Fitur Logout** | Menghapus sesi aktif pengguna yang sedang berjalan, keluar dari aplikasi secara aman, dan mengarahkan kembali tampilan ke halaman *login* utama. |
@@ -156,7 +156,7 @@ Sistem dirancang dengan tiga alur aktivitas utama yang terbagi dalam dua *swimla
    * User *login* $\rightarrow$ Masuk ke Dashboard Utama $\rightarrow$ Pilih menu "Lihat Dokumen" $\rightarrow$ Pilih aksi hapus data dokumen yang sudah ada $\rightarrow$ Sistem memeriksa *Role* pengguna $\rightarrow$ Jika `Role == Super Admin`, data terpilih berhasil dihapus $\rightarrow$ Jika bukan Super Admin, sistem menampilkan pesan peringatan *"Hanya Super Admin yang Bisa Menghapus Data Ini"* dan data tidak terhapus.
 
 #### 2.2.3 Entity Relationship Diagram (ERD)
-Basis data relasional terdiri dari 4 tabel utama: `roles`, `divisions`, `users`, dan `project_data`.
+Basis data relasional terdiri dari 4 tabel utama: `roles`, `divisions`, `users`, dan `project_data`. Basis data diimplementasikan menggunakan **SQLite** dengan mode *journaling* `WAL` dan *)foreign key* constraint* diaktifkan, sehingga integritas referensi antar tabel terjamin.
 
 ```mermaid
 erDiagram
@@ -166,47 +166,60 @@ erDiagram
     DIVISIONS ||--o{ PROJECT_DATA : "memiliki arsip proyek"
 
     ROLES {
-        int id PK
-        enum role_name "Super Admin, User Biasa"
+        INTEGER id PK
+        TEXT role_name UK "Super Admin, User Biasa"
     }
 
     DIVISIONS {
-        int id PK
-        varchar division_name "Nama Bidang / UPT / Sekretariat"
-        enum type "Bidang, UPT, Sekretariat"
+        INTEGER id PK
+        TEXT division_name "Nama Bidang / UPT / Sekretariat"
+        TEXT type "Bidang, UPT, Sekretariat"
+        TEXT code UK "Kode singkat, mis. BM, SDA, UPT-PAL"
     }
 
     USERS {
-        int id PK
-        varchar name
-        varchar username
-        varchar password
-        int role_id FK
-        int division_id FK "Nullable untuk Super Admin"
+        INTEGER id PK
+        TEXT name
+        TEXT username UK
+        TEXT password
+        INTEGER role_id FK "Menunjuk tabel roles"
+        INTEGER division_id FK "Nullable - null untuk Super Admin"
     }
 
     PROJECT_DATA {
-        int id PK
-        varchar kode_arsip
-        int tahun
-        int division_id FK "Mewakili Bidang/UPT/Sekretariat"
-        varchar program
-        varchar kegiatan
-        varchar sub_kegiatan
-        varchar lokasi
-        bigint nilai_proyek
-        varchar nama_proyek
-        text deskripsi_singkat
-        varchar file_spk "URL/Path"
-        varchar file_spmk "URL/Path"
-        varchar file_ba "URL/Path"
-        varchar file_spektek "URL/Path"
-        varchar file_rab "URL/Path"
-        varchar file_asb_drawing "URL/Path"
-        timestamp uploaded_at
-        int uploaded_by FK
+        INTEGER id PK "Auto Increment"
+        TEXT kode_arsip UK "Kode unik arsip proyek"
+        INTEGER tahun "Tahun anggaran"
+        INTEGER division_id FK "Menunjuk tabel divisions"
+        TEXT program
+        TEXT kegiatan
+        TEXT sub_kegiatan
+        TEXT lokasi
+        INTEGER nilai_proyek "Nilai kontrak dalam Rupiah"
+        TEXT nama_proyek
+        TEXT deskripsi_singkat "Opsional"
+        TEXT file_spk "Path berkas SPK"
+        TEXT file_spmk "Path berkas SPMK"
+        TEXT file_ba "Path berkas BA/BAST"
+        TEXT file_spektek "Path berkas Spektek"
+        TEXT file_rab "Path berkas RAB"
+        TEXT file_asb_drawing "Path As-Built Drawing"
+        TEXT uploaded_at "Format YYYY-MM-DD HH:MM:SS"
+        INTEGER uploaded_by FK "Menunjuk tabel users"
     }
 ```
+
+**Keterangan batasan atribut (*constraint*):**
+
+| Atribut | Batasan | Alasan |
+| :--- | :--- | :--- |
+| `roles.role_name` | `NOT NULL UNIQUE` | Nama peran harus unik agar tidak terjadi duplikasi hak akses. |
+| `divisions.code` | `NOT NULL UNIQUE` | Kode singkat unit kerja (BM, SDA, PKP, PB, WAS, UPT-PAL, UPT-PJU, UPT-RUSUN, SEKRETARIAT) dipakai sebagai label ringkas pada tabel dan badge antarmuka. |
+| `users.username` | `NOT NULL UNIQUE` | Menjaga keunikan identitas masuk seluruh akun sistem. |
+| `users.division_id` | *Nullable* | Super Admin beroperasi lintas divisi sehingga tidak terikat pada satu divisi (bernilai `null`). |
+| `project_data.kode_arsip` | `NOT NULL UNIQUE` | Kode arsip merupakan penanda unik dokumen sehingga tidak boleh ganda. |
+| `project_data.file_*` (6 kolom) | *Nullable* | Berkas kontrak dan teknis boleh diunggah bertahap mengikuti progres pekerjaan proyek. |
+| `project_data.division_id` & `uploaded_by` | `NOT NULL` + *Foreign Key* | Menjaga konsistensi data; setiap arsip wajib memiliki kepemilikan divisi dan pengungguh yang jelas. |
 
 #### 2.2.4 Flowchart Sistem
 Berikut adalah alur logika (*flowchart*) untuk ke-4 proses utama dalam aplikasi:
@@ -292,18 +305,19 @@ Struktur pemrograman berorientasi objek pada sistem dirancang melalui kelas-kela
 classDiagram
     class Role {
         +int id
-        +enum role_name
+        +string role_name
     }
     class Division {
         +int id
-        +varchar division_name
-        +enum type
+        +string division_name
+        +string type
+        +string code
     }
     class User {
         +int id
-        +varchar name
-        +varchar username
-        +varchar password
+        +string name
+        +string username
+        +string password
         +int role_id
         +int division_id
         +login()
@@ -322,23 +336,23 @@ classDiagram
     }
     class ProjectData {
         +int id
-        +varchar kode_arsip
+        +string kode_arsip
         +int tahun
         +int division_id
-        +varchar program
-        +varchar kegiatan
-        +varchar sub_kegiatan
-        +varchar lokasi
-        +bigint nilai_proyek
-        +varchar nama_proyek
-        +text deskripsi_singkat
-        +varchar file_spk
-        +varchar file_spmk
-        +varchar file_ba
-        +varchar file_spektek
-        +varchar file_rab
-        +varchar file_asb_drawing
-        +timestamp uploaded_at
+        +string program
+        +string kegiatan
+        +string sub_kegiatan
+        +string lokasi
+        +int nilai_proyek
+        +string nama_proyek
+        +string deskripsi_singkat
+        +string file_spk
+        +string file_spmk
+        +string file_ba
+        +string file_spektek
+        +string file_rab
+        +string file_asb_drawing
+        +string uploaded_at
         +int uploaded_by
         +upload()
         +update()
@@ -354,31 +368,34 @@ classDiagram
     Division "1" -- "0..*" ProjectData : memiliki arsip
 ```
 
+> **Catatan implementasi:** pada kode sumber, penentuan peran tidak diwujudkan melalui pewarisan kelas secara literal, melainkan melalui pemeriksaan nilai `role_id` pada fungsi `isSuperAdmin()` (nilai `1` menandai Super Admin) dan `canEditProject()` yang membandingkan `division_id` pengguna dengan `division_id` proyek. Class Diagram di atas menggambarkan model konseptual hak akses yang berlaku.
+
 #### 2.2.6 Rancangan Antarmuka (Wireframe Dashboard)
 Rancangan *wireframe* halaman utama (**Sistem Arsip Proyek Strategis**) terdiri dari elemen-elemen fungsional berikut:
-1. **Sidebar Navigasi Kiri:**
+1. **Sidebar Navigasi Kiri** (dapat dikecilkan/*collapse* pada layar desktop):
    * `Dashboard`
    * `Data Arsip`
    * `Tambah Arsip`
-   * `Arsip Saya`
-   * `Bantuan`
-   * `Logout`
-2. **Header Atas:** Menampilkan sapaan pengguna beserta informasi peran dan divisinya (contoh: *User Biasa - Bidang Jalan*).
-3. **Kartu Ringkasan Statistik (*Summary Cards*):**
+   * `Kelola Pengguna` — **hanya ditampilkan bagi Super Admin**
+   * `Panduan`
+   * `Keluar (Logout)` — ter-*pin* di bagian bawah sidebar
+2. **Header Atas:** Menampilkan nama pengguna beserta informasi peran dan divisinya (contoh: *User Biasa - Bidang Bina Marga*), dilengkapi badge peran (`Super Admin` berlatar kuning atau `User Biasa` berlatar netral).
+3. **Kartu Ringkasan Statistik (*Summary Cards*) — khusus Super Admin:**
    * `Total Arsip` (seluruh divisi)
-   * `Arsip Bidang Saya` (khusus divisi pengguna aktif)
-   * `File Terbaru`
+   * `Semua Bidang` (cakupan akses lintas divisi)
+   * `File Terbaru` (unggah dalam 30 hari terakhir)
    * `Dokumen Belum Lengkap`
-4. **Visualisasi Ringkas:**
-   * Grafik Lingkaran (*Pie Chart*): `Arsip per Bidang`
-   * Grafik Batang (*Bar Chart*): `Arsip per Tahun`
-   * Grafik Donat (*Donut Chart*): `Status Dokumen` (Lengkap, Belum Lengkap, Dalam Proses)
-5. **Bilah Pencarian & Filter:**
+4. **Banner Identitas Bidang — khusus User Biasa:** sebagai pengganti kartu statistik, menampilkan nama divisi beserta kode singkatnya dan penjelasan bahwa data lintas bidang tetap dapat dilihat demi transparansi.
+5. **Bilah Pencarian & Filter** (dipasang langsung di atas tabel dan berlaku seketika tanpa tombol *filter* tambahan):
    * Input pencarian kata kunci (*search bar*)
-   * Dropdown filter `Tahun`, `Bidang`, dan `Status` beserta tombol `Filter`
-6. **Tabel Utama (`Arsip Terbaru` / Rekapitulasi Arsip):**
-   * Kolom Tabel: `No`, `Kode Arsip`, `Nama Proyek`, `Bidang`, `Tahun`, `Lokasi`, `Status`, `Terakhir Diupdate`, dan `Aksi` (Lihat Detail, Unduh, Edit, Hapus [khusus Super Admin]).
-   * Dilengkapi komponen navigasi halaman (*Pagination*).
+   * Dropdown filter `Tahun`, `Bidang`, dan `Status Berkas` (Lengkap / Belum Lengkap)
+   * Tombol `Reset Filter` untuk mengembalikan kondisi awal
+6. **Tabel Utama (Rekapitulasi Arsip):**
+   * Kolom Tabel: `No`, `Kode Arsip`, `Nama Proyek`, `Bidang`, `Tahun`, `Lokasi`, `Nilai Proyek`, `Status Berkas`, dan `Aksi`.
+   * `Status Berkas` ditampilkan sebagai *badge* berwarna (hijau *Lengkap* atau amber *Belum Lengkap (n/6)*).
+   * Kolom `Aksi` memuat: `Lihat Detail` (ikon mata), `Edit` (ikon pensil, nonaktif bila proyek bukan milik divisi pengguna), dan `Hapus` (ikon tong sampah, **hanya bagi Super Admin**).
+   * Unduhan berkas dilakukan melalui *modal* detail proyek yang memuat *checklist* 6 dokumen fisik.
+   * Dilengkapi komponen navigasi halaman (*Pagination*) dengan pilihan ukuran halaman `10`, `25`, atau `50` baris.
 
 ---
 
@@ -414,10 +431,14 @@ Pengembangan sistem menggunakan pendekatan iteratif **Agile** melalui 5 tahapan 
 #### 2. Perangkat Lunak (*Software*)
 * **Sistem Operasi:** Windows / macOS / Linux
 * **IDE / Text Editor:** Visual Studio Code (VS Code)
-* **Back-End Framework:** Framework Laravel (PHP)
-* **Database Management System (DBMS):** MySQL / PostgreSQL (dikonfigurasi untuk menampung metadata proyek dan berkas infrastruktur *no size limit*)
-* **Local Web Server:** XAMPP / Laragon
-* **Pemodelan Visual:** PlantUML / Draw.io
+* **Kerangka Kerja Full-Stack (*Framework*):** Next.js 16 (App Router) — menyatukan lapisan *front-end* dan *back-end* dalam satu basis kode
+* **Bahasa Pemrograman:** TypeScript 5 dengan pustaka React 19
+* **Bahasa Antarmuka (*Styling*):** Tailwind CSS v4
+* **Pustaka Ikon Antarmuka:** Lucide React
+* **Bahasa Basis Data & Driver:** SQLite melalui driver `better-sqlite3` (berbasis berkas, mode `WAL`, *foreign key* diaktifkan)
+* **Runtime & Package Manager:** Node.js (versi 22 LTS) dengan npm
+* **Server Aplikasi:** Server bawaan Next.js — `npm run dev` (mode pengembangan) dan `npm run build && npm run start` (mode produksi)
+* **Pemodelan Visual:** PlantUML / Draw.io (Mermaid untuk diagram *flowchart* pada dokumen ini)
 * **Web Browser:** Google Chrome / Mozilla Firefox / Microsoft Edge
 
 ---
