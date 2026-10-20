@@ -34,11 +34,6 @@ export default function LandingHero() {
       />
 
       <div className="mx-auto w-full max-w-4xl px-4 py-20 text-center sm:px-6 lg:px-8">
-        {/* Eyebrow */}
-        <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.25em] text-[#0091ff]">
-          Si Sigap
-        </p>
-
         {/* Judul utama */}
         <h1 className="text-balance text-3xl font-bold leading-[1.1] tracking-tight text-white sm:text-4xl lg:text-5xl">
           Sistem Digitalisasi Arsip Proyek Strategis
