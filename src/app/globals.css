@@ -25,6 +25,11 @@
   --meta-warning: #f7b928;
   --meta-critical: #e41e3f;
   
+  /* Gov Brand Tokens — identitas instansi DPUPKP Kota Yogyakarta */
+  --gov-indigo: #31386f;
+  --gov-indigo-deep: #272d59;
+  --gov-indigo-hover: #5a608c;
+  
   --sidebar-width: 260px;
 }
 
@@ -44,6 +49,10 @@
   --color-success: var(--meta-success);
   --color-warning: var(--meta-warning);
   --color-critical: var(--meta-critical);
+  /* Identitas instansi — dipadukan dengan palet aplikasi (cobalt/ink) */
+  --color-gov-indigo: var(--gov-indigo);
+  --color-gov-indigo-deep: var(--gov-indigo-deep);
+  --color-gov-indigo-hover: var(--gov-indigo-hover);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

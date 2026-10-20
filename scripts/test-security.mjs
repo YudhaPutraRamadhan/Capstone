@@ -157,16 +157,25 @@ async function main() {
   const docAnon = await fetch(`${BASE}/docs/SPK_Malioboro_2026.pdf`, {
     redirect: "manual",
   });
+  // Dokumen ditolak baik oleh Proxy (redirect ke login) maupun oleh
+  // Route Handler-nya sendiri (401) yang memverifikasi sesi mandiri.
   check(
-    "dokumen anonim ditolak (redirect ke login)",
-    docAnon.status === 307 || docAnon.status === 302 || docAnon.status === 401,
+    "dokumen anonim ditolak (401 dari route handler atau redirect)",
+    docAnon.status === 401 || docAnon.status === 307 || docAnon.status === 302,
     `status=${docAnon.status}`
   );
-  check(
-    "redirect mengarah ke halaman login",
-    (docAnon.headers.get("location") ?? "").includes("/login"),
-    String(docAnon.headers.get("location"))
-  );
+  if (docAnon.status === 401) {
+    check(
+      "route handler menolak dokumen tanpa sesi",
+      true
+    );
+  } else {
+    check(
+      "redirect mengarah ke halaman login",
+      (docAnon.headers.get("location") ?? "").includes("/login"),
+      String(docAnon.headers.get("location"))
+    );
+  }
 
   const docAuth = await fetch(`${BASE}/docs/SPK_Malioboro_2026.pdf`, {
     headers: { Cookie: adminCookie },
@@ -274,6 +283,62 @@ async function main() {
     "User Biasa tidak bisa membuat proyek untuk divisi lain (403)",
     userPost.status === 403,
     `status=${userPost.status} body=${JSON.stringify(userPostBody).slice(0, 100)}`
+  );
+
+  // ------------------------------------------------------------------
+  console.log("\n[8] Landing page publik & proteksi halaman");
+  const landing = await fetch(`${BASE}/`, { redirect: "manual" });
+  check(
+    "landing page '/' dapat diakses tanpa sesi (200)",
+    landing.status === 200,
+    `status=${landing.status}`
+  );
+  const landingHtml = await landing.text();
+  check(
+    "landing page memuat judul sistem",
+    landingHtml.includes("Sistem Digitalisasi Arsip Proyek Strategis"),
+    "judul tidak ditemukan"
+  );
+  check(
+    "landing page menyediakan tautan masuk ke sistem",
+    landingHtml.includes("/login"),
+    "tautan /login tidak ditemukan"
+  );
+
+  const dash = await fetch(`${BASE}/dashboard`, { redirect: "manual" });
+  check(
+    "halaman /dashboard tetap dilindungi (redirect ke login)",
+    dash.status === 307 || dash.status === 302,
+    `status=${dash.status}`
+  );
+  check(
+    "redirect /dashboard menuju /login",
+    (dash.headers.get("location") ?? "").includes("/login"),
+    String(dash.headers.get("location"))
+  );
+
+  const asset = await fetch(`${BASE}/landing/placeholder.svg`, {
+    redirect: "manual",
+  });
+  check(
+    "aset statis dapat diakses tanpa sesi (200)",
+    asset.status === 200,
+    `status=${asset.status}`
+  );
+
+  const publicStats = await fetch(`${BASE}/api/public/stats`, {
+    redirect: "manual",
+  });
+  check(
+    "endpoint statistik publik dapat diakses (200)",
+    publicStats.status === 200,
+    `status=${publicStats.status}`
+  );
+  const publicStatsBody = await publicStats.json();
+  check(
+    "statistik publik hanya berisi angka agregat (tanpa data pengguna)",
+    !("users" in publicStatsBody) && !("username" in publicStatsBody),
+    Object.keys(publicStatsBody).join(",")
   );
 
   console.log(`\n=== Ringkasan: ${passed} lulus, ${failed} gagal ===\n`);

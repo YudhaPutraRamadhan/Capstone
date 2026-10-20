@@ -480,7 +480,7 @@ Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol 
 | :--- | :--- |
 | **Paginasi** | Dilakukan di sisi server (`LIMIT`/`OFFSET`) dengan penghitungan total, bukan di sisi klien, sehingga performa tetap baik pada data bertumbuh. |
 | **Basis data** | Tidak lagi disimpan di *version control*. Basis data dapat dibangun ulang sepenuhnya melalui `npm run db:seed`. |
-| **Uji otomatis** | `npm test` menjalankan 40 pengujian integrasi yang memverifikasi penolakan cookie palsuan, ausencia kebocoran kata sandi, proteksi dokumen, pembatasan format unggahan, *rate limiting*, otorisasi peran, dan kebenaran paginasi. |
+| **Uji otomatis** | `npm test` menjalankan 48 pengujian integrasi yang memverifikasi penolakan cookie palsuan, ketiadaan kebocoran kata sandi, proteksi dokumen, pembatasan format unggahan, *rate limiting*, otorisasi peran, kebenaran paginasi, serta ketersediaan landing page publik tanpa melemahkan proteksi halaman dashboard. |
 
 ### 3.5 Cara Menjalankan Proyek
 
@@ -506,10 +506,47 @@ npm run dev          # mode pengembangan — http://localhost:3000
 | :--- | :--- |
 | `npm run db:seed` | Membangun ulang basis data SQLite beserta data awal (kata sandi di-*hash* dengan bcrypt). |
 | `npm run db:migrate-passwords` | Mengubah kata sandi lama yang masih plaintext menjadi hash bcrypt. |
-| `npm test` | Menjalankan seluruh pengujian integrasi yang memverifikasi penolakan cookie palsuan, ketiadaan kebocoran kata sandi, proteksi dokumen, pembatasan format unggahan, *rate limiting*, otorisasi peran, dan kebenaran paginasi. |
+| `npm test` | Menjalankan seluruh pengujian integrasi yang memverifikasi penolakan cookie palsuan, ketiadaan kebocoran kata sandi, proteksi dokumen, pembatasan format unggahan, *rate limiting*, otorisasi peran, kebenaran paginasi, serta ketersediaan landing page publik. |
 | `npm run lint` | Pemeriksaan kualitas kode dengan ESLint. |
 
 > **Catatan demo:** kata sandi awal untuk seluruh akun tersimpan sebagai *seed* pada `scripts/seed-data.mjs` dalam bentuk teks biasa, lalu di-*hash* saat basis data dibangun. Pada lingkungan produksi, seluruh kata sandi wajib diganti.
+
+### 3.6 Halaman Landing Page (Publik)
+
+Sistem memiliki halaman landing publik di `/` yang **tidak memerlukan sesi**. Halaman ini berfungsi sebagai pintu masuk dan ringkasan kapabilitas sistem sebelum pengguna melakukan autentikasi.
+
+**Struktur halaman:**
+
+| Bagian | Isi |
+| :--- | :--- |
+| **Header sticky** | Lambang instansi, navigasi anchor, tombol pencarian, dan tombol `Masuk ke Sistem` |
+| **Hero** | Foto montage dengan overlay gelap, judul sistem, nama dinas, dan tautan menuju bagian ringkasan |
+| **Intro + CTA** | Penjelasan singkat dan dua tombol aksi (`Masuk ke Sistem Arsip`, `Pelajari Kemampuan Sistem`) |
+| **Strip statistik** | Angka **live** dari basis data (jumlah arsip, unit kerja, total nilai kontrak, jenis dokumen wajib) melalui endpoint publik `/api/public/stats` |
+| **Paket Strategis** | Enam paket strategis dengan foto dan deskripsi tersusun berselang-seling |
+| **Cara Kerja Sistem** | Matriks hak akses RBAC, standar enam dokumen wajib, dan keunggulan implementasi |
+| **Berita Proyek** | Dua kolom: gambar utama dan daftar berita tertaut ke sumber resmi |
+| **Footer** | Identitas dinas, tautan, dan kontak resmi |
+
+**Catatan teknis:**
+
+- Endpoint `/api/public/stats` hanya mengembalikan **angka agregat** (jumlah arsip, jumlah unit kerja, total nilai kontrak, tingkat kelengkapan dokumen). Tidak ada data pengguna, kredensial, maupun metadata proyek individual yang dikembalikan.
+- Seluruh komponen halaman berada pada `src/components/landing/`, sedangkan konten statis dipusatkan pada `src/lib/landing-content.ts` agar mudah diperbarui.
+- Halaman memakai route group `src/app/(landing)/` sehingga tidak memengaruhi antarmuka dashboard yang memerlukan sesi.
+
+**Aset gambar yang perlu disuplai tim:**
+
+Letakkan berkas berikut di `public/landing/` dengan nama yang persis sama. Selama berkas belum tersedia, sistem otomatis menampilkan placeholder berjenama sehingga tidak ada gambar rusak.
+
+| Berkas | Kegunaan | Ukuran ideal |
+| :--- | :--- | :--- |
+| `logo-dpupkp.svg` | Lambang dinas pada header & footer | 120 × 120 (SVG) |
+| `hero-collage.jpg` | Foto latar untuk hero | 1920 × 820 |
+| `paket-01.jpg` … `paket-06.jpg` | Foto masing-masing paket strategis | 800 × 600 |
+| `berita-utama.jpg` | Gambar utama section berita | 1200 × 800 |
+| `placeholder.svg` | Placeholder otomatis (sudah tersedia) | — |
+
+> Jika nama berkas berbeda, ubah satu-satunya pada `src/lib/landing-content.ts` (`export const ASSETS`) — seluruh halaman mengikuti nilai tersebut.
 
 ---
 

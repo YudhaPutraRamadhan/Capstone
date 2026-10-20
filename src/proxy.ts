@@ -10,12 +10,23 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
  * tingkat peran tetap ditegakkan di masing-masing Route Handler, sehingga
  * Proxy ini bukan satu-satunya lapisan keamanan (defense in depth).
  */
+/**
+ * Halaman yang dapat diakses tanpa sesi.
+ *
+ * Perhatikan: pencocokan TIDAK boleh memakai `startsWith("/")` karena
+ * akan mencocokkan seluruh path dan mematikan seluruh proteksi.
+ */
+const PUBLIC_EXACT = new Set(["/", "/login"]);
+
+/** Prefix path yang juga bebas diakses (endpoint login). */
+const PUBLIC_PREFIX = ["/api/auth/login"];
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Halaman publik yang memang tidak memerlukan sesi.
-  const publicPaths = ["/login", "/api/auth/login"];
-  const isPublicPath = publicPaths.some((p) => pathname.startsWith(p));
+  const isPublicPath =
+    PUBLIC_EXACT.has(pathname) ||
+    PUBLIC_PREFIX.some((prefix) => pathname.startsWith(prefix));
 
   // Route API memeriksa sesi sendiri di dalam handler masing-masing.
   const isApiPath = pathname.startsWith("/api/");
@@ -44,5 +55,18 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  /**
+   * Proxy hanya guarding halaman (route) — bukan berkas statis.
+   *
+   * Aset statis Next.js (`_next/static`, `_next/image`, `favicon.ico`) dan
+   * berkas ber-ekstensi di dalam `public/` (gambar, SVG, dsb.) dikecualikan
+   * agar tidak dialihkan ke halaman login.
+   *
+   * Catatan keamanan: berkas dokumen arsip `/docs/*` tetap terlindungi
+   * karena Route Handler-nya memverifikasi sesi secara mandiri, bukan
+   * bergantung pada Proxy.
+   */
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)",
+  ],
 };

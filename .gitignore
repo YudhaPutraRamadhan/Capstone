@@ -45,8 +45,6 @@ yarn-error.log*
 /data/*.sqlite-journal
 /data/*.backup-*
 /data/uploads/
-/public/docs/*
-!/public/docs/.gitkeep
 
 # vercel
 .vercel
