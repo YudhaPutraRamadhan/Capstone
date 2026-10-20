@@ -14,10 +14,10 @@ export default function LandingIntro() {
         <p className="text-sm leading-relaxed text-[#444950] sm:text-base">
           Untuk mendapatkan informasi detail mengenai arsip digital paket
           strategis, seluruh dokumen kontrak dan teknis proyek dikumpulkan dalam
-          satu basis data terpusat beserta enam lampiran wajib. Pencarian
-          berbasis kata kunci, filter tahun anggaran, dan filter unit kerja
-          memudahkan penelusuran dalam hitungan detik — mulai dari audit
-          bulanan, audit tahunan, hingga pengecekan integritas daerah.
+          satu basis data terpusat. Pencarian berbasis kata kunci, filter tahun
+          anggaran, dan filter unit kerja memudahkan penelusuran dalam
+          hitungan detik — mulai dari audit bulanan, audit tahunan, hingga
+          pengecekan integritas daerah.
         </p>
 
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -29,10 +29,10 @@ export default function LandingIntro() {
             Masuk ke Sistem Arsip
           </Link>
           <a
-            href="#kapabilitas"
+            href="#paket-strategis"
             className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#ced0d4] px-6 py-3 text-sm font-bold text-[#0a1317] transition-colors hover:bg-[#f1f4f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2 sm:w-auto"
           >
-            Pelajari Kemampuan Sistem
+            Lihat Paket Strategis
             <ArrowRight className="h-4 w-4" />
           </a>
         </div>

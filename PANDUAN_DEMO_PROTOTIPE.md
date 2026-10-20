@@ -62,9 +62,8 @@ Berikut adalah urutan presentasi yang terstruktur dan memikat:
 2. **Hero**: Tunjukkan judul sistem, nama dinas, dan identitas visual (lambang, palet warna, tipografi).
 3. **Strip Statistik Live**: Angka pada kartu (jumlah arsip, unit kerja, total nilai kontrak) **diambil langsung dari basis data** — ini poin kebaruan: buka Dashboard, angka pada kedua tempat selalu sama.
 4. **Paket Strategis**: Enam paket yang selama ini tersebar di situs Google Sites kini tertata rapi dengan foto, deskripsi, dan tautan.
-5. **Cara Kerja Sistem**: Tunjukkan **Matriks Hak Akses RBAC** — tunjukkan perbedaan tegas antara Super Admin (bisa hapus, bisa kelola pengguna) dan User Biasa (hanya divisinya sendiri).
-6. **Berita Proyek**: Daftar berita tertaut ke sumber resmi (Warta Jogja, Radar Jogja, Jogjapolitan).
-7. **Klik "Masuk ke Sistem"** untuk masuk ke aplikasi.
+5. **Berita Proyek**: Daftar berita tertaut ke sumber resmi (Warta Jogja, Radar Jogja, Jogjapolitan).
+6. **Klik "Masuk ke Sistem"** untuk masuk ke aplikasi.
 
 > **Pesan kunci untuk presentasi:** "Dulu seluruh arsip tersebar di Google Sites dan Google Drive. Sekarang terpusat dalam satu basis data dengan hak akses yang berbeda untuk setiap unit kerja."
 

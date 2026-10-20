@@ -59,7 +59,7 @@ export default function HighlightGrid() {
                   </p>
 
                   <a
-                    href="#kapabilitas"
+                    href="/login"
                     className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-[#ced0d4] px-4 py-2 text-xs font-bold text-[#0a1317] transition-colors hover:border-[#0064e0] hover:bg-[#0064e0] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2"
                   >
                     Lihat informasi paket

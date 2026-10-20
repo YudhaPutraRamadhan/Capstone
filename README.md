@@ -513,7 +513,7 @@ npm run dev          # mode pengembangan — http://localhost:3000
 
 ### 3.6 Halaman Landing Page (Publik)
 
-Sistem memiliki halaman landing publik di `/` yang **tidak memerlukan sesi**. Halaman ini berfungsi sebagai pintu masuk dan ringkasan kapabilitas sistem sebelum pengguna melakukan autentikasi.
+Sistem memiliki halaman landing publik di `/` yang **tidak memerlukan sesi**. Halaman ini berfungsi sebagai pintu masuk dan profil singkat sistem sebelum pengguna melakukan autentikasi.
 
 **Struktur halaman:**
 
@@ -521,10 +521,9 @@ Sistem memiliki halaman landing publik di `/` yang **tidak memerlukan sesi**. Ha
 | :--- | :--- |
 | **Header sticky** | Lambang instansi, navigasi anchor, tombol pencarian, dan tombol `Masuk ke Sistem` |
 | **Hero** | Foto montage dengan overlay gelap, judul sistem, nama dinas, dan tautan menuju bagian ringkasan |
-| **Intro + CTA** | Penjelasan singkat dan dua tombol aksi (`Masuk ke Sistem Arsip`, `Pelajari Kemampuan Sistem`) |
+| **Intro + CTA** | Penjelasan singkat dan dua tombol aksi (`Masuk ke Sistem Arsip`, `Lihat Paket Strategis`) |
 | **Strip statistik** | Angka **live** dari basis data (jumlah arsip, unit kerja, total nilai kontrak, jenis dokumen wajib) melalui endpoint publik `/api/public/stats` |
 | **Paket Strategis** | Enam paket strategis dengan foto dan deskripsi tersusun berselang-seling |
-| **Cara Kerja Sistem** | Matriks hak akses RBAC, standar enam dokumen wajib, dan keunggulan implementasi |
 | **Berita Proyek** | Dua kolom: gambar utama dan daftar berita tertaut ke sumber resmi |
 | **Footer** | Identitas dinas, tautan, dan kontak resmi |
 

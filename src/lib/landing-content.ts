@@ -5,16 +5,6 @@
  * tampilan, dan agar isi landing page dapat ditinjau oleh tim non-teknis.
  */
 
-import {
-  Database,
-  FileCheck,
-  History,
-  Search,
-  ShieldCheck,
-  Upload,
-  type LucideIcon,
-} from "lucide-react";
-
 /**
  * Manifest aset gambar.
  *
@@ -43,7 +33,6 @@ export const ASSETS = {
 export const NAV_ITEMS = [
   { label: "Beranda", href: "#beranda" },
   { label: "Paket Strategis", href: "#paket-strategis" },
-  { label: "Kapabilitas", href: "#kapabilitas" },
   { label: "Berita Proyek", href: "#berita-proyek" },
 ] as const;
 
@@ -112,112 +101,6 @@ export const PAKET_STRATEGIS: PaketStrategis[] = [
       "Pembangunan Kemantren Gondomanan merupakan program peningkatan kapasitas jalan dan saluran air yang datanya berasal dari wilayah tersebut. Kegiatan ini difasilitasi untuk memperbaiki jalan lingkungan serta menjaga kestabilan sumber air di kawasan tersebut.",
     image: ASSETS.paket[5],
     imageAlt: "Suasana kawasan Kemantren Gondomanan",
-  },
-];
-
-/** Enam jenis dokumen wajib yang menyertai setiap proyek. */
-export const JENIS_DOKUMEN = [
-  {
-    code: "SPK",
-    label: "Surat Perintah Kerja",
-    desc: "Perjanjian kerja antara PPK dan kontraktor beserta lingkup serta nilai pekerjaan.",
-  },
-  {
-    code: "SPMK",
-    label: "Surat Perintah Mulai Kerja",
-    desc: "Dokumen resmi dimulainya pelaksanaan pekerjaan di lapangan.",
-  },
-  {
-    code: "BA",
-    label: "Berita Acara",
-    desc: "Berita acara serah terima pekerjaan beserta hasil pemeriksaan bersama.",
-  },
-  {
-    code: "SPEKTEK",
-    label: "Spesifikasi Teknis",
-    desc: "Rincian spesifikasi teknis, material, dan metode pekerjaan.",
-  },
-  {
-    code: "RAB",
-    label: "Rencana Anggaran Biaya",
-    desc: "Rincian kalkulasi harga satuan dan biaya total pekerjaan.",
-  },
-  {
-    code: "ASB",
-    label: "As-Built Drawing",
-    desc: "Gambar terbangun akhir sebagai dasar serah terima dan pemeliharaan.",
-  },
-] as const;
-
-/** Matriks hak akses RBAC yang ditampilkan pada bagian kapabilitas. */
-export const MATRIKS_RBAC: {
-  aksi: string;
-  superAdmin: string;
-  userBiasa: string;
-}[] = [
-  {
-    aksi: "Melihat arsip lintas bidang",
-    superAdmin: "Penuh",
-    userBiasa: "Penuh (transparansi)",
-  },
-  {
-    aksi: "Menambah arsip proyek",
-    superAdmin: "Semua bidang",
-    userBiasa: "Bidang sendiri",
-  },
-  {
-    aksi: "Mengubah arsip & lampiran",
-    superAdmin: "Semua bidang",
-    userBiasa: "Bidang sendiri",
-  },
-  { aksi: "Mengunduh berkas dokumen", superAdmin: "Penuh", userBiasa: "Penuh" },
-  {
-    aksi: "Menghapus arsip proyek",
-    superAdmin: "Eksklusif",
-    userBiasa: "Tidak diizinkan",
-  },
-  {
-    aksi: "Kelola akun pengguna",
-    superAdmin: "Eksklusif",
-    userBiasa: "Tidak ada akses",
-  },
-];
-
-/** Keunggulan utama sistem yang ditonjolkan. */
-export const KEUNGGULAN: {
-  icon: LucideIcon;
-  title: string;
-  desc: string;
-}[] = [
-  {
-    icon: Database,
-    title: "Basis Data Terpusat",
-    desc: "Seluruh arsip kontrak dan teknis tersimpan dalam satu basis data relasional, menggantikan penumpukan berkas di Google Sites dan Google Drive.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Role-Based Access Control",
-    desc: "Otorisasi ditegakkan pada sisi server, bukan sekadar menyembunyikan tombol, sehingga wewenang tidak dapat dilewati.",
-  },
-  {
-    icon: Search,
-    title: "Pencarian Instan",
-    desc: "Pencarian berbasis kata kunci pada seluruh kolom metadata, dilengkapi filter tahun, bidang, dan status kelengkapan dokumen.",
-  },
-  {
-    icon: Upload,
-    title: "Unggah Tanpa Batas Praktis",
-    desc: "Dokumen berukuran besar seperti gambar As-Built (DWG) dan RAB dapat diunggah bertahap mengikuti progres pekerjaan.",
-  },
-  {
-    icon: FileCheck,
-    title: "Cek Kelengkapan 6 Dokumen",
-    desc: "Status lengkap atau belum lengkap setiap proyek terindeks otomatis, memudahkan identifikasi proyek yang masih kurang lampiran.",
-  },
-  {
-    icon: History,
-    title: "Jejak Audit Bulanan",
-    desc: "Data terstruktur memudahkan rekapitulasi bulanan, audit tahunan, serta pengecekan integritas daerah lintas bidang.",
   },
 ];
 
