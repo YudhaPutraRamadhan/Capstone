@@ -1,20 +1,11 @@
 /**
- * Layanan(operation) tingkat aplikasi untuk pengelolaan pengguna.
- *
- * Dipisahkan dari Route Handler agar logika bisnis (validasi peran,
- * proteksi Super Admin terakhir, hashing kata sandi) hanya memiliki satu
- * sumber kebenaran dan dapat dipakai oleh `/api/users` maupun
- * `/api/users/[id]`.
+ * Layanan tingkat aplikasi untuk pengelolaan pengguna (PostgreSQL / Supabase).
  */
 
-import { getDb } from "@/lib/db";
+import { query, queryOne, execute } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import type { SessionUser } from "@/types";
 
-/**
- * Alokasi akun sesuai spesifikasi DPUPKP Kota Yogyakarta:
- * 1 akun Super Admin + 9 akun User Biasa (5 Bidang, 3 UPT, 1 Sekretariat).
- */
 export const ALLOCATED_USER_LIMIT = 10;
 
 export interface UserPublic {
@@ -28,13 +19,6 @@ export interface UserPublic {
   division_code: string | null;
 }
 
-/**
- * Query Selecting user WITHOUT the password column.
- *
- * Kolom `password` sengaja tidak pernah dipilih agar hash kata sandi tidak
- * pernah terkirim ke browser. Verifikasi kata sandi hanya dilakukan di
- * endpoint login.
- */
 export const USER_PUBLIC_SELECT = `
   SELECT
     u.id,
@@ -62,66 +46,45 @@ export type ServiceResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: string; status: number };
 
-export function getUserPublicById(id: number): UserPublic | undefined {
-  const db = getDb();
-  return db
-    .prepare(`${USER_PUBLIC_SELECT} WHERE u.id = ?`)
-    .get(id) as UserPublic | undefined;
+export async function getUserPublicById(id: number): Promise<UserPublic | null> {
+  return queryOne<UserPublic>(`${USER_PUBLIC_SELECT} WHERE u.id = $1`, [id]);
 }
 
-export function listUsersPublic(): UserPublic[] {
-  const db = getDb();
-  return db
-    .prepare(`${USER_PUBLIC_SELECT} ORDER BY u.id ASC`)
-    .all() as UserPublic[];
+export async function listUsersPublic(): Promise<UserPublic[]> {
+  return query<UserPublic>(`${USER_PUBLIC_SELECT} ORDER BY u.id ASC`);
 }
 
-export function countUsers(): number {
-  const db = getDb();
-  return (db.prepare("SELECT COUNT(*) as count FROM users").get() as { count: number })
-    .count;
+export async function countUsers(): Promise<number> {
+  const row = await queryOne<{ count: string | number }>(
+    "SELECT COUNT(*) as count FROM users"
+  );
+  return Number(row?.count || 0);
 }
 
-export function countSuperAdmins(): number {
-  const db = getDb();
-  return (
-    db.prepare("SELECT COUNT(*) as count FROM users WHERE role_id = 1").get() as {
-      count: number;
-    }
-  ).count;
+export async function countSuperAdmins(): Promise<number> {
+  const row = await queryOne<{ count: string | number }>(
+    "SELECT COUNT(*) as count FROM users WHERE role_id = 1"
+  );
+  return Number(row?.count || 0);
 }
 
 /**
  * Memperbarui data pengguna.
- *
- * Aturan yang ditegakkan:
- * - Nama dan username tidak boleh kosong.
- * - `role_id` harus benar-benar ada pada tabel `roles`.
- * - `username` harus tetap unik.
- * - Pengguna tidak boleh menurunkan peran akunnya sendiri.
- * - Minimal satu akun Super Admin harus selalu tersisa.
- * - User Biasa wajib terikat pada satu divisi.
- * - Password hanya di-*update* bila benar-benar dikirim, dan disimpan
- *   sebagai hash bcrypt.
  */
 export async function updateUser(
   currentUser: SessionUser,
   targetId: number,
   input: UserUpdateInput
 ): Promise<ServiceResult<UserPublic>> {
-  const db = getDb();
-
-  const existing = db
-    .prepare("SELECT id, name, username, role_id, division_id FROM users WHERE id = ?")
-    .get(targetId) as
-    | {
-        id: number;
-        name: string;
-        username: string;
-        role_id: number;
-        division_id: number | null;
-      }
-    | undefined;
+  const existing = await queryOne<{
+    id: number;
+    name: string;
+    username: string;
+    role_id: number;
+    division_id: number | null;
+  }>("SELECT id, name, username, role_id, division_id FROM users WHERE id = $1", [
+    targetId,
+  ]);
 
   if (!existing) {
     return { ok: false, error: "Pengguna tidak ditemukan", status: 404 };
@@ -145,15 +108,16 @@ export async function updateUser(
     return { ok: false, error: "Role pengguna tidak valid", status: 400 };
   }
 
-  const roleCheck = db.prepare("SELECT id FROM roles WHERE id = ?").get(newRoleId);
+  const roleCheck = await queryOne("SELECT id FROM roles WHERE id = $1", [newRoleId]);
   if (!roleCheck) {
     return { ok: false, error: "Role tidak valid", status: 400 };
   }
 
   if (newUsername !== existing.username) {
-    const duplicateUser = db
-      .prepare("SELECT id FROM users WHERE username = ? AND id != ?")
-      .get(newUsername, targetId);
+    const duplicateUser = await queryOne(
+      "SELECT id FROM users WHERE username = $1 AND id != $2",
+      [newUsername, targetId]
+    );
     if (duplicateUser) {
       return {
         ok: false,
@@ -173,12 +137,15 @@ export async function updateUser(
   }
 
   // Sistem harus selalu menyisakan minimal satu Super Admin.
-  if (existing.role_id === 1 && newRoleId !== 1 && countSuperAdmins() <= 1) {
-    return {
-      ok: false,
-      error: "Minimal harus ada satu akun Super Admin yang aktif",
-      status: 400,
-    };
+  if (existing.role_id === 1 && newRoleId !== 1) {
+    const totalAdmins = await countSuperAdmins();
+    if (totalAdmins <= 1) {
+      return {
+        ok: false,
+        error: "Minimal harus ada satu akun Super Admin yang aktif",
+        status: 400,
+      };
+    }
   }
 
   let finalDivisionId = existing.division_id;
@@ -190,9 +157,9 @@ export async function updateUser(
       if (isNaN(parsedDiv)) {
         return { ok: false, error: "Divisi tidak valid", status: 400 };
       }
-      const divCheck = db
-        .prepare("SELECT id FROM divisions WHERE id = ?")
-        .get(parsedDiv);
+      const divCheck = await queryOne("SELECT id FROM divisions WHERE id = $1", [
+        parsedDiv,
+      ]);
       if (!divCheck) {
         return { ok: false, error: "Divisi tidak valid", status: 400 };
       }
@@ -200,7 +167,7 @@ export async function updateUser(
     }
   }
 
-  // Paritas dengan pembuatan akun: User Biasa wajib terikat pada divisi.
+  // User Biasa wajib terikat pada divisi.
   if (newRoleId === 2 && !finalDivisionId) {
     return {
       ok: false,
@@ -218,31 +185,33 @@ export async function updateUser(
 
   if (wantsPasswordChange) {
     const hashedPassword = await hashPassword(rawPassword);
-    db.prepare(
+    await execute(
       `
-        UPDATE users SET
-          name = ?,
-          username = ?,
-          password = ?,
-          role_id = ?,
-          division_id = ?
-        WHERE id = ?
-      `
-    ).run(newName, newUsername, hashedPassword, newRoleId, finalDivisionId, targetId);
+      UPDATE users SET
+        name = $1,
+        username = $2,
+        password = $3,
+        role_id = $4,
+        division_id = $5
+      WHERE id = $6
+      `,
+      [newName, newUsername, hashedPassword, newRoleId, finalDivisionId, targetId]
+    );
   } else {
-    db.prepare(
+    await execute(
       `
-        UPDATE users SET
-          name = ?,
-          username = ?,
-          role_id = ?,
-          division_id = ?
-        WHERE id = ?
-      `
-    ).run(newName, newUsername, newRoleId, finalDivisionId, targetId);
+      UPDATE users SET
+        name = $1,
+        username = $2,
+        role_id = $3,
+        division_id = $4
+      WHERE id = $5
+      `,
+      [newName, newUsername, newRoleId, finalDivisionId, targetId]
+    );
   }
 
-  const updated = getUserPublicById(targetId);
+  const updated = await getUserPublicById(targetId);
   if (!updated) {
     return { ok: false, error: "Pengguna tidak ditemukan", status: 404 };
   }
@@ -252,20 +221,15 @@ export async function updateUser(
 
 /**
  * Menghapus akun pengguna.
- *
- * Protected: akun sendiri tidak dapat dihapus, Super Admin terakhir tidak
- * dapat dihapus, dan pengguna yang memiliki arsip proyek tidak dapat
- * dihapus sebelum arsipnya dialihkan.
  */
-export function deleteUser(
+export async function deleteUser(
   currentUser: SessionUser,
   targetId: number
-): ServiceResult<{ id: number }> {
-  const db = getDb();
-
-  const existing = db
-    .prepare("SELECT id, role_id FROM users WHERE id = ?")
-    .get(targetId) as { id: number; role_id: number } | undefined;
+): Promise<ServiceResult<{ id: number }>> {
+  const existing = await queryOne<{ id: number; role_id: number }>(
+    "SELECT id, role_id FROM users WHERE id = $1",
+    [targetId]
+  );
 
   if (!existing) {
     return { ok: false, error: "Pengguna tidak ditemukan", status: 404 };
@@ -279,19 +243,22 @@ export function deleteUser(
     };
   }
 
-  if (existing.role_id === 1 && countSuperAdmins() <= 1) {
-    return {
-      ok: false,
-      error: "Minimal harus ada satu akun Super Admin yang aktif",
-      status: 400,
-    };
+  if (existing.role_id === 1) {
+    const totalAdmins = await countSuperAdmins();
+    if (totalAdmins <= 1) {
+      return {
+        ok: false,
+        error: "Minimal harus ada satu akun Super Admin yang aktif",
+        status: 400,
+      };
+    }
   }
 
-  const projectCount = (
-    db
-      .prepare("SELECT COUNT(*) as count FROM project_data WHERE uploaded_by = ?")
-      .get(targetId) as { count: number }
-  ).count;
+  const projectRow = await queryOne<{ count: string | number }>(
+    "SELECT COUNT(*) as count FROM project_data WHERE uploaded_by = $1",
+    [targetId]
+  );
+  const projectCount = Number(projectRow?.count || 0);
 
   if (projectCount > 0) {
     return {
@@ -301,7 +268,7 @@ export function deleteUser(
     };
   }
 
-  db.prepare("DELETE FROM users WHERE id = ?").run(targetId);
+  await execute("DELETE FROM users WHERE id = $1", [targetId]);
 
   return { ok: true, data: { id: targetId } };
 }

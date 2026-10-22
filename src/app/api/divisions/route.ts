@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { query } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import type { Division } from "@/types";
 
@@ -13,10 +13,9 @@ export async function GET() {
       );
     }
 
-    const db = getDb();
-    const divisions = db
-      .prepare("SELECT id, division_name, type, code FROM divisions ORDER BY id ASC")
-      .all() as Division[];
+    const divisions = await query<Division>(
+      "SELECT id, division_name, type, code FROM divisions ORDER BY id ASC"
+    );
 
     return NextResponse.json(divisions);
   } catch (error) {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { query, queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 import type { ProjectDataWithDivision } from "@/types";
 
@@ -19,8 +19,7 @@ export async function GET(request: Request) {
     const divisionId = searchParams.get("division_id");
     const status = searchParams.get("status")?.toLowerCase();
 
-    // Parameter paginasi (opsional). Bila tidak dikirim, seluruh data
-    // dikembalikan agar perilaku lama tetap kompatibel.
+    // Parameter paginasi (opsional)
     const pageParam = parseInt(searchParams.get("page") ?? "", 10);
     const limitParam = parseInt(searchParams.get("limit") ?? "", 10);
     const hasPagination = Number.isFinite(pageParam) || Number.isFinite(limitParam);
@@ -30,37 +29,40 @@ export async function GET(request: Request) {
         ? Math.min(limitParam, 100)
         : 10;
 
-    const db = getDb();
     const conditions: string[] = [];
     const params: (string | number)[] = [];
+    let paramIdx = 1;
 
     if (search) {
       conditions.push(`(
-        p.nama_proyek LIKE ? OR 
-        p.kode_arsip LIKE ? OR 
-        p.program LIKE ? OR 
-        p.kegiatan LIKE ? OR 
-        p.sub_kegiatan LIKE ? OR 
-        p.lokasi LIKE ? OR 
-        p.deskripsi_singkat LIKE ?
+        p.nama_proyek ILIKE $${paramIdx} OR 
+        p.kode_arsip ILIKE $${paramIdx + 1} OR 
+        p.program ILIKE $${paramIdx + 2} OR 
+        p.kegiatan ILIKE $${paramIdx + 3} OR 
+        p.sub_kegiatan ILIKE $${paramIdx + 4} OR 
+        p.lokasi ILIKE $${paramIdx + 5} OR 
+        p.deskripsi_singkat ILIKE $${paramIdx + 6}
       )`);
       const term = `%${search}%`;
       params.push(term, term, term, term, term, term, term);
+      paramIdx += 7;
     }
 
     if (tahun && tahun !== "all") {
       const yearNum = parseInt(tahun, 10);
       if (!isNaN(yearNum)) {
-        conditions.push("p.tahun = ?");
+        conditions.push(`p.tahun = $${paramIdx}`);
         params.push(yearNum);
+        paramIdx += 1;
       }
     }
 
     if (divisionId && divisionId !== "all") {
       const divNum = parseInt(divisionId, 10);
       if (!isNaN(divNum)) {
-        conditions.push("p.division_id = ?");
+        conditions.push(`p.division_id = $${paramIdx}`);
         params.push(divNum);
+        paramIdx += 1;
       }
     }
 
@@ -104,25 +106,25 @@ export async function GET(request: Request) {
     `;
 
     if (!hasPagination) {
-      // Tanpa parameter paginasi: kembalikan seluruh data (perilaku lama).
-      const projects = db.prepare(selectQuery).all(...params) as ProjectDataWithDivision[];
+      const projects = await query<ProjectDataWithDivision>(selectQuery, params);
       return NextResponse.json(projects);
     }
 
-    // Hitung total data yang cocok dengan filter.
-    const totalRow = db
-      .prepare(`SELECT COUNT(*) as count ${baseQuery}`)
-      .get(...params) as { count: number };
-    const total = totalRow?.count ?? 0;
+    // Hitung total baris
+    const totalRow = await queryOne<{ count: string | number }>(
+      `SELECT COUNT(*) as count ${baseQuery}`,
+      params
+    );
+    const total = Number(totalRow?.count ?? 0);
     const totalPages = Math.max(1, Math.ceil(total / limit));
 
-    // Halaman di luar jangkauan — dikembalikan sebagai array kosong.
     const safePage = Math.min(page, totalPages);
     const safeOffset = (safePage - 1) * limit;
 
-    const projects = db
-      .prepare(`${selectQuery} LIMIT ? OFFSET ?`)
-      .all(...params, limit, safeOffset) as ProjectDataWithDivision[];
+    const projects = await query<ProjectDataWithDivision>(
+      `${selectQuery} LIMIT $${paramIdx} OFFSET $${paramIdx + 1}`,
+      [...params, limit, safeOffset]
+    );
 
     return NextResponse.json({
       data: projects,
@@ -172,7 +174,7 @@ export async function POST(request: Request) {
       file_asb_drawing,
     } = body;
 
-    // Validation
+    // Validasi
     if (!nama_proyek || typeof nama_proyek !== "string" || !nama_proyek.trim()) {
       return NextResponse.json(
         { error: "Nama proyek wajib diisi" },
@@ -221,10 +223,8 @@ export async function POST(request: Request) {
       finalDivisionId = user.division_id;
     }
 
-    const db = getDb();
-
-    // Verify division exists
-    const divCheck = db.prepare("SELECT id FROM divisions WHERE id = ?").get(finalDivisionId);
+    // Pastikan divisi ada
+    const divCheck = await queryOne("SELECT id FROM divisions WHERE id = $1", [finalDivisionId]);
     if (!divCheck) {
       return NextResponse.json(
         { error: "Divisi yang dipilih tidak ditemukan" },
@@ -233,9 +233,9 @@ export async function POST(request: Request) {
     }
 
     const numericNilaiProyek = typeof nilai_proyek === "number" ? nilai_proyek : parseInt(nilai_proyek || "0", 10) || 0;
-    const now = new Date().toISOString().replace("T", " ").substring(0, 19);
 
-    const insertStmt = db.prepare(`
+    const insertResult = await queryOne<{ id: number }>(
+      `
       INSERT INTO project_data (
         kode_arsip,
         tahun,
@@ -255,31 +255,32 @@ export async function POST(request: Request) {
         file_asb_drawing,
         uploaded_at,
         uploaded_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    const result = insertStmt.run(
-      kode_arsip.trim(),
-      tahunNum,
-      finalDivisionId,
-      program?.trim() || "",
-      kegiatan?.trim() || "",
-      sub_kegiatan?.trim() || "",
-      lokasi?.trim() || "",
-      numericNilaiProyek,
-      nama_proyek.trim(),
-      deskripsi_singkat?.trim() || "",
-      file_spk || null,
-      file_spmk || null,
-      file_ba || null,
-      file_spektek || null,
-      file_rab || null,
-      file_asb_drawing || null,
-      now,
-      user.id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), $17)
+      RETURNING id
+      `,
+      [
+        kode_arsip.trim(),
+        tahunNum,
+        finalDivisionId,
+        program?.trim() || "",
+        kegiatan?.trim() || "",
+        sub_kegiatan?.trim() || "",
+        lokasi?.trim() || "",
+        numericNilaiProyek,
+        nama_proyek.trim(),
+        deskripsi_singkat?.trim() || "",
+        file_spk || null,
+        file_spmk || null,
+        file_ba || null,
+        file_spektek || null,
+        file_rab || null,
+        file_asb_drawing || null,
+        user.id,
+      ]
     );
 
-    const newProject = db.prepare(`
+    const newProject = await queryOne<ProjectDataWithDivision>(
+      `
       SELECT 
         p.*,
         d.division_name,
@@ -288,8 +289,10 @@ export async function POST(request: Request) {
       FROM project_data p
       JOIN divisions d ON p.division_id = d.id
       LEFT JOIN users u ON p.uploaded_by = u.id
-      WHERE p.id = ?
-    `).get(result.lastInsertRowid) as ProjectDataWithDivision;
+      WHERE p.id = $1
+      `,
+      [insertResult!.id]
+    );
 
     return NextResponse.json(
       {
