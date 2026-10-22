@@ -12,6 +12,13 @@ export interface PublicStats {
   dokumen_belum_lengkap: number;
   arsip_per_bidang: { division_name: string; code: string; count: number }[];
   arsip_per_tahun: { tahun: number; count: number }[];
+  total_kunjungan_tahunan: number;
+  pengunjung_unik_tahunan: number;
+  tren_kunjungan_tahunan: {
+    month_label: string;
+    total_akses: number;
+    unique_visitors: number;
+  }[];
 }
 
 export async function GET() {
@@ -76,6 +83,30 @@ export async function GET() {
        LIMIT 5`
     );
 
+    // Statistik Kunjungan / Akses 1 Tahun Terakhir
+    const trafficRow = await queryOne<{ total: string | number; unique_ip: string | number }>(
+      `SELECT COUNT(*) as total, COUNT(DISTINCT ip_hash) as unique_ip
+       FROM site_access_logs
+       WHERE visited_at >= NOW() - INTERVAL '1 year'`
+    );
+
+    const monthlyTraffic = await query<{
+      month_key: string;
+      month_label: string;
+      total_akses: string | number;
+      unique_visitors: string | number;
+    }>(
+      `SELECT 
+         TO_CHAR(visited_at, 'YYYY-MM') as month_key,
+         TO_CHAR(visited_at, 'Mon YYYY') as month_label,
+         COUNT(*) as total_akses,
+         COUNT(DISTINCT ip_hash) as unique_visitors
+       FROM site_access_logs
+       WHERE visited_at >= NOW() - INTERVAL '1 year'
+       GROUP BY month_key, month_label
+       ORDER BY month_key ASC`
+    );
+
     const stats: PublicStats = {
       total_arsip: Number(totalRow?.count || 0),
       total_nilai_proyek: Number(totalRow?.total_nilai || 0),
@@ -94,11 +125,18 @@ export async function GET() {
         tahun: Number(r.tahun),
         count: Number(r.count),
       })),
+      total_kunjungan_tahunan: Number(trafficRow?.total || 0),
+      pengunjung_unik_tahunan: Number(trafficRow?.unique_ip || 0),
+      tren_kunjungan_tahunan: monthlyTraffic.map((m) => ({
+        month_label: m.month_label,
+        total_akses: Number(m.total_akses),
+        unique_visitors: Number(m.unique_visitors),
+      })),
     };
 
     return NextResponse.json(stats, {
       headers: {
-        "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+        "Cache-Control": "public, max-age=30, stale-while-revalidate=120",
       },
     });
   } catch (error) {

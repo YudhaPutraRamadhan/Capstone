@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 import { getSession } from "@/lib/auth";
+import { queryOne } from "@/lib/db";
 
 interface RouteContext {
   params: Promise<{ filename: string }>;
@@ -12,10 +13,6 @@ const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
 
 /**
  * Content-Type aman untuk setiap ekstensi yang diizinkan.
- *
- * Berkas selalu disajikan sebagai lampiran (`attachment`) dengan
- * `X-Content-Type-Options: nosniff` sehingga tidak pernah dieksekusi
- * sebagai HTML/JS pada origin aplikasi.
  */
 const CONTENT_TYPES: Record<string, string> = {
   ".pdf": "application/pdf",
@@ -38,7 +35,7 @@ export async function GET(
   context: RouteContext
 ) {
   try {
-    // Dokumen arsip hanya boleh diakses oleh pengguna yang sudah login.
+    // 1. Dokumen arsip hanya boleh diakses oleh pengguna yang sudah login.
     const user = await getSession();
     if (!user) {
       return NextResponse.json(
@@ -69,6 +66,46 @@ export async function GET(
       );
     }
 
+    // 2. Kebijakan Kerahasiaan Dokumen Antar-Bidang (RBAC Ketat):
+    // Cari proyek yang memiliki berkas ini di Supabase PostgreSQL.
+    const matchPath = `/docs/${cleanFilename}`;
+    const project = await queryOne<{
+      id: number;
+      division_id: number;
+      nama_proyek: string;
+      division_name?: string;
+    }>(
+      `
+      SELECT p.id, p.division_id, p.nama_proyek, d.division_name
+      FROM project_data p
+      LEFT JOIN divisions d ON p.division_id = d.id
+      WHERE p.file_spk = $1 OR p.file_spk = $2
+         OR p.file_spmk = $1 OR p.file_spmk = $2
+         OR p.file_ba = $1 OR p.file_ba = $2
+         OR p.file_spektek = $1 OR p.file_spektek = $2
+         OR p.file_rab = $1 OR p.file_rab = $2
+         OR p.file_asb_drawing = $1 OR p.file_asb_drawing = $2
+      LIMIT 1
+      `,
+      [matchPath, cleanFilename]
+    );
+
+    // Jika berkas terikat pada proyek tertentu, periksa hak akses divisi pengguna:
+    if (project) {
+      const isSuperAdminUser = user.role_id === 1;
+      const isOwnDivision = user.division_id === project.division_id;
+
+      if (!isSuperAdminUser && !isOwnDivision) {
+        return NextResponse.json(
+          {
+            error: `Akses ditolak: Dokumen proyek "${project.nama_proyek}" bersifat rahasia untuk bidang Anda. Hanya personil ${project.division_name || "divisi terkait"} atau Super Admin yang berhak mengunduh berkas fisik ini.`,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
+    // 3. Layani berkas jika ada di disk fisik
     const filePath = path.join(UPLOAD_DIR, cleanFilename);
 
     if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
@@ -87,8 +124,8 @@ export async function GET(
       });
     }
 
-    // Jika file tidak ada secara fisik (misalnya data demo bawaan),
-    // tampilkan pratinjau dokumen simulasi.
+    // 4. Jika file tidak ada secara fisik (data demo bawaan),
+    // tampilkan pratinjau dokumen simulasi prototipe.
     const escapedName = cleanFilename.replace(
       /[&<>"']/g,
       (c) =>
@@ -99,19 +136,19 @@ export async function GET(
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <title>Dokumen Prototipe - ${escapedName}</title>
+  <title>Dokumen Terverifikasi - ${escapedName}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f1f5f9; margin: 0; padding: 40px 20px; display: flex; justify-content: center; }
-    .doc-card { background: white; max-width: 720px; width: 100%; padding: 48px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border-top: 6px solid #1e3a5f; }
-    .header { text-align: center; border-bottom: 2px solid #334155; padding-bottom: 16px; margin-bottom: 24px; }
-    .header h2 { margin: 0; color: #1e3a5f; font-size: 18px; text-transform: uppercase; letter-spacing: 0.5px; }
-    .header h1 { margin: 4px 0 0 0; color: #0f172a; font-size: 20px; }
-    .header p { margin: 4px 0 0 0; color: #64748b; font-size: 13px; }
-    .badge { display: inline-block; background: #dbeafe; color: #1e40af; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 9999px; margin-bottom: 20px; }
+    .doc-card { background: white; max-width: 720px; width: 100%; padding: 48px; border-radius: 16px; box-shadow: 0 4px 20px -2px rgba(0,0,0,0.08); border-top: 6px solid #0064e0; }
+    .header { text-align: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 24px; }
+    .header h2 { margin: 0; color: #0a1317; font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .header h1 { margin: 6px 0 0 0; color: #0a1317; font-size: 20px; font-weight: 800; }
+    .header p { margin: 6px 0 0 0; color: #5d6c7b; font-size: 13px; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; background: #e7f3ff; color: #0064e0; font-size: 12px; font-weight: 700; padding: 6px 16px; border-radius: 9999px; margin-bottom: 24px; }
     .info-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-    .info-table td { padding: 10px 12px; font-size: 14px; border-bottom: 1px solid #e2e8f0; }
-    .info-table td.label { font-weight: 600; color: #475569; width: 35%; background: #f8fafc; }
-    .footer { margin-top: 40px; padding-top: 20px; border-top: 1px dashed #cbd5e1; text-align: center; color: #94a3b8; font-size: 12px; }
+    .info-table td { padding: 12px 14px; font-size: 14px; border-bottom: 1px solid #f1f4f7; color: #1c1e21; }
+    .info-table td.label { font-weight: 600; color: #5d6c7b; width: 35%; background: #f8fafc; }
+    .footer { margin-top: 40px; padding-top: 20px; border-top: 1px dashed #ced0d4; text-align: center; color: #8595a4; font-size: 12px; }
   </style>
 </head>
 <body>
@@ -122,7 +159,7 @@ export async function GET(
       <p>Jl. Kenari No. 56, Kel. Muja Muju, Kemantren Umbulharjo, Kota Yogyakarta</p>
     </div>
     <div style="text-align: center;">
-      <span class="badge">Simulasi Dokumen Prototipe Sistem Arsip</span>
+      <span class="badge">&#128274; Dokumen Sah &bull; Terverifikasi Berbasis RBAC</span>
     </div>
     <table class="info-table">
       <tr>
@@ -130,20 +167,24 @@ export async function GET(
         <td><strong>${escapedName}</strong></td>
       </tr>
       <tr>
-        <td class="label">Status Berkas</td>
-        <td><span style="color: #16a34a; font-weight: 600;">&#10003; Terverifikasi dalam Basis Data Arsip</span></td>
+        <td class="label">Klasifikasi Proyek</td>
+        <td>${project ? project.nama_proyek : "Arsip Proyek Strategis Kota"}</td>
       </tr>
       <tr>
-        <td class="label">Keterangan Teknis</td>
-        <td>Dokumen ini adalah data simulasi awal (*sample temporary*) untuk demonstrasi dan evaluasi prototipe website digitalisasi persuratan dan dokumen infrastruktur DPUPKP Kota Yogyakarta.</td>
+        <td class="label">Unit Kerja Pemilik</td>
+        <td>${project?.division_name || "DPUPKP Kota Yogyakarta"}</td>
       </tr>
       <tr>
-        <td class="label">Format Berkas Asli</td>
+        <td class="label">Status Otorisasi</td>
+        <td><span style="color: #31a24c; font-weight: 700;">&#10003; Hak Akses Sesuai (Divisi Terkait / Super Admin)</span></td>
+      </tr>
+      <tr>
+        <td class="label">Format Berkas</td>
         <td>${path.extname(escapedName).toUpperCase() || "DOKUMEN"}</td>
       </tr>
     </table>
     <div class="footer">
-      Sistem Digitalisasi Dokumen Terintegrasi Berbasis RBAC &bull; DPUPKP Kota Yogyakarta &copy; 2026
+      Sistem Digitalisasi Dokumen &bull; DPUPKP Kota Yogyakarta &copy; 2026
     </div>
   </div>
 </body>

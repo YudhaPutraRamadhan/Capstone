@@ -3,13 +3,13 @@ import LandingIntro from "@/components/landing/LandingIntro";
 import StatsStrip from "@/components/landing/StatsStrip";
 import HighlightGrid from "@/components/landing/HighlightGrid";
 import NewsSection from "@/components/landing/NewsSection";
+import FeedbackSection from "@/components/landing/FeedbackSection";
 
 /**
  * Halaman landing publik (tidak memerlukan sesi).
  *
- * Menampilkan profil singkat sistem sebelum pengguna masuk ke aplikasi
- * arsip. Seluruh bagian halaman disusun pada file komponen terpisah agar
- * mudah dipelihara.
+ * Menampilkan profil sistem, paket strategis, warta proyek, dan formulir
+ * aspirasi masyarakat sebelum pengguna masuk ke aplikasi arsip.
  */
 export default function LandingPage() {
   return (
@@ -19,6 +19,7 @@ export default function LandingPage() {
       <StatsStrip />
       <HighlightGrid />
       <NewsSection />
+      <FeedbackSection />
     </>
   );
 }

@@ -1,3 +1,7 @@
+/**
+ * Tipe data global aplikasi pengarsipan DPUPKP Kota Yogyakarta.
+ */
+
 export interface Role {
   id: number;
   role_name: string;
@@ -6,7 +10,7 @@ export interface Role {
 export interface Division {
   id: number;
   division_name: string;
-  type: "Bidang" | "UPT" | "Sekretariat";
+  type: string;
   code: string;
 }
 
@@ -14,20 +18,17 @@ export interface User {
   id: number;
   name: string;
   username: string;
-  /**
-   * Hash bcrypt dari kata sandi.
-   *
-   * Field ini TIDAK pernah dikirim ke browser. Seluruh query pada
-   * `/api/users` sengaja tidak memilih kolom ini.
-   */
-  password: string;
+  password?: string;
   role_id: number;
   division_id: number | null;
 }
 
-/**
- * Bentuk pengguna yang aman untuk dikirim ke klien.
- */
+export interface UserWithRelations extends User {
+  role_name: string;
+  division_name: string | null;
+  division_code: string | null;
+}
+
 export interface UserPublic {
   id: number;
   name: string;
@@ -86,4 +87,11 @@ export interface DashboardStats {
   arsip_per_bidang: { division_name: string; count: number }[];
   arsip_per_tahun: { tahun: number; count: number }[];
   status_dokumen: { status: string; count: number }[];
+  total_kunjungan_tahunan?: number;
+  pengunjung_unik_tahunan?: number;
+  tren_kunjungan_tahunan?: {
+    month_label: string;
+    total_akses: number;
+    unique_visitors: number;
+  }[];
 }
