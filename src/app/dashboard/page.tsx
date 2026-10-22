@@ -620,7 +620,7 @@ function DashboardPageContent() {
         </div>
 
         {/* Table Content */}
-        <div className="table-container min-h-[350px]">
+        <div className="table-container min-h-[350px] overflow-x-auto">
           {loading ? (
             <div className="flex h-64 flex-col items-center justify-center gap-3">
               <Loader2 className="h-6 w-6 animate-spin text-[#0064e0]" />
@@ -657,34 +657,34 @@ function DashboardPageContent() {
               </button>
             </div>
           ) : (
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="w-full min-w-[1100px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[#dee3e9] bg-[#f8fafc] text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
-                  <th scope="col" className="w-12 px-3 py-3.5 text-center">
+                  <th scope="col" className="w-12 px-3 py-3.5 text-center whitespace-nowrap">
                     No
                   </th>
-                  <th scope="col" className="px-3.5 py-3.5">
+                  <th scope="col" className="px-3.5 py-3.5 whitespace-nowrap">
                     Kode Arsip
                   </th>
-                  <th scope="col" className="min-w-[200px] px-3.5 py-3.5">
+                  <th scope="col" className="min-w-[220px] px-3.5 py-3.5">
                     Nama Proyek
                   </th>
-                  <th scope="col" className="px-3.5 py-3.5">
+                  <th scope="col" className="min-w-[170px] px-3.5 py-3.5">
                     Bidang
                   </th>
-                  <th scope="col" className="px-3 py-3.5 text-center">
+                  <th scope="col" className="w-16 px-3 py-3.5 text-center whitespace-nowrap">
                     Tahun
                   </th>
-                  <th scope="col" className="min-w-[160px] px-3.5 py-3.5">
+                  <th scope="col" className="min-w-[180px] px-3.5 py-3.5">
                     Lokasi
                   </th>
                   <th scope="col" className="px-3.5 py-3.5 text-right whitespace-nowrap">
                     Nilai Proyek
                   </th>
-                  <th scope="col" className="px-3.5 py-3.5 text-center">
+                  <th scope="col" className="px-3.5 py-3.5 text-center whitespace-nowrap">
                     Status Berkas
                   </th>
-                  <th scope="col" className="w-28 px-3.5 py-3.5 text-center">
+                  <th scope="col" className="w-32 min-w-[120px] px-3.5 py-3.5 text-center whitespace-nowrap">
                     Aksi
                   </th>
                 </tr>
@@ -797,10 +797,10 @@ function DashboardPageContent() {
 
                       {/* Aksi (Circular Icon Buttons from DESIGN.md) */}
                       <td
-                        className="px-3.5 py-3.5 text-center whitespace-nowrap"
+                        className="w-32 min-w-[120px] px-3.5 py-3.5 text-center whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="flex items-center justify-center gap-1.5">
+                        <div className="flex items-center justify-center gap-1.5 shrink-0">
                           {/* Lihat Detail */}
                           <button
                             type="button"
@@ -834,7 +834,7 @@ function DashboardPageContent() {
                             <button
                               type="button"
                               onClick={() => setProjectToDelete(project)}
-                              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#dee3e9] text-[#e41e3f] hover:bg-[#fff0f2] hover:border-[#fca5a5] transition-colors"
+                              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#fca5a5] bg-[#fff0f2] text-[#e41e3f] hover:bg-[#fee2e2] hover:border-[#f87171] transition-colors shadow-xs"
                               title="Hapus Data (Khusus Super Admin)"
                             >
                               <Trash2 className="h-3.5 w-3.5" />

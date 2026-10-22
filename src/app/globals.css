@@ -166,3 +166,20 @@ body {
 @media print {
   .no-print { display: none !important; }
 }
+
+/* Custom table horizontal scrollbar */
+.table-container::-webkit-scrollbar {
+  height: 8px;
+}
+.table-container::-webkit-scrollbar-track {
+  background: #f1f4f7;
+  border-radius: 9999px;
+}
+.table-container::-webkit-scrollbar-thumb {
+  background: #ced0d4;
+  border-radius: 9999px;
+}
+.table-container::-webkit-scrollbar-thumb:hover {
+  background: #8595a4;
+}
+
