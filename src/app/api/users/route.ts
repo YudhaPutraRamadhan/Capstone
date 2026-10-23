@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import {
   ALLOCATED_USER_LIMIT,
   countUsers,
+  getUserPublicById,
   listUsersPublic,
   updateUser,
-  USER_PUBLIC_SELECT,
-  type UserPublic,
 } from "@/lib/userService";
 
 export async function GET() {
@@ -28,7 +27,8 @@ export async function GET() {
       );
     }
 
-    return NextResponse.json(listUsersPublic());
+    const users = await listUsersPublic();
+    return NextResponse.json(users);
   } catch (error) {
     console.error("Get users error:", error);
     return NextResponse.json(
@@ -94,9 +94,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
-
-    const roleCheck = db.prepare("SELECT id FROM roles WHERE id = ?").get(roleIdNum);
+    const roleCheck = await queryOne("SELECT id FROM roles WHERE id = $1", [roleIdNum]);
     if (!roleCheck) {
       return NextResponse.json(
         { error: "Role tidak valid" },
@@ -104,9 +102,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const existingUser = db
-      .prepare("SELECT id FROM users WHERE username = ?")
-      .get(username.trim());
+    const existingUser = await queryOne(
+      "SELECT id FROM users WHERE username = $1",
+      [username.trim()]
+    );
 
     if (existingUser) {
       return NextResponse.json(
@@ -119,7 +118,9 @@ export async function POST(request: Request) {
     if (division_id !== undefined && division_id !== null && division_id !== "") {
       const divNum = parseInt(division_id, 10);
       if (!isNaN(divNum)) {
-        const divCheck = db.prepare("SELECT id FROM divisions WHERE id = ?").get(divNum);
+        const divCheck = await queryOne("SELECT id FROM divisions WHERE id = $1", [
+          divNum,
+        ]);
         if (!divCheck) {
           return NextResponse.json(
             { error: "Divisi yang dipilih tidak valid" },
@@ -138,27 +139,21 @@ export async function POST(request: Request) {
       );
     }
 
-    const totalUsers = countUsers();
+    const totalUsers = await countUsers();
 
-    // Kata sandi disimpan sebagai hash bcrypt, bukan teks biasa.
+    // Kata sandi disimpan sebagai hash bcrypt.
     const hashedPassword = await hashPassword(password.trim());
 
-    const insertStmt = db.prepare(`
+    const insertResult = await queryOne<{ id: number }>(
+      `
       INSERT INTO users (name, username, password, role_id, division_id)
-      VALUES (?, ?, ?, ?, ?)
-    `);
-
-    const result = insertStmt.run(
-      name.trim(),
-      username.trim(),
-      hashedPassword,
-      roleIdNum,
-      finalDivisionId
+      VALUES ($1, $2, $3, $4, $5)
+      RETURNING id
+      `,
+      [name.trim(), username.trim(), hashedPassword, roleIdNum, finalDivisionId]
     );
 
-    const newUser = db
-      .prepare(`${USER_PUBLIC_SELECT} WHERE u.id = ?`)
-      .get(result.lastInsertRowid) as UserPublic;
+    const newUser = await getUserPublicById(insertResult!.id);
 
     return NextResponse.json(
       {
@@ -181,11 +176,6 @@ export async function POST(request: Request) {
   }
 }
 
-/**
- * Memperbarui data pengguna melalui `id` yang dikirim di dalam body.
- *
- * Jalur utama untuk pembaruan adalah `PUT /api/users/[id]`.
- */
 export async function PUT(request: Request) {
   try {
     const currentUser = await getSession();

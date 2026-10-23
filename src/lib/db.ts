@@ -1,35 +1,77 @@
-import Database from "better-sqlite3";
-import fs from "node:fs";
-import path from "path";
+import { Pool, QueryResult, QueryResultRow } from "pg";
 
-let db: Database.Database | null = null;
+let pool: Pool | null = null;
 
 /**
- * Mengembalikan koneksi singleton ke basis data SQLite.
+ * Mengembalikan instance Connection Pool PostgreSQL (Supabase).
  *
- * Folder `data/` dan berkas basis data tidak lagi disimpan di version
- * control (mengandung data operasional yang sensitif). Jalankan
- * `npm run db:seed` untuk membangunnya kembali.
+ * Menggunakan singleton berbasis globalThis agar tidak membuka koneksi
+ * berulang kali saat proses Hot Module Replacement (HMR) pada mode development.
  */
-export function getDb(): Database.Database {
-  if (!db) {
-    const dataDir = path.join(process.cwd(), "data");
-    const dbPath = path.join(dataDir, "dpupkp.sqlite");
-
-    if (!fs.existsSync(dataDir)) {
-      fs.mkdirSync(dataDir, { recursive: true });
-    }
-
-    if (!fs.existsSync(dbPath)) {
+export function getPgPool(): Pool {
+  if (!pool) {
+    const connectionString = process.env.DATABASE_URL;
+    if (!connectionString) {
       throw new Error(
-        "Basis data belum tersedia. Jalankan `npm run db:seed` untuk membangun " +
-          "basis data beserta data awal sistem."
+        "DATABASE_URL belum disetel di .env.local. Silakan masukkan connection string Supabase Anda."
       );
     }
 
-    db = new Database(dbPath);
-    db.pragma("journal_mode = WAL");
-    db.pragma("foreign_keys = ON");
+    const globalObj = globalThis as unknown as { _pgPool?: Pool };
+    if (globalObj._pgPool) {
+      pool = globalObj._pgPool;
+    } else {
+      pool = new Pool({
+        connectionString,
+        ssl: { rejectUnauthorized: false },
+        max: 10,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 10000,
+      });
+
+      pool.on("error", (err) => {
+        console.error("[PostgreSQL Pool Error]:", err);
+      });
+
+      if (process.env.NODE_ENV !== "production") {
+        globalObj._pgPool = pool;
+      }
+    }
   }
-  return db;
+  return pool;
+}
+
+/**
+ * Menjalankan kueri SQL dan mengembalikan seluruh baris hasil sebagai array.
+ */
+export async function query<T extends QueryResultRow = any>(
+  text: string,
+  params?: any[]
+): Promise<T[]> {
+  const p = getPgPool();
+  const res: QueryResult<T> = await p.query<T>(text, params);
+  return res.rows;
+}
+
+/**
+ * Menjalankan kueri SQL dan mengembalikan tepat 1 baris hasil (atau null bila tidak ada).
+ */
+export async function queryOne<T extends QueryResultRow = any>(
+  text: string,
+  params?: any[]
+): Promise<T | null> {
+  const rows = await query<T>(text, params);
+  return rows[0] ?? null;
+}
+
+/**
+ * Menjalankan perintah SQL (INSERT, UPDATE, DELETE) dan mengembalikan jumlah baris yang terpengaruh.
+ */
+export async function execute(
+  text: string,
+  params?: any[]
+): Promise<{ rowCount: number }> {
+  const p = getPgPool();
+  const res = await p.query(text, params);
+  return { rowCount: res.rowCount ?? 0 };
 }

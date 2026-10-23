@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { queryOne, execute } from "@/lib/db";
 import { getSession, canEditProject, canDeleteProject, isSuperAdmin } from "@/lib/auth";
 import type { ProjectData, ProjectDataWithDivision } from "@/types";
 
@@ -30,8 +30,7 @@ export async function GET(
       );
     }
 
-    const db = getDb();
-    const query = `
+    const queryStr = `
       SELECT 
         p.*,
         d.division_name,
@@ -40,10 +39,10 @@ export async function GET(
       FROM project_data p
       JOIN divisions d ON p.division_id = d.id
       LEFT JOIN users u ON p.uploaded_by = u.id
-      WHERE p.id = ?
+      WHERE p.id = $1
     `;
 
-    const project = db.prepare(query).get(projectId) as ProjectDataWithDivision | undefined;
+    const project = await queryOne<ProjectDataWithDivision>(queryStr, [projectId]);
 
     if (!project) {
       return NextResponse.json(
@@ -85,10 +84,10 @@ export async function PUT(
       );
     }
 
-    const db = getDb();
-    const existingProject = db
-      .prepare("SELECT * FROM project_data WHERE id = ?")
-      .get(projectId) as ProjectData | undefined;
+    const existingProject = await queryOne<ProjectData>(
+      "SELECT * FROM project_data WHERE id = $1",
+      [projectId]
+    );
 
     if (!existingProject) {
       return NextResponse.json(
@@ -97,7 +96,7 @@ export async function PUT(
       );
     }
 
-    // RBAC check: only Super Admin or users belonging to this project's division can edit
+    // RBAC: only Super Admin or users belonging to this project's division can edit
     if (!canEditProject(user, existingProject.division_id)) {
       return NextResponse.json(
         { error: "Anda tidak memiliki wewenang untuk mengubah data proyek divisi ini" },
@@ -111,7 +110,7 @@ export async function PUT(
     if (isSuperAdmin(user) && body.division_id) {
       const parsedDiv = parseInt(body.division_id, 10);
       if (!isNaN(parsedDiv)) {
-        const divCheck = db.prepare("SELECT id FROM divisions WHERE id = ?").get(parsedDiv);
+        const divCheck = await queryOne("SELECT id FROM divisions WHERE id = $1", [parsedDiv]);
         if (divCheck) {
           finalDivisionId = parsedDiv;
         }
@@ -157,48 +156,50 @@ export async function PUT(
     const fileRab = body.file_rab !== undefined ? (body.file_rab || null) : existingProject.file_rab;
     const fileAsbDrawing = body.file_asb_drawing !== undefined ? (body.file_asb_drawing || null) : existingProject.file_asb_drawing;
 
-    const updateStmt = db.prepare(`
+    await execute(
+      `
       UPDATE project_data SET
-        kode_arsip = ?,
-        tahun = ?,
-        division_id = ?,
-        program = ?,
-        kegiatan = ?,
-        sub_kegiatan = ?,
-        lokasi = ?,
-        nilai_proyek = ?,
-        nama_proyek = ?,
-        deskripsi_singkat = ?,
-        file_spk = ?,
-        file_spmk = ?,
-        file_ba = ?,
-        file_spektek = ?,
-        file_rab = ?,
-        file_asb_drawing = ?
-      WHERE id = ?
-    `);
-
-    updateStmt.run(
-      kodeArsip,
-      tahunNum,
-      finalDivisionId,
-      program,
-      kegiatan,
-      subKegiatan,
-      lokasi,
-      nilaiProyek,
-      namaProyek,
-      deskripsiSingkat,
-      fileSpk,
-      fileSpmk,
-      fileBa,
-      fileSpektek,
-      fileRab,
-      fileAsbDrawing,
-      projectId
+        kode_arsip = $1,
+        tahun = $2,
+        division_id = $3,
+        program = $4,
+        kegiatan = $5,
+        sub_kegiatan = $6,
+        lokasi = $7,
+        nilai_proyek = $8,
+        nama_proyek = $9,
+        deskripsi_singkat = $10,
+        file_spk = $11,
+        file_spmk = $12,
+        file_ba = $13,
+        file_spektek = $14,
+        file_rab = $15,
+        file_asb_drawing = $16
+      WHERE id = $17
+      `,
+      [
+        kodeArsip,
+        tahunNum,
+        finalDivisionId,
+        program,
+        kegiatan,
+        subKegiatan,
+        lokasi,
+        nilaiProyek,
+        namaProyek,
+        deskripsiSingkat,
+        fileSpk,
+        fileSpmk,
+        fileBa,
+        fileSpektek,
+        fileRab,
+        fileAsbDrawing,
+        projectId,
+      ]
     );
 
-    const updatedProject = db.prepare(`
+    const updatedProject = await queryOne<ProjectDataWithDivision>(
+      `
       SELECT 
         p.*,
         d.division_name,
@@ -207,8 +208,10 @@ export async function PUT(
       FROM project_data p
       JOIN divisions d ON p.division_id = d.id
       LEFT JOIN users u ON p.uploaded_by = u.id
-      WHERE p.id = ?
-    `).get(projectId) as ProjectDataWithDivision;
+      WHERE p.id = $1
+      `,
+      [projectId]
+    );
 
     return NextResponse.json({
       message: "Data proyek berhasil diperbarui",
@@ -254,10 +257,9 @@ export async function DELETE(
       );
     }
 
-    const db = getDb();
-    const existingProject = db
-      .prepare("SELECT id FROM project_data WHERE id = ?")
-      .get(projectId);
+    const existingProject = await queryOne("SELECT id FROM project_data WHERE id = $1", [
+      projectId,
+    ]);
 
     if (!existingProject) {
       return NextResponse.json(
@@ -266,7 +268,7 @@ export async function DELETE(
       );
     }
 
-    db.prepare("DELETE FROM project_data WHERE id = ?").run(projectId);
+    await execute("DELETE FROM project_data WHERE id = $1", [projectId]);
 
     return NextResponse.json({
       message: "Data proyek berhasil dihapus",

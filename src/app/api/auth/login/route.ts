@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { queryOne } from "@/lib/db";
 import { createSessionCookie } from "@/lib/auth";
 import { verifyPassword } from "@/lib/password";
 import {
@@ -56,8 +56,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
-    const stmt = db.prepare(`
+    const user = await queryOne<UserRow>(
+      `
       SELECT
         u.id,
         u.name,
@@ -71,15 +71,12 @@ export async function POST(request: Request) {
       FROM users u
       JOIN roles r ON u.role_id = r.id
       LEFT JOIN divisions d ON u.division_id = d.id
-      WHERE u.username = ?
-    `);
-
-    const user = stmt.get(username) as UserRow | undefined;
+      WHERE u.username = $1
+      `,
+      [username]
+    );
 
     // 2. Verifikasi kata sandi sebagai hash bcrypt.
-    //    Password teks biasa pada basis data lama sudah dimigrasikan oleh
-    //    `scripts/migrate-passwords.mjs`; perbandingan di bawah tetap aman
-    //    bila ada baris yang belum termigrasi.
     const passwordValid = user
       ? await verifyPassword(String(password), user.password)
       : false;

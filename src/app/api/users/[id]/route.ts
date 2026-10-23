@@ -50,7 +50,7 @@ export async function GET(request: Request, context: RouteContext) {
       );
     }
 
-    const user = getUserPublicById(userId);
+    const user = await getUserPublicById(userId);
     if (!user) {
       return NextResponse.json(
         { error: "Pengguna tidak ditemukan" },
@@ -115,7 +115,7 @@ export async function DELETE(request: Request, context: RouteContext) {
       );
     }
 
-    const result = deleteUser(auth.user, userId);
+    const result = await deleteUser(auth.user, userId);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }

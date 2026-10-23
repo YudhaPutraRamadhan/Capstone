@@ -19,6 +19,7 @@ import {
   User as UserIcon,
   Loader2,
   FolderOpen,
+  MessageSquare,
 } from "lucide-react";
 import type { SessionUser } from "@/types";
 import { UserProvider } from "@/lib/UserContext";
@@ -146,6 +147,12 @@ function DashboardLayoutContent({
             href: "/dashboard/users",
             icon: Users,
             active: pathname.startsWith("/dashboard/users"),
+          },
+          {
+            name: "Kotak Aspirasi",
+            href: "/dashboard/aspirasi",
+            icon: MessageSquare,
+            active: pathname.startsWith("/dashboard/aspirasi"),
           },
         ]
       : []),

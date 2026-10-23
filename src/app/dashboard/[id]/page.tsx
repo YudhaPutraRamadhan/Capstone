@@ -21,6 +21,7 @@ import {
   Loader2,
   User,
   ShieldCheck,
+  Lock,
 } from "lucide-react";
 
 export default function DetailProyekPage() {
@@ -430,11 +431,15 @@ export default function DetailProyekPage() {
             </p>
             {canEdit ? (
               <p className="text-emerald-700 font-medium">
-                ✓ Anda memiliki wewenang untuk mengubah data dan berkas proyek ini.
+                ✓ Anda memiliki wewenang untuk mengubah data dan mengunduh berkas proyek ini.
+              </p>
+            ) : canEdit ? (
+              <p className="text-slate-500">
+                Mode hanya baca. Anda dapat melihat dan mengunduh berkas arsip milik divisi Anda.
               </p>
             ) : (
-              <p className="text-slate-500">
-                Mode hanya baca. Anda dapat melihat dan mengunduh berkas arsip.
+              <p className="text-amber-700 font-medium">
+                🔒 Mode lintas bidang. Informasi deskripsi dapat dibaca, namun berkas fisik dokumen dikunci demi kerahasiaan bidang.
               </p>
             )}
           </div>
@@ -443,7 +448,7 @@ export default function DetailProyekPage() {
 
       {/* Section 4: Berkas Dokumen Kontrak & Teknis */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+        <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-slate-100 gap-3">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-indigo-50 text-indigo-700 rounded-lg">
               <FileCheck className="w-5 h-5" />
@@ -457,7 +462,26 @@ export default function DetailProyekPage() {
               </p>
             </div>
           </div>
+
+          {!canEdit && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+              <Lock className="w-3.5 h-3.5 text-amber-600" />
+              <span>Berkas Fisik Dikunci (Kerahasiaan Bidang)</span>
+            </div>
+          )}
         </div>
+
+        {!canEdit && (
+          <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-amber-900 text-xs leading-relaxed">
+            <Lock className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+            <div>
+              <p className="font-bold">Kebijakan Kerahasiaan Berkas Antar-Bidang</p>
+              <p className="mt-0.5 text-amber-800">
+                Ringkasan proyek ini ditampilkan untuk transparansi perencanaan lintas sektor DPUPKP Kota Yogyakarta. Namun seluruh berkas fisik (SPK, SPMK, BA, Spektek, RAB, As-Built Drawing) <strong>hanya dapat diakses dan diunduh</strong> oleh personil <strong>{project.division_name || "divisi terkait"}</strong> atau Super Admin.
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {docList.map((doc) => {
@@ -501,16 +525,26 @@ export default function DetailProyekPage() {
                         <FileText className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
                         <span className="truncate">{fileName}</span>
                       </div>
-                      <a
-                        href={doc.filePath!}
-                        target="_blank"
-                        rel="noreferrer"
-                        download
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold transition"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Unduh Dokumen</span>
-                      </a>
+                      {canEdit ? (
+                        <a
+                          href={doc.filePath!}
+                          target="_blank"
+                          rel="noreferrer"
+                          download
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold transition"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Unduh Dokumen</span>
+                        </a>
+                      ) : (
+                        <div
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-100 text-slate-500 rounded-lg text-xs font-semibold cursor-not-allowed border border-slate-200"
+                          title="Dokumen fisik terkunci untuk bidang lain"
+                        >
+                          <Lock className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Dokumen Terkunci (Rahasia Bidang)</span>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="py-2 text-center text-xs text-slate-400 italic">

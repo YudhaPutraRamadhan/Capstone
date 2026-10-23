@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building2, FileStack, FolderArchive, Wallet } from "lucide-react";
+import { Building2, FileStack, FolderArchive, Wallet, Globe, Users } from "lucide-react";
 import { formatRupiah } from "@/lib/utils";
 
 interface PublicStats {
@@ -13,13 +13,12 @@ interface PublicStats {
   total_sekretariat: number;
   dokumen_lengkap: number;
   dokumen_belum_lengkap: number;
+  total_kunjungan_tahunan: number;
+  pengunjung_unik_tahunan: number;
 }
 
 /**
- * Strip statistik arsip yang diambil langsung dari basis data.
- *
- * Endpoint `/api/public/stats` hanya mengembalikan angka agregat sehingga
- * aman dipublikasikan tanpa sesi.
+ * Strip statistik arsip dan metrik akses tahunan yang diambil live dari Supabase.
  */
 export default function StatsStrip() {
   const [stats, setStats] = useState<PublicStats | null>(null);
@@ -50,7 +49,7 @@ export default function StatsStrip() {
       label: "Arsip Proyek Terdaftar",
       value: stats ? stats.total_arsip.toLocaleString("id-ID") : "—",
       hint: stats
-        ? `${stats.dokumen_lengkap} proyek lengkap, ${stats.dokumen_belum_lengkap} belum lengkap`
+        ? `${stats.dokumen_lengkap} proyek lengkap, ${stats.dokumen_belum_lengkap} bertahap`
         : "Memuat data…",
     },
     {
@@ -58,14 +57,22 @@ export default function StatsStrip() {
       label: "Unit Kerja Terlayani",
       value: stats ? stats.total_divisi.toString() : "—",
       hint: stats
-        ? `${stats.total_bidang} Bidang · ${stats.total_upt} UPT · ${stats.total_sekretariat} Sekretariat`
+        ? `${stats.total_bidang} Bidang · ${stats.total_upt} UPT · ${stats.total_sekretariat} Sekr.`
         : "Memuat data…",
     },
     {
       icon: Wallet,
       label: "Total Nilai Kontrak",
       value: stats ? formatRupiah(stats.total_nilai_proyek) : "—",
-      hint: stats ? "Seluruh paket strategis terdaftar" : "Memuat data…",
+      hint: stats ? "Seluruh paket strategis kota" : "Memuat data…",
+    },
+    {
+      icon: Globe,
+      label: "Akses Portal 1 Tahun",
+      value: stats ? `${stats.total_kunjungan_tahunan.toLocaleString("id-ID")}` : "—",
+      hint: stats
+        ? `${stats.pengunjung_unik_tahunan.toLocaleString("id-ID")} pengunjung unik`
+        : "Memuat data…",
     },
     {
       icon: FileStack,
@@ -78,7 +85,7 @@ export default function StatsStrip() {
   return (
     <section id="ringkasan" className="border-y border-[#dee3e9] bg-[#f8fafc] py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {items.map((item) => {
             const Icon = item.icon;
             return (
