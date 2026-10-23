@@ -190,7 +190,7 @@ export default function PanduanPenggunaPage() {
               2. Standar 6 Jenis Dokumen Arsip Proyek
             </h2>
             <p className="text-xs text-slate-500">
-              Setiap arsip proyek strategis di DPUPKP mencakup 6 dokumen wajib untuk memenuhi status "Lengkap"
+              Setiap arsip proyek strategis di DPUPKP mencakup 6 dokumen wajib untuk memenuhi status &quot;Lengkap&quot;
             </p>
           </div>
         </div>
@@ -296,7 +296,7 @@ export default function PanduanPenggunaPage() {
                 Menambah Arsip Proyek Baru
               </h3>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Buka menu <strong className="text-slate-800">"Tambah Arsip"</strong>. Lengkapi 9 kolom informasi registrasi dan kegiatan. Anda dapat langsung mengunggah dokumen yang sudah siap, atau menyimpannya terlebih dahulu dan melengkapi berkasnya kemudian.
+                Buka menu <strong className="text-slate-800">&quot;Tambah Arsip&quot;</strong>. Lengkapi 9 kolom informasi registrasi dan kegiatan. Anda dapat langsung mengunggah dokumen yang sudah siap, atau menyimpannya terlebih dahulu dan melengkapi berkasnya kemudian.
               </p>
             </div>
           </div>
@@ -324,7 +324,7 @@ export default function PanduanPenggunaPage() {
                 Memperbarui Data & Mengganti Dokumen (Edit)
               </h3>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Klik tombol <strong className="text-slate-800">"Ubah"</strong> pada detail proyek yang bersangkutan. Anda dapat mengunggah file revisi baru tanpa menghapus data sebelumnya. Status kelengkapan dokumen akan otomatis diperbarui.
+                Klik tombol <strong className="text-slate-800">&quot;Ubah&quot;</strong> pada detail proyek yang bersangkutan. Anda dapat mengunggah file revisi baru tanpa menghapus data sebelumnya. Status kelengkapan dokumen akan otomatis diperbarui.
               </p>
             </div>
           </div>

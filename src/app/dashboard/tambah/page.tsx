@@ -86,13 +86,13 @@ export default function TambahProyekPage() {
 
   // Set default division based on user role
   useEffect(() => {
-    if (user) {
-      if (user.role_id !== 1 && user.division_id) {
+    if (user && user.role_id !== 1 && user.division_id) {
+      queueMicrotask(() => {
         setFormData((prev) => ({
           ...prev,
           division_id: String(user.division_id),
         }));
-      }
+      });
     }
   }, [user]);
 

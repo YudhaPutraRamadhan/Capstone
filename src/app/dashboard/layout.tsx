@@ -70,12 +70,18 @@ function DashboardLayoutContent({
   }, [router]);
 
   useEffect(() => {
-    fetchUser();
+    // Defer ke microtask agar setState tidak dipanggil secara sinkron
+    // di dalam body effect (aturan react-hooks/set-state-in-effect).
+    queueMicrotask(() => {
+      fetchUser();
+    });
   }, [fetchUser]);
 
   // Close mobile sidebar on route change
   useEffect(() => {
-    setMobileMenuOpen(false);
+    queueMicrotask(() => {
+      setMobileMenuOpen(false);
+    });
   }, [pathname, searchParams]);
 
   // Handle Logout

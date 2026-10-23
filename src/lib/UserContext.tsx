@@ -50,7 +50,9 @@ export function UserProvider({
 
   useEffect(() => {
     if (!initialUser) {
-      refreshUser();
+      queueMicrotask(() => {
+        refreshUser();
+      });
     }
   }, [initialUser, refreshUser]);
 

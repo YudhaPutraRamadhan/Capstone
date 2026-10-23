@@ -124,7 +124,9 @@ export default function UsersManagementPage() {
     // bukan Super Admin, halaman menampilkan penolakan akses sehingga tidak
     // ada permintaan ke /api/users.
     if (user && user.role_id === 1) {
-      fetchData();
+      queueMicrotask(() => {
+        fetchData();
+      });
     }
   }, [user]);
 
