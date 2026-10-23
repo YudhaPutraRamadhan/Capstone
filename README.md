@@ -480,7 +480,7 @@ Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol 
 | :--- | :--- |
 | **Paginasi** | Dilakukan di sisi server (`LIMIT`/`OFFSET`) dengan penghitungan total, bukan di sisi klien, sehingga performa tetap baik pada data bertumbuh. |
 | **Basis data** | Tidak lagi disimpan di *version control*. Basis data dapat dibangun ulang sepenuhnya melalui `npm run db:seed`. |
-| **Uji otomatis** | `npm test` menjalankan 48 pengujian integrasi yang memverifikasi penolakan cookie palsuan, ketiadaan kebocoran kata sandi, proteksi dokumen, pembatasan format unggahan, *rate limiting*, otorisasi peran, kebenaran paginasi, serta ketersediaan landing page publik tanpa melemahkan proteksi halaman dashboard. |
+| **Uji otomatis** | `npm test` menjalankan 48 pengujian integrasi yang memverifikasi penolakan cookie palsuan, ketiadaan kebocoran kata sandi, proteksi dokumen, pembatasan format unggahan, *rate limiting*, otorisasi peran, kebenaran paginasi, serta ketersediaan landing page publik tanpa melemahkan proteksi halaman dashboard. Kode juga lulus pemeriksaan `npm run lint` (0 masalah). |
 
 ### 3.5 Cara Menjalankan Proyek
 

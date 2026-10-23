@@ -28,10 +28,7 @@ jobs:
         run: npm run db:seed
 
       - name: Lint
-        # Lint saat ini masih memiliki 13 error pre-existing (react-hooks/set-state-in-effect).
-        # Baris ini sengaja tidak memblokir CI sampai error tersebut diperbaiki.
-        # Hapus `|| true` setelah seluruh error lint dibersihkan.
-        run: npm run lint || true
+        run: npm run lint
 
       - name: Build
         run: npm run build

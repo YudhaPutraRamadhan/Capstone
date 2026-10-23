@@ -151,12 +151,16 @@ function DashboardPageContent() {
 
   // Initial load
   useEffect(() => {
-    fetchProjects();
+    queueMicrotask(() => {
+      fetchProjects();
+    });
   }, [fetchProjects]);
 
   useEffect(() => {
     if (isSuperAdmin) {
-      fetchStats();
+      queueMicrotask(() => {
+        fetchStats();
+      });
     }
   }, [isSuperAdmin, fetchStats]);
 
