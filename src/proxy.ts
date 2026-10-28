@@ -16,10 +16,10 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
  * Perhatikan: pencocokan TIDAK boleh memakai `startsWith("/")` karena
  * akan mencocokkan seluruh path dan mematikan seluruh proteksi.
  */
-const PUBLIC_EXACT = new Set(["/", "/login"]);
+const PUBLIC_EXACT = new Set(["/", "/login", "/register", "/arsip"]);
 
 /** Prefix path yang juga bebas diakses (endpoint login). */
-const PUBLIC_PREFIX = ["/api/auth/login"];
+const PUBLIC_PREFIX = ["/api/auth/login", "/api/auth/register", "/api/public/"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
