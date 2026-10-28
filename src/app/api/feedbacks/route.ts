@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       params.push(status);
     }
 
-    sql += " ORDER BY f.created_at DESC";
+    sql += " ORDER BY f.created_at DESC LIMIT 100";
 
     const feedbacks = await query(sql, params);
     return NextResponse.json(feedbacks);
