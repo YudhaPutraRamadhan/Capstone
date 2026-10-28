@@ -44,9 +44,9 @@ export async function GET(
 
     const project = await queryOne<ProjectDataWithDivision>(queryStr, [projectId]);
 
-    if (!project) {
+    if (!project || (project.is_deleted && user.role_id !== 1)) {
       return NextResponse.json(
-        { error: "Data proyek tidak ditemukan" },
+        { error: "Data proyek tidak ditemukan atau telah dihapus" },
         { status: 404 }
       );
     }
@@ -268,10 +268,13 @@ export async function DELETE(
       );
     }
 
-    await execute("DELETE FROM project_data WHERE id = $1", [projectId]);
+    await execute(
+      "UPDATE project_data SET is_deleted = TRUE, deleted_at = CURRENT_TIMESTAMP, deleted_by = $1 WHERE id = $2",
+      [user.id, projectId]
+    );
 
     return NextResponse.json({
-      message: "Data proyek berhasil dihapus",
+      message: "Data proyek berhasil dipindahkan ke kotak sampah (soft delete)",
     });
   } catch (error) {
     console.error("Delete project error:", error);

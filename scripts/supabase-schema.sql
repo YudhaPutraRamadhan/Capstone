@@ -71,7 +71,10 @@ CREATE TABLE project_data (
     file_rab VARCHAR(500),
     file_asb_drawing VARCHAR(500),
     uploaded_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+    uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at TIMESTAMPTZ,
+    deleted_by INTEGER REFERENCES users(id) ON DELETE SET NULL
 );
 
 -- -----------------------------------------------------------------------------
@@ -107,6 +110,7 @@ CREATE TABLE site_access_logs (
 CREATE INDEX idx_project_data_division ON project_data(division_id);
 CREATE INDEX idx_project_data_tahun ON project_data(tahun);
 CREATE INDEX idx_project_data_kode_arsip ON project_data(kode_arsip);
+CREATE INDEX idx_project_data_is_deleted ON project_data(is_deleted);
 CREATE INDEX idx_site_access_logs_visited_at ON site_access_logs(visited_at);
 CREATE INDEX idx_feedbacks_created_at ON feedbacks(created_at);
 CREATE INDEX idx_feedbacks_status ON feedbacks(status);

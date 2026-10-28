@@ -15,7 +15,7 @@ export async function GET() {
 
     // 1. Total arsip
     const totalRow = await queryOne<{ count: string | number }>(
-      "SELECT COUNT(*) as count FROM project_data"
+      "SELECT COUNT(*) as count FROM project_data WHERE is_deleted = FALSE"
     );
     const total_arsip = Number(totalRow?.count || 0);
 
@@ -23,7 +23,7 @@ export async function GET() {
     let arsip_bidang_saya = 0;
     if (user.division_id) {
       const bidangRow = await queryOne<{ count: string | number }>(
-        "SELECT COUNT(*) as count FROM project_data WHERE division_id = $1",
+        "SELECT COUNT(*) as count FROM project_data WHERE division_id = $1 AND is_deleted = FALSE",
         [user.division_id]
       );
       arsip_bidang_saya = Number(bidangRow?.count || 0);
@@ -36,7 +36,7 @@ export async function GET() {
     const terbaruRow = await queryOne<{ count: string | number }>(`
       SELECT COUNT(*) as count 
       FROM project_data 
-      WHERE uploaded_at IS NOT NULL 
+      WHERE is_deleted = FALSE AND uploaded_at IS NOT NULL 
         AND uploaded_at >= NOW() - INTERVAL '30 days'
     `);
     const file_terbaru = Number(terbaruRow?.count || 0);

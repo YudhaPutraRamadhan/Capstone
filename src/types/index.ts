@@ -71,12 +71,16 @@ export interface ProjectData {
   file_asb_drawing: string | null;
   uploaded_at: string;
   uploaded_by: number;
+  is_deleted?: boolean;
+  deleted_at?: string | null;
+  deleted_by?: number | null;
 }
 
 export interface ProjectDataWithDivision extends ProjectData {
   division_name: string;
   division_code: string;
   uploader_name: string;
+  deleted_by_name?: string | null;
 }
 
 export interface DashboardStats {
