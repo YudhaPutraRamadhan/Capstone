@@ -20,6 +20,7 @@ import {
   Loader2,
   FolderOpen,
   MessageSquare,
+  History,
 } from "lucide-react";
 import type { SessionUser } from "@/types";
 import { UserProvider } from "@/lib/UserContext";
@@ -153,6 +154,12 @@ function DashboardLayoutContent({
             href: "/dashboard/aspirasi",
             icon: MessageSquare,
             active: pathname.startsWith("/dashboard/aspirasi"),
+          },
+          {
+            name: "Log Aktivitas",
+            href: "/dashboard/log-aktivitas",
+            icon: History,
+            active: pathname.startsWith("/dashboard/log-aktivitas"),
           },
         ]
       : []),

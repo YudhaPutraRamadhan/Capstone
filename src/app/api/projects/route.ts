@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 import type { ProjectDataWithDivision } from "@/types";
+import { logActivity } from "@/lib/audit";
 
 export async function GET(request: Request) {
   try {
@@ -18,6 +19,7 @@ export async function GET(request: Request) {
     const tahun = searchParams.get("tahun");
     const divisionId = searchParams.get("division_id");
     const status = searchParams.get("status")?.toLowerCase();
+    const isTrash = searchParams.get("trash") === "true";
 
     // Parameter paginasi (opsional)
     const pageParam = parseInt(searchParams.get("page") ?? "", 10);
@@ -29,7 +31,7 @@ export async function GET(request: Request) {
         ? Math.min(limitParam, 100)
         : 10;
 
-    const conditions: string[] = [];
+    const conditions: string[] = [isTrash ? "p.is_deleted = TRUE" : "p.is_deleted = FALSE"];
     const params: (string | number)[] = [];
     let paramIdx = 1;
 
@@ -92,6 +94,7 @@ export async function GET(request: Request) {
       FROM project_data p
       JOIN divisions d ON p.division_id = d.id
       LEFT JOIN users u ON p.uploaded_by = u.id
+      LEFT JOIN users del_u ON p.deleted_by = del_u.id
       ${whereClause}
     `;
 
@@ -100,7 +103,8 @@ export async function GET(request: Request) {
         p.*,
         d.division_name,
         d.code AS division_code,
-        COALESCE(u.name, 'Sistem') AS uploader_name
+        COALESCE(u.name, 'Sistem') AS uploader_name,
+        del_u.name AS deleted_by_name
       ${baseQuery}
       ORDER BY p.id DESC
     `;
@@ -285,14 +289,29 @@ export async function POST(request: Request) {
         p.*,
         d.division_name,
         d.code AS division_code,
-        COALESCE(u.name, 'Sistem') AS uploader_name
+        COALESCE(u.name, 'Sistem') AS uploader_name,
+        del_u.name AS deleted_by_name
       FROM project_data p
       JOIN divisions d ON p.division_id = d.id
       LEFT JOIN users u ON p.uploaded_by = u.id
+      LEFT JOIN users del_u ON p.deleted_by = del_u.id
       WHERE p.id = $1
       `,
       [insertResult!.id]
     );
+
+    if (newProject) {
+      await logActivity({
+        userId: user.id,
+        userName: user.name,
+        userRole: user.role_name,
+        divisionName: user.division_name,
+        action: "CREATE_PROJECT",
+        entityType: "PROJECT",
+        entityId: newProject.id,
+        description: `Menambahkan proyek baru '${newProject.nama_proyek}' (${newProject.kode_arsip})`,
+      });
+    }
 
     return NextResponse.json(
       {

@@ -44,7 +44,11 @@ export function proxy(request: NextRequest) {
   const session = verifySessionToken(sessionCookie?.value);
 
   if (!session && !isPublicPath && !isApiPath) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    const redirectUrl = new URL("/login", request.url);
+    if (sessionCookie?.value) {
+      redirectUrl.searchParams.set("expired", "1");
+    }
+    return NextResponse.redirect(redirectUrl);
   }
 
   if (session && pathname === "/login") {

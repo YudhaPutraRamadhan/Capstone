@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Building2,
   Lock,
@@ -13,10 +13,14 @@ import {
   ShieldCheck,
   Check,
   Loader2,
+  Clock,
 } from "lucide-react";
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isExpired = searchParams.get("expired") === "1";
+
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -100,6 +104,22 @@ export default function LoginPage() {
               Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman
             </p>
           </div>
+
+          {/* Session Expired Notice */}
+          {isExpired && !error && (
+            <div
+              className="mt-6 flex items-start gap-2.5 rounded-2xl bg-[#fffbeb] border border-[#fde68a] p-3.5 text-xs text-[#92400e] animate-fade-in"
+              role="status"
+            >
+              <Clock className="w-4 h-4 shrink-0 mt-0.5 text-[#b45309]" />
+              <div className="leading-relaxed">
+                <p className="font-bold text-[#b45309]">Sesi Anda Telah Berakhir</p>
+                <p className="mt-0.5 text-[11px] text-[#92400e]">
+                  Sesi login otomatis berakhir setelah 8 jam demi menjaga kerahasiaan dan keamanan data instansi. Silakan masuk kembali.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Error Alert */}
           {error && (
@@ -241,5 +261,13 @@ export default function LoginPage() {
         DPUPKP Kota Yogyakarta © 2026 • Sistem Digitalisasi Dokumen Berbasis RBAC
       </footer>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#f8fafc]" />}>
+      <LoginForm />
+    </Suspense>
   );
 }

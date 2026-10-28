@@ -8,6 +8,7 @@ import {
   resetLoginAttempts,
 } from "@/lib/rateLimit";
 import type { SessionUser } from "@/types";
+import { logActivity } from "@/lib/audit";
 
 interface UserRow {
   id: number;
@@ -109,6 +110,30 @@ export async function POST(request: Request) {
     const response = NextResponse.json({
       message: "Login berhasil",
       user: sessionUser,
+    });
+
+    await logActivity({
+      userId: user.id,
+      userName: user.name,
+      userRole: user.role_name,
+      divisionName: user.division_name,
+      action: "LOGIN",
+      entityType: "AUTH",
+      entityId: user.id,
+      description: "Pengguna berhasil masuk ke sistem",
+      ipAddress: ip,
+    });
+
+    await logActivity({
+      userId: user.id,
+      userName: user.name,
+      userRole: user.role_name,
+      divisionName: user.division_name,
+      action: "LOGIN",
+      entityType: "AUTH",
+      entityId: user.id,
+      description: "Pengguna berhasil masuk ke sistem",
+      ipAddress: ip,
     });
 
     response.headers.set("Set-Cookie", createSessionCookie(sessionUser));

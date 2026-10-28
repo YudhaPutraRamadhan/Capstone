@@ -15,7 +15,8 @@ import type { SessionUser } from "@/types";
 export const SESSION_COOKIE_NAME = "dpupkp_session";
 
 /** Masa berlaku sesi: 7 hari. */
-export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
+/** Masa berlaku sesi: 8 jam (standar jam operasional kantor dinas). */
+export const SESSION_TTL_SECONDS = 60 * 60 * 8;
 
 /**
  * Kunci cadangan untuk mode pengembangan/demo.

@@ -75,6 +75,9 @@ function DashboardPageContent() {
   const [detailProject, setDetailProject] = useState<ProjectDataWithDivision | null>(null);
   const [projectToDelete, setProjectToDelete] = useState<ProjectDataWithDivision | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [viewMode, setViewMode] = useState<"active" | "trash">("active");
+  const [projectToRestore, setProjectToRestore] = useState<ProjectDataWithDivision | null>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
   const [notification, setNotification] = useState<{
     type: "success" | "error";
     message: string;
@@ -127,6 +130,9 @@ function DashboardPageContent() {
       if (selectedStatus) params.set("status", selectedStatus);
       params.set("page", currentPage.toString());
       params.set("limit", pageSize.toString());
+      if (viewMode === "trash") {
+        params.set("trash", "true");
+      }
 
       const res = await fetch(`/api/projects?${params.toString()}`, {
         headers: { "Cache-Control": "no-cache" },
@@ -150,7 +156,7 @@ function DashboardPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, selectedTahun, selectedDivision, selectedStatus, currentPage, pageSize]);
+  }, [debouncedSearch, selectedTahun, selectedDivision, selectedStatus, currentPage, pageSize, viewMode]);
 
   // Initial load
   useEffect(() => {
@@ -166,6 +172,33 @@ function DashboardPageContent() {
       });
     }
   }, [isSuperAdmin, fetchStats]);
+
+  // Handle Restoration (Soft Delete Recovery)
+  const handleRestoreConfirm = async () => {
+    if (!projectToRestore || !isSuperAdmin) return;
+    try {
+      setIsRestoring(true);
+      const res = await fetch(`/api/projects/${projectToRestore.id}/restore`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Gagal memulihkan arsip proyek");
+      }
+      setNotification({
+        type: "success",
+        message: `Arsip "${projectToRestore.kode_arsip}" berhasil dipulihkan ke daftar aktif.`,
+      });
+      setProjectToRestore(null);
+      fetchProjects();
+      if (isSuperAdmin) fetchStats();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal memulihkan data arsip";
+      setNotification({ type: "error", message: msg });
+    } finally {
+      setIsRestoring(false);
+    }
+  };
 
   // Handle Deletion
   const handleDeleteConfirm = async () => {
@@ -507,25 +540,61 @@ function DashboardPageContent() {
             <div>
               <h3 className="text-sm font-bold text-[#0a1317] flex items-center gap-2">
                 <FileCheck className="h-4 w-4 text-[#0064e0]" />
-                <span>Daftar Arsip & Dokumen Proyek Strategis</span>
+                <span>{viewMode === "trash" ? "Kotak Sampah / Arsip Terhapus" : "Daftar Arsip & Dokumen Proyek Strategis"}</span>
                 <span className="rounded-full bg-[#f1f4f7] px-2.5 py-0.5 text-xs font-bold text-[#5d6c7b] border border-[#dee3e9]">
                   {totalCount} Proyek
                 </span>
               </h3>
               <p className="text-xs text-[#5d6c7b] mt-0.5">
-                Kelengkapan 6 dokumen wajib: SPK, SPMK, BA/BAST, SPEKTEK, RAB, dan As-Built Drawing
+                {viewMode === "trash"
+                  ? "Arsip yang dihapus diamankan dengan soft delete dan dapat dipulihkan sewaktu-waktu oleh Super Admin."
+                  : "Kelengkapan 6 dokumen wajib: SPK, SPMK, BA/BAST, SPEKTEK, RAB, dan As-Built Drawing"}
               </p>
             </div>
 
             {/* Action buttons */}
-            <div className="flex items-center gap-2">
-              <Link
-                href="/dashboard/tambah"
-                className="inline-flex items-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#0457cb] transition-colors"
-              >
-                <PlusCircle className="h-4 w-4" />
-                <span>Tambah Arsip</span>
-              </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {isSuperAdmin && (
+                <div className="flex rounded-full border border-[#dee3e9] bg-[#f1f4f7] p-0.5 text-xs font-semibold mr-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewMode("active");
+                      setCurrentPage(1);
+                    }}
+                    className={`rounded-full px-3 py-1 transition-all ${
+                      viewMode === "active"
+                        ? "bg-white text-[#0064e0] shadow-xs font-bold"
+                        : "text-[#5d6c7b] hover:text-[#0a1317]"
+                    }`}
+                  >
+                    📁 Arsip Aktif
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewMode("trash");
+                      setCurrentPage(1);
+                    }}
+                    className={`rounded-full px-3 py-1 transition-all ${
+                      viewMode === "trash"
+                        ? "bg-[#fee2e2] text-[#dc2626] shadow-xs font-bold"
+                        : "text-[#5d6c7b] hover:text-[#0a1317]"
+                    }`}
+                  >
+                    🗑️ Kotak Sampah
+                  </button>
+                </div>
+              )}
+              {viewMode === "active" && (
+                <Link
+                  href="/dashboard/tambah"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#0457cb] transition-colors"
+                >
+                  <PlusCircle className="h-4 w-4" />
+                  <span>Tambah Arsip</span>
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={handleResetFilters}
@@ -805,6 +874,18 @@ function DashboardPageContent() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-center justify-center gap-1.5 shrink-0">
+                          {viewMode === "trash" ? (
+                            <button
+                              type="button"
+                              onClick={() => setProjectToRestore(project)}
+                              className="flex items-center gap-1.5 rounded-full border border-[#bbf2c4] bg-[#eefbf0] px-3 py-1 text-xs font-bold text-[#1c7832] hover:bg-[#dcfce7] transition-colors shadow-xs"
+                              title="Pulihkan Arsip Proyek"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              <span>Pulihkan</span>
+                            </button>
+                          ) : (
+                            <>
                           {/* Lihat Detail */}
                           <button
                             type="button"
@@ -843,6 +924,8 @@ function DashboardPageContent() {
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
+                          )}
+                            </>
                           )}
                         </div>
                       </td>
@@ -1242,6 +1325,57 @@ function DashboardPageContent() {
               >
                 {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>{isDeleting ? "Menghapus..." : "Ya, Hapus Data"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: Restore Confirmation Modal (Super Admin Only) */}
+      {projectToRestore && isSuperAdmin && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1317]/50 p-4 backdrop-blur-xs animate-fade-in"
+          onClick={() => !isRestoring && setProjectToRestore(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-[28px] bg-white p-6 shadow-2xl border border-[#dee3e9]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#eefbf0] text-[#1c7832] border border-[#bbf2c4]">
+                <RotateCcw className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-base font-bold text-[#0a1317]">
+                  Pulihkan Data Arsip Proyek
+                </h3>
+                <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
+                  Apakah Anda ingin mengembalikan berkas arsip{" "}
+                  <strong className="text-[#0a1317] font-mono">
+                    {projectToRestore.kode_arsip}
+                  </strong>{" "}
+                  – <span className="font-semibold">{projectToRestore.nama_proyek}</span> ke dalam daftar arsip aktif?
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setProjectToRestore(null)}
+                disabled={isRestoring}
+                className="rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleRestoreConfirm}
+                disabled={isRestoring}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#1c7832] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#166534] disabled:opacity-50 transition-colors"
+              >
+                {isRestoring && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{isRestoring ? "Memulihkan..." : "Ya, Pulihkan Arsip"}</span>
               </button>
             </div>
           </div>
