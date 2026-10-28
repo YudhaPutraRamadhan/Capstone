@@ -14,9 +14,7 @@ import {
   CheckCircle2,
   Loader2,
   Building,
-  ShieldCheck,
-  ArrowLeft,
-} from "lucide-react";
+  } from "lucide-react";
 
 export default function RegisterPage() {
   const router = useRouter();

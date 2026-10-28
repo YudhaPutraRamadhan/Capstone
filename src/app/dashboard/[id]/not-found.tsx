@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FolderX, ArrowLeft, LayoutDashboard } from "lucide-react";
+import { FolderX, ArrowLeft } from "lucide-react";
 
 export default function ProjectNotFound() {
   return (

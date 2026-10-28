@@ -3,28 +3,15 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
-  Building2,
   Search,
-  Filter,
   FileText,
-  FileCheck,
   FolderArchive,
-  ArrowLeft,
   LogIn,
   Home,
-  RotateCcw,
-  Eye,
-  Download,
   Loader2,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
-  Info,
-  Calendar,
-  Layers,
   MapPin,
-  Coins,
-  CheckCircle2,
   X,
   FileSpreadsheet,
 } from "lucide-react";
@@ -100,7 +87,9 @@ export default function PublicArchivePage() {
   }, [debouncedSearch, selectedTahun, selectedDivision, currentPage, pageSize]);
 
   useEffect(() => {
-    fetchProjects();
+    queueMicrotask(() => {
+      fetchProjects();
+    });
   }, [fetchProjects]);
 
   const formatCurrency = (val: number | string) => {

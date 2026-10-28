@@ -25,8 +25,7 @@ import {
   FileCheck,
   Lock,
   Globe,
-  TrendingUp,
-} from "lucide-react";
+  } from "lucide-react";
 import type {
   ProjectDataWithDivision,
   DashboardStats,

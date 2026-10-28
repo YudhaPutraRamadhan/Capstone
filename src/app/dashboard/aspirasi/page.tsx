@@ -63,7 +63,9 @@ export default function KotakAspirasiPage() {
 
   useEffect(() => {
     if (isSuperAdmin) {
-      fetchFeedbacks();
+      queueMicrotask(() => {
+        fetchFeedbacks();
+      });
     }
   }, [isSuperAdmin, fetchFeedbacks]);
 

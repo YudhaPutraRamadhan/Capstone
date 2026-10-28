@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, LogIn, FileSpreadsheet } from "lucide-react";
+import { LogIn, FileSpreadsheet } from "lucide-react";
 
 /**
  * Paragraf pembuka + tombol aksi utama.

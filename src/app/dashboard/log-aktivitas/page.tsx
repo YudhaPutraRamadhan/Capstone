@@ -10,8 +10,6 @@ import {
   Loader2,
   Calendar,
   User,
-  Filter,
-  CheckCircle2,
   AlertTriangle,
   Info,
 } from "lucide-react";
@@ -58,7 +56,9 @@ export default function LogAktivitasPage() {
   }, [isSuperAdmin, search, selectedAction]);
 
   useEffect(() => {
-    fetchLogs();
+    queueMicrotask(() => {
+      fetchLogs();
+    });
   }, [fetchLogs]);
 
   // Format timestamp ke WIB
