@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 import type { ProjectDataWithDivision } from "@/types";
+import { logActivity } from "@/lib/audit";
 
 export async function GET(request: Request) {
   try {
@@ -298,6 +299,19 @@ export async function POST(request: Request) {
       `,
       [insertResult!.id]
     );
+
+    if (newProject) {
+      await logActivity({
+        userId: user.id,
+        userName: user.name,
+        userRole: user.role_name,
+        divisionName: user.division_name,
+        action: "CREATE_PROJECT",
+        entityType: "PROJECT",
+        entityId: newProject.id,
+        description: `Menambahkan proyek baru '${newProject.nama_proyek}' (${newProject.kode_arsip})`,
+      });
+    }
 
     return NextResponse.json(
       {

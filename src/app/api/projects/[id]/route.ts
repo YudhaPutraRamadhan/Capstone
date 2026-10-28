@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/audit";
 import { NextResponse } from "next/server";
 import { queryOne, execute } from "@/lib/db";
 import { getSession, canEditProject, canDeleteProject, isSuperAdmin } from "@/lib/auth";
@@ -213,6 +214,19 @@ export async function PUT(
       [projectId]
     );
 
+    if (updatedProject) {
+      await logActivity({
+        userId: user.id,
+        userName: user.name,
+        userRole: user.role_name,
+        divisionName: user.division_name,
+        action: "UPDATE_PROJECT",
+        entityType: "PROJECT",
+        entityId: projectId,
+        description: `Memperbarui data arsip '${updatedProject.nama_proyek}' (${updatedProject.kode_arsip})`,
+      });
+    }
+
     return NextResponse.json({
       message: "Data proyek berhasil diperbarui",
       project: updatedProject,
@@ -272,6 +286,17 @@ export async function DELETE(
       "UPDATE project_data SET is_deleted = TRUE, deleted_at = CURRENT_TIMESTAMP, deleted_by = $1 WHERE id = $2",
       [user.id, projectId]
     );
+
+    await logActivity({
+      userId: user.id,
+      userName: user.name,
+      userRole: user.role_name,
+      divisionName: user.division_name,
+      action: "DELETE_PROJECT",
+      entityType: "PROJECT",
+      entityId: projectId,
+      description: `Memindahkan arsip proyek ID #${projectId} ke kotak sampah (soft delete)`,
+    });
 
     return NextResponse.json({
       message: "Data proyek berhasil dipindahkan ke kotak sampah (soft delete)",

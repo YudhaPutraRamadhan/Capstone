@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { execute, queryOne } from "@/lib/db";
+import { logActivity } from "@/lib/audit";
 import { getSession, canDeleteProject } from "@/lib/auth";
 
 interface RouteContext {
@@ -60,6 +61,17 @@ export async function POST(
       "UPDATE project_data SET is_deleted = FALSE, deleted_at = NULL, deleted_by = NULL WHERE id = $1",
       [projectId]
     );
+
+    await logActivity({
+      userId: user.id,
+      userName: user.name,
+      userRole: user.role_name,
+      divisionName: user.division_name,
+      action: "RESTORE_PROJECT",
+      entityType: "PROJECT",
+      entityId: projectId,
+      description: `Memulihkan arsip proyek '${existingProject.nama_proyek}' (ID #${projectId}) dari kotak sampah`,
+    });
 
     return NextResponse.json({
       message: `Arsip proyek '${existingProject.nama_proyek}' berhasil dipulihkan ke daftar aktif`,
