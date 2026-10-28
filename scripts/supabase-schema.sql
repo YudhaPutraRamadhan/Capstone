@@ -111,6 +111,17 @@ CREATE INDEX idx_site_access_logs_visited_at ON site_access_logs(visited_at);
 CREATE INDEX idx_feedbacks_created_at ON feedbacks(created_at);
 CREATE INDEX idx_feedbacks_status ON feedbacks(status);
 
+-- -----------------------------------------------------------------------------
+-- Keamanan: Row Level Security (RLS)
+-- Mengaktifkan RLS agar tabel tidak terekspos secara publik melalui PostgREST API
+-- -----------------------------------------------------------------------------
+ALTER TABLE roles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE divisions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE project_data ENABLE ROW LEVEL SECURITY;
+ALTER TABLE feedbacks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE site_access_logs ENABLE ROW LEVEL SECURITY;
+
 -- =============================================================================
 -- DATA AWAL SISTEM (SEED DATA)
 -- =============================================================================
