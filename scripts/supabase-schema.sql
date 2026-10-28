@@ -133,6 +133,8 @@ ALTER TABLE site_access_logs ENABLE ROW LEVEL SECURITY;
 -- Inisialisasi Peran (Roles)
 INSERT INTO roles (id, role_name) VALUES (1, 'Super Admin');
 INSERT INTO roles (id, role_name) VALUES (2, 'User Biasa');
+INSERT INTO roles (id, role_name) VALUES (3, 'Pengguna Eksternal');
+INSERT INTO roles (id, role_name) VALUES (3, 'Pengguna Eksternal');
 
 -- Inisialisasi Divisi / Bidang / UPT
 INSERT INTO divisions (id, division_name, type, code) VALUES (1, 'Bidang Bina Marga (Jalan & Jembatan)', 'Bidang', 'BM');

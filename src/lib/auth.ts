@@ -72,7 +72,7 @@ export function canEditProject(
   user: SessionUser | null | undefined,
   projectDivisionId: number
 ): boolean {
-  if (!user) return false;
+  if (!user || isExternalUser(user)) return false;
   if (isSuperAdmin(user)) return true;
   return user.division_id === projectDivisionId;
 }
@@ -80,4 +80,14 @@ export function canEditProject(
 /** Penghapusan data bersifat eksklusif milik Super Admin. */
 export function canDeleteProject(user: SessionUser | null | undefined): boolean {
   return isSuperAdmin(user);
+}
+
+/** Pengguna Eksternal (Masyarakat / Publik) ditentukan berdasarkan `roles.id = 3`. */
+export function isExternalUser(user: SessionUser | null | undefined): boolean {
+  return user?.role_id === 3;
+}
+
+/** Staf Internal Kedinasan DPUPKP (Super Admin atau Staf Bidang/UPT). */
+export function isInternalStaff(user: SessionUser | null | undefined): boolean {
+  return user?.role_id === 1 || user?.role_id === 2;
 }
