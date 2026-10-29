@@ -1,6 +1,28 @@
 import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
-import type { ProjectDataWithDivision } from "@/types";
+
+export interface PublicProjectItem {
+  id: number;
+  kode_arsip: string;
+  tahun: number;
+  division_id: number;
+  division_name: string;
+  division_code: string;
+  program: string;
+  kegiatan: string;
+  sub_kegiatan: string;
+  lokasi: string;
+  nilai_proyek: number;
+  nama_proyek: string;
+  deskripsi_singkat: string;
+  has_spk: boolean;
+  has_spmk: boolean;
+  has_ba: boolean;
+  has_spektek: boolean;
+  has_rab: boolean;
+  has_asb_drawing: boolean;
+  uploaded_at: string;
+}
 
 export async function GET(request: Request) {
   try {
@@ -59,7 +81,7 @@ export async function GET(request: Request) {
       ${whereClause}
     `;
 
-    // 16 Kolom Lengkap
+    // 16 Kolom Metadata Publik (URL file fisik TIDAK diekspos demi kepatuhan UU KIP / regulasi dinas)
     const selectQuery = `
       SELECT
         p.id,
@@ -75,12 +97,12 @@ export async function GET(request: Request) {
         p.nilai_proyek,
         p.nama_proyek,
         p.deskripsi_singkat,
-        p.file_spk,
-        p.file_spmk,
-        p.file_ba,
-        p.file_spektek,
-        p.file_rab,
-        p.file_asb_drawing,
+        (p.file_spk IS NOT NULL AND p.file_spk != '') as has_spk,
+        (p.file_spmk IS NOT NULL AND p.file_spmk != '') as has_spmk,
+        (p.file_ba IS NOT NULL AND p.file_ba != '') as has_ba,
+        (p.file_spektek IS NOT NULL AND p.file_spektek != '') as has_spektek,
+        (p.file_rab IS NOT NULL AND p.file_rab != '') as has_rab,
+        (p.file_asb_drawing IS NOT NULL AND p.file_asb_drawing != '') as has_asb_drawing,
         p.uploaded_at
       ${baseQuery}
       ORDER BY p.tahun DESC, p.id DESC
@@ -97,7 +119,7 @@ export async function GET(request: Request) {
     const safePage = Math.min(page, totalPages);
     const safeOffset = (safePage - 1) * limit;
 
-    const projects = await query<ProjectDataWithDivision>(
+    const projects = await query<PublicProjectItem>(
       `${selectQuery} LIMIT $${paramIdx} OFFSET $${paramIdx + 1}`,
       [...params, limit, safeOffset]
     );
