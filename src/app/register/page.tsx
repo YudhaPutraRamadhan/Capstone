@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Building2,
   FolderArchive,
   ArrowRight,
   ShieldCheck,

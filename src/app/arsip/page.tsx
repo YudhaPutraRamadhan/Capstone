@@ -71,39 +71,41 @@ export default function PublicArchivePage() {
 
   // Check existing guest session
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("dpupkp_guest_info");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.nama) {
-          setGuestSession(parsed);
-          setShowGuestModal(false);
-          return;
-        }
-      }
-    } catch {
-      // Ignore parse error
-    }
-
-    // Check cookie
-    const cookies = document.cookie.split(";");
-    const guestCookie = cookies.find((c) => c.trim().startsWith("dpupkp_guest_session="));
-    if (guestCookie) {
+    queueMicrotask(() => {
       try {
-        const val = guestCookie.split("=")[1];
-        const json = JSON.parse(atob(val));
-        if (json?.nama) {
-          setGuestSession(json);
-          setShowGuestModal(false);
-          return;
+        const stored = localStorage.getItem("dpupkp_guest_info");
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed?.nama) {
+            setGuestSession(parsed);
+            setShowGuestModal(false);
+            return;
+          }
         }
       } catch {
-        // Ignore base64 error
+        // Ignore parse error
       }
-    }
 
-    // If not verified, trigger guest book modal
-    setShowGuestModal(true);
+      // Check cookie
+      const cookies = document.cookie.split(";");
+      const guestCookie = cookies.find((c) => c.trim().startsWith("dpupkp_guest_session="));
+      if (guestCookie) {
+        try {
+          const val = guestCookie.split("=")[1];
+          const json = JSON.parse(atob(val));
+          if (json?.nama) {
+            setGuestSession(json);
+            setShowGuestModal(false);
+            return;
+          }
+        } catch {
+          // Ignore base64 error
+        }
+      }
+
+      // If not verified, trigger guest book modal
+      setShowGuestModal(true);
+    });
   }, []);
 
   // Debounce search

@@ -1,13 +1,11 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import {
   BookOpen,
   Search,
   Download,
   Calendar,
-  User,
   Phone,
   MapPin,
   Clock,
@@ -18,7 +16,6 @@ import {
   RotateCcw,
   Users,
   X,
-  FileSpreadsheet,
 } from "lucide-react";
 import type { GuestBookEntry } from "@/types";
 
@@ -31,7 +28,7 @@ export default function BukuTamuDashboardPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const pageSize = 25;
   const [totalCount, setTotalCount] = useState(0);
 
   // Stats
