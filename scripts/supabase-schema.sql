@@ -105,6 +105,21 @@ CREATE TABLE site_access_logs (
 );
 
 -- -----------------------------------------------------------------------------
+-- 7. Tabel Buku Tamu Digital Publik (guest_books)
+-- Mencatat identitas tamu umum sebelum mengakses katalog arsip digital
+-- -----------------------------------------------------------------------------
+CREATE TABLE guest_books (
+    id SERIAL PRIMARY KEY,
+    nama VARCHAR(150) NOT NULL,
+    alamat TEXT NOT NULL,
+    no_telp VARCHAR(50) NOT NULL,
+    keperluan TEXT,
+    ip_address VARCHAR(50),
+    user_agent TEXT,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+-- -----------------------------------------------------------------------------
 -- Indeks untuk Optimasi Performa Kueri
 -- -----------------------------------------------------------------------------
 CREATE INDEX idx_project_data_division ON project_data(division_id);
@@ -112,6 +127,7 @@ CREATE INDEX idx_project_data_tahun ON project_data(tahun);
 CREATE INDEX idx_project_data_kode_arsip ON project_data(kode_arsip);
 CREATE INDEX idx_project_data_is_deleted ON project_data(is_deleted);
 CREATE INDEX idx_site_access_logs_visited_at ON site_access_logs(visited_at);
+CREATE INDEX idx_guest_books_created_at ON guest_books(created_at);
 CREATE INDEX idx_feedbacks_created_at ON feedbacks(created_at);
 CREATE INDEX idx_feedbacks_status ON feedbacks(status);
 
@@ -125,6 +141,7 @@ ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE project_data ENABLE ROW LEVEL SECURITY;
 ALTER TABLE feedbacks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE site_access_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE guest_books ENABLE ROW LEVEL SECURITY;
 
 -- =============================================================================
 -- DATA AWAL SISTEM (SEED DATA)
@@ -133,7 +150,6 @@ ALTER TABLE site_access_logs ENABLE ROW LEVEL SECURITY;
 -- Inisialisasi Peran (Roles)
 INSERT INTO roles (id, role_name) VALUES (1, 'Super Admin');
 INSERT INTO roles (id, role_name) VALUES (2, 'User Biasa');
-INSERT INTO roles (id, role_name) VALUES (3, 'Pengguna Eksternal');
 INSERT INTO roles (id, role_name) VALUES (3, 'Pengguna Eksternal');
 
 -- Inisialisasi Divisi / Bidang / UPT

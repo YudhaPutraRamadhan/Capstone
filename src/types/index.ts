@@ -99,3 +99,15 @@ export interface DashboardStats {
     unique_visitors: number;
   }[];
 }
+
+
+export interface GuestBookEntry {
+  id: number;
+  nama: string;
+  alamat: string;
+  no_telp: string;
+  keperluan?: string | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  created_at: string;
+}
