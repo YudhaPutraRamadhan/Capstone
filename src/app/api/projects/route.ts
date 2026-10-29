@@ -14,6 +14,13 @@ export async function GET(request: Request) {
       );
     }
 
+    if (user.role_id === 3) {
+      return NextResponse.json(
+        { error: "Akses ditolak: Pengguna eksternal tidak diizinkan menambahkan arsip proyek." },
+        { status: 403 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
     const tahun = searchParams.get("tahun");

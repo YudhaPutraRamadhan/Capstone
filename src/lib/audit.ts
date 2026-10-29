@@ -15,8 +15,9 @@ export interface LogActivityParams {
     | "CREATE_USER"
     | "UPDATE_USER"
     | "DELETE_USER"
-    | "UPDATE_FEEDBACK";
-  entityType: "PROJECT" | "USER" | "AUTH" | "FEEDBACK";
+    | "UPDATE_FEEDBACK"
+    | "GUEST_ACCESS";
+  entityType: "PROJECT" | "USER" | "AUTH" | "FEEDBACK" | "GUEST_BOOK";
   entityId?: string | number | null;
   description: string;
   ipAddress?: string | null;

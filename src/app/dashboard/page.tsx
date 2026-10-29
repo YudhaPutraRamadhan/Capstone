@@ -25,8 +25,7 @@ import {
   FileCheck,
   Lock,
   Globe,
-  TrendingUp,
-} from "lucide-react";
+  } from "lucide-react";
 import type {
   ProjectDataWithDivision,
   DashboardStats,
@@ -586,7 +585,7 @@ function DashboardPageContent() {
                   </button>
                 </div>
               )}
-              {viewMode === "active" && (
+              {viewMode === "active" && user?.role_id !== 3 && (
                 <Link
                   href="/dashboard/tambah"
                   className="inline-flex items-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#0457cb] transition-colors"

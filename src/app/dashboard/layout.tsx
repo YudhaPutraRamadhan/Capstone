@@ -21,6 +21,8 @@ import {
   FolderOpen,
   MessageSquare,
   History,
+  FileSpreadsheet,
+  BookOpen,
 } from "lucide-react";
 import type { SessionUser } from "@/types";
 import { UserProvider } from "@/lib/UserContext";
@@ -135,12 +137,23 @@ function DashboardLayoutContent({
       icon: Database,
       active: pathname === "/dashboard" && currentView === "arsip",
     },
-    {
-      name: "Tambah Arsip",
-      href: "/dashboard/tambah",
-      icon: PlusCircle,
-      active: pathname.startsWith("/dashboard/tambah"),
-    },
+    ...(user.role_id !== 3
+      ? [
+          {
+            name: "Tambah Arsip",
+            href: "/dashboard/tambah",
+            icon: PlusCircle,
+            active: pathname.startsWith("/dashboard/tambah"),
+          },
+        ]
+      : [
+          {
+            name: "Arsip 16 Kolom",
+            href: "/arsip",
+            icon: FileSpreadsheet,
+            active: pathname.startsWith("/arsip"),
+          },
+        ]),
     ...(isSuperAdmin
       ? [
           {
@@ -160,6 +173,12 @@ function DashboardLayoutContent({
             href: "/dashboard/log-aktivitas",
             icon: History,
             active: pathname.startsWith("/dashboard/log-aktivitas"),
+          },
+          {
+            name: "Buku Tamu",
+            href: "/dashboard/buku-tamu",
+            icon: BookOpen,
+            active: pathname.startsWith("/dashboard/buku-tamu"),
           },
         ]
       : []),

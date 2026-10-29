@@ -44,9 +44,9 @@ export function getPgPool(): Pool {
 /**
  * Menjalankan kueri SQL dan mengembalikan seluruh baris hasil sebagai array.
  */
-export async function query<T extends QueryResultRow = any>(
+export async function query<T extends QueryResultRow = Record<string, unknown>>(
   text: string,
-  params?: any[]
+  params?: unknown[]
 ): Promise<T[]> {
   const p = getPgPool();
   const res: QueryResult<T> = await p.query<T>(text, params);
@@ -56,9 +56,9 @@ export async function query<T extends QueryResultRow = any>(
 /**
  * Menjalankan kueri SQL dan mengembalikan tepat 1 baris hasil (atau null bila tidak ada).
  */
-export async function queryOne<T extends QueryResultRow = any>(
+export async function queryOne<T extends QueryResultRow = Record<string, unknown>>(
   text: string,
-  params?: any[]
+  params?: unknown[]
 ): Promise<T | null> {
   const rows = await query<T>(text, params);
   return rows[0] ?? null;
@@ -69,7 +69,7 @@ export async function queryOne<T extends QueryResultRow = any>(
  */
 export async function execute(
   text: string,
-  params?: any[]
+  params?: unknown[]
 ): Promise<{ rowCount: number }> {
   const p = getPgPool();
   const res = await p.query(text, params);

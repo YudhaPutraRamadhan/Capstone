@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileQuestion, ArrowLeft, Home, LayoutDashboard, Search } from "lucide-react";
+import { FileQuestion, Home, LayoutDashboard, Search } from "lucide-react";
 
 export default function NotFound() {
   return (

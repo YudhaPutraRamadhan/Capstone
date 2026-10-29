@@ -85,9 +85,9 @@ export async function GET() {
 
     // Statistik Kunjungan / Akses 1 Tahun Terakhir
     const trafficRow = await queryOne<{ total: string | number; unique_ip: string | number }>(
-      `SELECT COUNT(*) as total, COUNT(DISTINCT ip_hash) as unique_ip
-       FROM site_access_logs
-       WHERE visited_at >= NOW() - INTERVAL '1 year'`
+      `SELECT COUNT(*) as total, COUNT(DISTINCT no_telp) as unique_ip
+       FROM guest_books
+       WHERE created_at >= NOW() - INTERVAL '1 year'`
     );
 
     const monthlyTraffic = await query<{
@@ -97,12 +97,12 @@ export async function GET() {
       unique_visitors: string | number;
     }>(
       `SELECT 
-         TO_CHAR(visited_at, 'YYYY-MM') as month_key,
-         TO_CHAR(visited_at, 'Mon YYYY') as month_label,
+         TO_CHAR(created_at, 'YYYY-MM') as month_key,
+         TO_CHAR(created_at, 'Mon YYYY') as month_label,
          COUNT(*) as total_akses,
-         COUNT(DISTINCT ip_hash) as unique_visitors
-       FROM site_access_logs
-       WHERE visited_at >= NOW() - INTERVAL '1 year'
+         COUNT(DISTINCT no_telp) as unique_visitors
+       FROM guest_books
+       WHERE created_at >= NOW() - INTERVAL '1 year'
        GROUP BY month_key, month_label
        ORDER BY month_key ASC`
     );
