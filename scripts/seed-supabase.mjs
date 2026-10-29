@@ -59,7 +59,10 @@ async function main() {
   console.log("\n=== Menghubungkan ke Supabase PostgreSQL... ===");
   const client = new Client({
     connectionString: databaseUrl,
-    ssl: { rejectUnauthorized: false }, // Diperlukan untuk koneksi pooler Supabase
+    ssl:
+      databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1")
+        ? false
+        : { rejectUnauthorized: false },
   });
 
   try {

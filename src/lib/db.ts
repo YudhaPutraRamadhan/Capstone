@@ -23,7 +23,10 @@ export function getPgPool(): Pool {
     } else {
       pool = new Pool({
         connectionString,
-        ssl: { rejectUnauthorized: false },
+        ssl:
+          connectionString.includes("localhost") || connectionString.includes("127.0.0.1")
+            ? false
+            : { rejectUnauthorized: false },
         max: 10,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 10000,
