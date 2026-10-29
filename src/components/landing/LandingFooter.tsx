@@ -61,7 +61,7 @@ export default function LandingFooter() {
                   href="/login"
                   className="text-xs text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
                 >
-                  Masuk ke Sistem
+                  Login
                 </Link>
               </li>
             </ul>
