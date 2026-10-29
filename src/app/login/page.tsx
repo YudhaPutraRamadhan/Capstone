@@ -244,19 +244,19 @@ function LoginForm() {
             <div className="grid grid-cols-2 gap-2 text-[11px]">
               <button
                 type="button"
-                onClick={() => handleQuickFill("admin", "admin123")}
+                onClick={() => handleQuickFill("superadmin", "admin123")}
                 className="py-2 px-2.5 rounded-xl border border-[#dee3e9] bg-[#f8fafc] hover:bg-[#f1f4f7] text-left transition-colors cursor-pointer"
               >
                 <div className="font-bold text-[#0a1317]">Super Admin</div>
-                <div className="text-[10px] text-[#5d6c7b] font-mono">admin / admin123</div>
+                <div className="text-[10px] text-[#5d6c7b] font-mono">superadmin / admin123</div>
               </button>
               <button
                 type="button"
-                onClick={() => handleQuickFill("bina_marga", "bm123")}
+                onClick={() => handleQuickFill("bidang_binamarga", "user123")}
                 className="py-2 px-2.5 rounded-xl border border-[#dee3e9] bg-[#f8fafc] hover:bg-[#f1f4f7] text-left transition-colors cursor-pointer"
               >
                 <div className="font-bold text-[#0a1317]">Staff Bina Marga</div>
-                <div className="text-[10px] text-[#5d6c7b] font-mono">bina_marga / bm123</div>
+                <div className="text-[10px] text-[#5d6c7b] font-mono">bidang_binamarga / user123</div>
               </button>
             </div>
           </div>

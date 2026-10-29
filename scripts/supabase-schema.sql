@@ -11,6 +11,8 @@
 -- =============================================================================
 
 -- Bersihkan tabel lama jika sudah ada (urut dependensi)
+DROP TABLE IF EXISTS activity_logs CASCADE;
+DROP TABLE IF EXISTS guest_books CASCADE;
 DROP TABLE IF EXISTS site_access_logs CASCADE;
 DROP TABLE IF EXISTS feedbacks CASCADE;
 DROP TABLE IF EXISTS project_data CASCADE;
@@ -120,7 +122,23 @@ CREATE TABLE guest_books (
 );
 
 -- -----------------------------------------------------------------------------
--- Indeks untuk Optimasi Performa Kueri
+-- 8. Tabel Log Aktivitas / Audit Trail (activity_logs)
+-- -----------------------------------------------------------------------------
+CREATE TABLE activity_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    user_name VARCHAR(150) NOT NULL,
+    user_role VARCHAR(100) NOT NULL,
+    division_name VARCHAR(150),
+    action VARCHAR(50) NOT NULL,
+    entity_type VARCHAR(50) NOT NULL,
+    entity_id VARCHAR(100),
+    description TEXT NOT NULL,
+    ip_address VARCHAR(50),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+-- -----------------------------------------------------------------------------
 -- -----------------------------------------------------------------------------
 CREATE INDEX idx_project_data_division ON project_data(division_id);
 CREATE INDEX idx_project_data_tahun ON project_data(tahun);
@@ -128,6 +146,7 @@ CREATE INDEX idx_project_data_kode_arsip ON project_data(kode_arsip);
 CREATE INDEX idx_project_data_is_deleted ON project_data(is_deleted);
 CREATE INDEX idx_site_access_logs_visited_at ON site_access_logs(visited_at);
 CREATE INDEX idx_guest_books_created_at ON guest_books(created_at);
+CREATE INDEX idx_activity_logs_created_at ON activity_logs(created_at);
 CREATE INDEX idx_feedbacks_created_at ON feedbacks(created_at);
 CREATE INDEX idx_feedbacks_status ON feedbacks(status);
 
@@ -142,6 +161,7 @@ ALTER TABLE project_data ENABLE ROW LEVEL SECURITY;
 ALTER TABLE feedbacks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE site_access_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE guest_books ENABLE ROW LEVEL SECURITY;
+ALTER TABLE activity_logs ENABLE ROW LEVEL SECURITY;
 
 -- =============================================================================
 -- DATA AWAL SISTEM (SEED DATA)
@@ -184,3 +204,5 @@ SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));
 SELECT setval('project_data_id_seq', 1, false);
 SELECT setval('feedbacks_id_seq', 1, false);
 SELECT setval('site_access_logs_id_seq', 1, false);
+SELECT setval('guest_books_id_seq', 1, false);
+SELECT setval('activity_logs_id_seq', 1, false);
