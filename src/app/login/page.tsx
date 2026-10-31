@@ -220,7 +220,7 @@ function LoginForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-2 py-3 px-4 rounded-full font-bold text-xs uppercase tracking-wider text-white bg-[#0a1317] hover:bg-[#20252b] active:scale-[0.99] transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full mt-2 py-3 px-4 rounded-full font-bold text-sm text-white bg-[#0a1317] hover:bg-[#20252b] active:scale-[0.99] transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {loading ? (
                 <>
@@ -230,7 +230,7 @@ function LoginForm() {
               ) : (
                 <>
                   <LogIn className="w-4 h-4" />
-                  <span>Masuk Portal Internal</span>
+                  <span>Login</span>
                 </>
               )}
             </button>
