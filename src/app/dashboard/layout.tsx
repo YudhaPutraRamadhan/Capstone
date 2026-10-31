@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   User as UserIcon,
   Loader2,
-  FolderOpen,
   MessageSquare,
   History,
   FileSpreadsheet,
@@ -305,20 +304,6 @@ function DashboardLayoutContent({
               </button>
             )}
           </div>
-
-          {/* User Division Pill Strip */}
-          {(!sidebarCollapsed || mobileMenuOpen) && (
-            <div className="border-b border-[#dee3e9] bg-[#f8fafc] px-4 py-2.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5d6c7b]">
-                <FolderOpen className="h-3.5 w-3.5 text-[#0064e0] shrink-0" />
-                <span className="truncate">
-                  {isSuperAdmin
-                    ? "Portal Seluruh Bidang & UPT"
-                    : user.division_name || "Unit Kerja DPUPKP"}
-                </span>
-              </div>
-            </div>
-          )}
 
           {/* Navigation Links */}
           <nav
