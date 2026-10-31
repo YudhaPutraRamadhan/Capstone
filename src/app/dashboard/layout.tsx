@@ -42,6 +42,29 @@ function DashboardLayoutContent({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
+  // Pulihkan status collapse sidebar dari localStorage pada browser klien
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const saved = localStorage.getItem("dpupkp_sidebar_collapsed");
+        if (saved !== null) {
+          setSidebarCollapsed(saved === "true");
+        }
+      } catch {
+        // Abaikan jika localStorage dibatasi
+      }
+    });
+  }, []);
+
+  const toggleSidebar = (collapse: boolean) => {
+    setSidebarCollapsed(collapse);
+    try {
+      localStorage.setItem("dpupkp_sidebar_collapsed", String(collapse));
+    } catch {
+      // Abaikan jika localStorage dibatasi
+    }
+  };
+
   // Fetch authenticated user
   const fetchUser = useCallback(async () => {
     try {
@@ -212,15 +235,22 @@ function DashboardLayoutContent({
           }`}
         >
           {/* Brand Header */}
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#dee3e9] px-4">
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-2.5 overflow-hidden text-left focus:outline-none"
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0a1317] text-white">
-                <Building2 className="h-5 w-5" />
-              </div>
-              {(!sidebarCollapsed || mobileMenuOpen) && (
+          <div
+            className={`flex h-16 shrink-0 items-center border-b border-[#dee3e9] transition-all ${
+              sidebarCollapsed && !mobileMenuOpen
+                ? "justify-center px-2"
+                : "justify-between px-4"
+            }`}
+          >
+            {/* Logo dan Judul Sistem: Hanya terlihat saat sidebar terbuka (atau pada menu mobile) */}
+            {(!sidebarCollapsed || mobileMenuOpen) && (
+              <Link
+                href="/dashboard"
+                className="flex items-center gap-2.5 overflow-hidden text-left focus:outline-none group"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0a1317] text-white transition-transform group-hover:scale-105">
+                  <Building2 className="h-5 w-5" />
+                </div>
                 <div className="flex flex-col overflow-hidden">
                   <div className="flex items-center gap-1.5">
                     <span className="font-extrabold tracking-tight text-[#0a1317] text-sm">
@@ -234,32 +264,46 @@ function DashboardLayoutContent({
                     Sistem Arsip Terintegrasi
                   </span>
                 </div>
-              )}
-            </Link>
+              </Link>
+            )}
 
-            {/* Mobile close button */}
+            {/* Tombol Tutup pada Drawer Mobile */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="rounded-full p-1.5 text-[#5d6c7b] hover:bg-[#f1f4f7] hover:text-[#0a1317] lg:hidden"
+              className="rounded-full p-1.5 text-[#5d6c7b] hover:bg-[#f1f4f7] hover:text-[#0a1317] lg:hidden cursor-pointer"
               aria-label="Tutup Menu"
             >
               <X className="h-5 w-5" />
             </button>
 
-            {/* Desktop collapse toggle */}
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className="hidden rounded-full p-1.5 text-[#5d6c7b] hover:bg-[#f1f4f7] hover:text-[#0a1317] lg:block"
-              title={sidebarCollapsed ? "Perluas Sidebar" : "Perkecil Sidebar"}
-            >
-              {sidebarCollapsed ? (
-                <ChevronRight className="h-4 w-4" />
-              ) : (
-                <ChevronLeft className="h-4 w-4" />
-              )}
-            </button>
+            {/* Toggle Minimize/Maximize Desktop */}
+            {!sidebarCollapsed ? (
+              <button
+                type="button"
+                onClick={() => toggleSidebar(true)}
+                className="hidden rounded-lg p-2 text-[#5d6c7b] hover:bg-[#f1f4f7] hover:text-[#0a1317] lg:flex items-center justify-center transition-colors cursor-pointer"
+                title="Perkecil Sidebar"
+                aria-label="Perkecil Sidebar"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+            ) : (
+              /* Saat diminimize: Logo hitam disembunyikan dan tombol expand dipusatkan di header */
+              <button
+                type="button"
+                onClick={() => toggleSidebar(false)}
+                className="relative group hidden lg:flex h-10 w-10 items-center justify-center rounded-xl text-[#5d6c7b] hover:bg-[#0a1317] hover:text-white border border-[#dee3e9] hover:border-[#0a1317] transition-all cursor-pointer shadow-xs hover:shadow-sm"
+                title="Perluas Sidebar"
+                aria-label="Perluas Sidebar"
+              >
+                <ChevronRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" />
+                {/* Tooltip melayang saat diminimize */}
+                <span className="pointer-events-none absolute left-full ml-3 z-50 hidden whitespace-nowrap rounded-lg bg-[#0a1317] px-2.5 py-1 text-xs font-semibold text-white shadow-xl group-hover:block">
+                  Perluas Sidebar
+                </span>
+              </button>
+            )}
           </div>
 
           {/* User Division Pill Strip */}
@@ -276,52 +320,97 @@ function DashboardLayoutContent({
             </div>
           )}
 
-          {/* Navigation Links - Scrollable internally if height is constrained */}
-          <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+          {/* Navigation Links */}
+          <nav
+            className={`flex-1 space-y-1.5 overflow-y-auto ${
+              sidebarCollapsed && !mobileMenuOpen ? "px-2 py-4" : "px-3 py-4"
+            }`}
+          >
             {navigationItems.map((item) => {
               const Icon = item.icon;
+              const isCollapsed = sidebarCollapsed && !mobileMenuOpen;
               return (
                 <Link
                   key={item.name}
                   href={item.href}
-                  title={sidebarCollapsed ? item.name : undefined}
-                  className={`group relative flex items-center gap-3 rounded-full px-3.5 py-2.5 text-xs font-bold transition-all ${
-                    item.active
-                      ? "bg-[#0a1317] text-white shadow-xs"
-                      : "text-[#444950] hover:bg-[#f1f4f7] hover:text-[#0a1317]"
-                  } ${sidebarCollapsed ? "justify-center px-2" : ""}`}
+                  className={`group relative flex items-center transition-all ${
+                    isCollapsed
+                      ? `h-11 w-11 mx-auto justify-center rounded-xl ${
+                          item.active
+                            ? "bg-[#0a1317] text-white shadow-xs"
+                            : "text-[#5d6c7b] hover:bg-[#f1f4f7] hover:text-[#0a1317]"
+                        }`
+                      : `gap-3 rounded-full px-3.5 py-2.5 text-xs font-bold ${
+                          item.active
+                            ? "bg-[#0a1317] text-white shadow-xs"
+                            : "text-[#444950] hover:bg-[#f1f4f7] hover:text-[#0a1317]"
+                        }`
+                  }`}
+                  aria-label={item.name}
                 >
                   <Icon
-                    className={`h-4 w-4 shrink-0 transition-colors ${
-                      item.active ? "text-white" : "text-[#5d6c7b] group-hover:text-[#0a1317]"
+                    className={`shrink-0 transition-colors ${
+                      isCollapsed ? "h-5 w-5" : "h-4 w-4"
+                    } ${
+                      item.active
+                        ? "text-white"
+                        : "text-[#5d6c7b] group-hover:text-[#0a1317]"
                     }`}
                   />
-                  {(!sidebarCollapsed || mobileMenuOpen) && (
+                  {!isCollapsed && (
                     <span className="truncate">{item.name}</span>
+                  )}
+
+                  {/* Tooltip melayang di samping saat sidebar diminimize */}
+                  {isCollapsed && (
+                    <span className="pointer-events-none absolute left-full ml-3 z-50 hidden whitespace-nowrap rounded-lg bg-[#0a1317] px-2.5 py-1 text-xs font-semibold text-white shadow-xl group-hover:block">
+                      {item.name}
+                    </span>
                   )}
                 </Link>
               );
             })}
           </nav>
 
-          {/* USER PROFILE & LOGOUT - PINNED AT THE BOTTOM (ZERO SCROLL NEEDED) */}
-          <div className="shrink-0 border-t border-[#dee3e9] bg-white p-3">
+          {/* USER PROFILE & LOGOUT - PINNED AT THE BOTTOM */}
+          <div
+            className={`shrink-0 border-t border-[#dee3e9] bg-white transition-all ${
+              sidebarCollapsed && !mobileMenuOpen ? "p-2.5" : "p-3"
+            }`}
+          >
             {/* User Mini Profile */}
-            <div
-              className={`mb-2.5 flex items-center gap-2.5 rounded-2xl bg-[#f8fafc] border border-[#dee3e9] p-2.5 ${
-                sidebarCollapsed ? "justify-center p-2" : ""
-              }`}
-            >
-              <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0a1317] text-white font-bold text-xs">
-                {user.name ? user.name.charAt(0).toUpperCase() : "U"}
-                <span
-                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${
-                    isSuperAdmin ? "bg-[#f7b928]" : "bg-[#31a24c]"
-                  }`}
-                />
+            {sidebarCollapsed && !mobileMenuOpen ? (
+              <div className="relative group flex justify-center mb-2.5">
+                <div
+                  className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0a1317] text-white font-bold text-xs ring-2 ring-[#dee3e9] shadow-xs cursor-default"
+                  aria-label={`${user.name} (${user.role_name})`}
+                >
+                  {user.name ? user.name.charAt(0).toUpperCase() : "U"}
+                  <span
+                    className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${
+                      isSuperAdmin ? "bg-[#f7b928]" : "bg-[#31a24c]"
+                    }`}
+                  />
+                </div>
+                {/* Tooltip akun saat diminimize */}
+                <span className="pointer-events-none absolute left-full ml-3 z-50 hidden whitespace-nowrap rounded-lg bg-[#0a1317] px-3 py-1.5 text-xs font-semibold text-white shadow-xl group-hover:block">
+                  <span className="block font-bold">{user.name}</span>
+                  <span className="block text-[10px] text-[#ced0d4]">
+                    {user.role_name}
+                  </span>
+                </span>
               </div>
+            ) : (
+              <div className="mb-2.5 flex items-center gap-2.5 rounded-2xl bg-[#f8fafc] border border-[#dee3e9] p-2.5">
+                <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0a1317] text-white font-bold text-xs">
+                  {user.name ? user.name.charAt(0).toUpperCase() : "U"}
+                  <span
+                    className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${
+                      isSuperAdmin ? "bg-[#f7b928]" : "bg-[#31a24c]"
+                    }`}
+                  />
+                </div>
 
-              {(!sidebarCollapsed || mobileMenuOpen) && (
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-bold text-[#0a1317] leading-tight">
                     {user.name}
@@ -332,28 +421,47 @@ function DashboardLayoutContent({
                     </span>
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
 
-            {/* Logout Button - prominent and immediate */}
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={isLoggingOut}
-              className={`flex w-full items-center gap-2 rounded-full border border-[#dee3e9] px-3 py-2 text-xs font-bold text-[#e41e3f] transition-all hover:bg-[#fff0f2] hover:border-[#fca5a5] active:bg-[#ffe4e6] disabled:opacity-50 cursor-pointer ${
-                sidebarCollapsed ? "justify-center px-2" : "justify-center"
-              }`}
-              title="Keluar dari Akun"
-            >
-              {isLoggingOut ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0 text-[#e41e3f]" />
-              ) : (
-                <LogOut className="h-3.5 w-3.5 shrink-0 text-[#e41e3f]" />
-              )}
-              {(!sidebarCollapsed || mobileMenuOpen) && (
+            {/* Logout Button */}
+            {sidebarCollapsed && !mobileMenuOpen ? (
+              <div className="relative group flex justify-center">
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={isLoggingOut}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#dee3e9] text-[#e41e3f] transition-all hover:bg-[#fff0f2] hover:border-[#fca5a5] active:bg-[#ffe4e6] disabled:opacity-50 cursor-pointer shadow-xs"
+                  title="Keluar dari Akun"
+                  aria-label="Keluar dari Akun"
+                >
+                  {isLoggingOut ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-[#e41e3f]" />
+                  ) : (
+                    <LogOut className="h-4 w-4 text-[#e41e3f]" />
+                  )}
+                </button>
+                {/* Tooltip logout saat diminimize */}
+                <span className="pointer-events-none absolute left-full ml-3 z-50 hidden whitespace-nowrap rounded-lg bg-[#e41e3f] px-2.5 py-1 text-xs font-semibold text-white shadow-xl group-hover:block">
+                  Keluar (Logout)
+                </span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                className="flex w-full items-center justify-center gap-2 rounded-full border border-[#dee3e9] px-3 py-2 text-xs font-bold text-[#e41e3f] transition-all hover:bg-[#fff0f2] hover:border-[#fca5a5] active:bg-[#ffe4e6] disabled:opacity-50 cursor-pointer"
+                title="Keluar dari Akun"
+              >
+                {isLoggingOut ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0 text-[#e41e3f]" />
+                ) : (
+                  <LogOut className="h-3.5 w-3.5 shrink-0 text-[#e41e3f]" />
+                )}
                 <span>{isLoggingOut ? "Keluar..." : "Keluar (Logout)"}</span>
-              )}
-            </button>
+              </button>
+            )}
           </div>
         </aside>
 
