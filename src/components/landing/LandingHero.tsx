@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MessageSquareQuote } from "lucide-react";
 import { ASSETS } from "@/lib/landing-content";
 import SmartImage from "./ui/SmartImage";
 
@@ -53,6 +53,17 @@ export default function LandingHero() {
           dokumen kontrak dan teknis proyek strategis lintas bidang dan unit
           kerja — berbasis Role-Based Access Control.
         </p>
+
+        {/* Shortcut Button Evaluasi dan Saran */}
+        <div className="mt-8 flex items-center justify-center">
+          <a
+            href="#aspirasi-warga"
+            className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm backdrop-blur-xs transition-all hover:bg-white/20 hover:border-white/60 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
+          >
+            <MessageSquareQuote className="h-4 w-4 text-[#0091ff]" />
+            <span>Evaluasi dan Saran</span>
+          </a>
+        </div>
 
         {/* Petunjuk gulir */}
         <a

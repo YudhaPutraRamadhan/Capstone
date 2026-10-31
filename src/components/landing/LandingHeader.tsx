@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Menu, Search, X, LogIn } from "lucide-react";
+import { Menu, Search, X, LogIn, MessageSquareQuote } from "lucide-react";
 import { ASSETS, NAV_ITEMS } from "@/lib/landing-content";
 import SmartImage from "./ui/SmartImage";
 
@@ -57,6 +57,16 @@ export default function LandingHeader() {
             </a>
           ))}
 
+          {/* Tombol Shortcut Evaluasi dan Saran di Navbar Desktop */}
+          <a
+            href="#aspirasi-warga"
+            className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2 text-xs font-bold text-[#0a1317] transition-all hover:border-[#0064e0] hover:bg-[#eff6ff] hover:text-[#0064e0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0]"
+            title="Form Evaluasi, Kritik dan Saran Warga"
+          >
+            <MessageSquareQuote className="h-3.5 w-3.5 text-[#0064e0]" />
+            <span>Evaluasi & Saran</span>
+          </a>
+
           <button
             type="button"
             aria-label="Cari arsip proyek"
@@ -76,6 +86,15 @@ export default function LandingHeader() {
 
         {/* Tombol mobile */}
         <div className="flex items-center gap-2 lg:hidden">
+          <a
+            href="#aspirasi-warga"
+            className="inline-flex items-center gap-1 rounded-full border border-[#dee3e9] bg-[#f8fafc] px-2.5 py-1.5 text-xs font-bold text-[#0a1317] hover:border-[#0064e0] hover:text-[#0064e0] transition-colors"
+            title="Evaluasi dan Saran"
+          >
+            <MessageSquareQuote className="h-3.5 w-3.5 text-[#0064e0]" />
+            <span className="hidden sm:inline">Evaluasi & Saran</span>
+          </a>
+
           <Link
             href="/login"
             className="inline-flex items-center gap-1.5 rounded-full bg-[#0064e0] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0457cb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2"
@@ -119,6 +138,16 @@ export default function LandingHeader() {
                 </a>
               </li>
             ))}
+            <li className="pt-2 mt-1 border-t border-[#dee3e9]">
+              <a
+                href="#aspirasi-warga"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-center gap-2 rounded-full border border-[#0064e0]/30 bg-[#eff6ff] px-4 py-2.5 text-xs font-bold text-[#0064e0] transition-colors hover:bg-[#dbeafe]"
+              >
+                <MessageSquareQuote className="h-4 w-4 text-[#0064e0]" />
+                <span>Evaluasi dan Saran</span>
+              </a>
+            </li>
           </ul>
         </nav>
       )}
