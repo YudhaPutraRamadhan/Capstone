@@ -65,7 +65,7 @@ export default function FeedbackSection() {
   };
 
   return (
-    <section id="aspirasi-warga" className="border-t border-[#dee3e9] bg-[#ffffff] py-16 sm:py-24">
+    <section id="aspirasi-warga" className="scroll-mt-20 border-t border-[#dee3e9] bg-[#ffffff] py-16 sm:py-24">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
           eyebrow="Kanal Partisipasi Publik"

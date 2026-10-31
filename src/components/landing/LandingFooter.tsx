@@ -57,6 +57,14 @@ export default function LandingFooter() {
                 </li>
               ))}
               <li>
+                <a
+                  href="#aspirasi-warga"
+                  className="text-xs text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
+                >
+                  Evaluasi & Saran
+                </a>
+              </li>
+              <li>
                 <Link
                   href="/login"
                   className="text-xs text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"

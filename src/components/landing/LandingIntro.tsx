@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogIn, FileSpreadsheet } from "lucide-react";
+import { LogIn, FileSpreadsheet, MessageSquareQuote } from "lucide-react";
 
 /**
  * Paragraf pembuka + tombol aksi utama.
@@ -24,7 +24,7 @@ export default function LandingIntro() {
           Untuk mendapatkan informasi lebih detail mengenai Arsip Digital Paket Strategis dapat mengakses melalui tombol berikut:
         </p>
 
-        <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row flex-wrap">
           <Link
             href="/arsip"
             className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0064e0] px-7 py-3.5 text-sm font-bold text-white shadow-md transition-all hover:bg-[#0457cb] hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2 sm:w-auto"
@@ -32,6 +32,13 @@ export default function LandingIntro() {
             <FileSpreadsheet className="h-4 w-4" />
             <span>Informasi Arsip Paket Strategis DPUPKP</span>
           </Link>
+          <a
+            href="#aspirasi-warga"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#0064e0]/30 bg-[#eff6ff] px-6 py-3.5 text-sm font-bold text-[#0064e0] transition-colors hover:bg-[#dbeafe] hover:border-[#0064e0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2 sm:w-auto"
+          >
+            <MessageSquareQuote className="h-4 w-4" />
+            <span>Evaluasi dan Saran</span>
+          </a>
           <Link
             href="/login"
             className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#ced0d4] bg-white px-6 py-3.5 text-sm font-bold text-[#0a1317] transition-colors hover:bg-[#f1f4f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2 sm:w-auto"
