@@ -1,4 +1,5 @@
-import { ChevronDown, MessageSquareQuote } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { ASSETS } from "@/lib/landing-content";
 import SmartImage from "./ui/SmartImage";
 
@@ -51,18 +52,17 @@ export default function LandingHero() {
         <p className="mx-auto mt-6 max-w-2xl text-sm leading-relaxed text-white/70">
           Portal terintegrasi untuk pengarsipan, pencarian, serta pemantauan
           dokumen kontrak dan teknis proyek strategis lintas bidang dan unit
-          kerja — berbasis Role-Based Access Control.
+          kerja secara transparan, akuntabel, dan terstruktur.
         </p>
 
         {/* Shortcut Button Evaluasi dan Saran */}
         <div className="mt-8 flex items-center justify-center">
-          <a
-            href="#aspirasi-warga"
-            className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm backdrop-blur-xs transition-all hover:bg-white/20 hover:border-white/60 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
+          <Link
+            href="/arsip"
+            className="inline-flex items-center gap-2 rounded-full bg-[#0064e0] px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-md transition-all hover:bg-[#0457cb] hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0]"
           >
-            <MessageSquareQuote className="h-4 w-4 text-[#0091ff]" />
-            <span>Evaluasi dan Saran</span>
-          </a>
+            <span>Jelajahi Katalog Arsip Publik</span>
+          </Link>
         </div>
 
         {/* Petunjuk gulir */}

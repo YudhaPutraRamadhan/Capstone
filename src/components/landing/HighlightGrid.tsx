@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { PAKET_STRATEGIS } from "@/lib/landing-content";
 import SectionHeading from "./ui/SectionHeading";
@@ -58,13 +59,13 @@ export default function HighlightGrid() {
                     {paket.description}
                   </p>
 
-                  <a
-                    href="/login"
+                  <Link
+                    href={`/arsip?search=${encodeURIComponent(paket.title)}`}
                     className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-[#ced0d4] px-4 py-2 text-xs font-bold text-[#0a1317] transition-colors hover:border-[#0064e0] hover:bg-[#0064e0] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2"
                   >
-                    Lihat informasi paket
+                    Cari arsip paket ini
                     <ArrowUpRight className="h-3.5 w-3.5" />
-                  </a>
+                  </Link>
                 </div>
               </article>
             );

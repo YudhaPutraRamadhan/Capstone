@@ -57,15 +57,7 @@ export default function LandingHeader() {
             </a>
           ))}
 
-          {/* Tombol Shortcut Evaluasi dan Saran di Navbar Desktop */}
-          <a
-            href="#aspirasi-warga"
-            className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2 text-xs font-bold text-[#0a1317] transition-all hover:border-[#0064e0] hover:bg-[#eff6ff] hover:text-[#0064e0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0]"
-            title="Form Evaluasi, Kritik dan Saran Warga"
-          >
-            <MessageSquareQuote className="h-3.5 w-3.5 text-[#0064e0]" />
-            <span>Evaluasi & Saran</span>
-          </a>
+
 
           <button
             type="button"

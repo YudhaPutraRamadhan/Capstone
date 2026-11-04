@@ -12,8 +12,8 @@ export default function NewsSection() {
     <section id="berita-proyek" className="bg-white py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
-          eyebrow="Berita Proyek"
-          title="BERITA PROYEK"
+          eyebrow="Publikasi Terkini"
+          title="Warta Proyek Pembangunan"
           description="Kabar dan publikasi resmi terkait pelaksanaan paket strategis DPUPKP Kota Yogyakarta."
         />
 
