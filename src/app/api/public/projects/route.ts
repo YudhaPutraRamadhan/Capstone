@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
+import { escapeCsvField } from "@/lib/utils";
 
 export interface PublicProjectItem {
   id: number;
@@ -107,6 +108,70 @@ export async function GET(request: Request) {
       ${baseQuery}
       ORDER BY p.tahun DESC, p.id DESC
     `;
+
+    // Ekspor CSV Publik (RFC 4180 dengan UTF-8 BOM untuk Excel)
+    const isExport = searchParams.get("export") === "csv" || searchParams.get("format") === "csv";
+    if (isExport) {
+      const allProjects = await query<PublicProjectItem>(
+        `${selectQuery} LIMIT 10000`,
+        params
+      );
+
+      const headers = [
+        "No",
+        "Kode Arsip",
+        "Tahun Anggaran",
+        "Bidang / Unit Kerja",
+        "Program",
+        "Kegiatan",
+        "Sub Kegiatan",
+        "Lokasi",
+        "Nilai Proyek (Rp)",
+        "Nama Proyek (Judul)",
+        "Deskripsi Singkat",
+        "Berkas SPK",
+        "Berkas SPMK",
+        "Berkas BA",
+        "Berkas Spektek",
+        "Berkas RAB",
+        "Berkas As-Built Drawing",
+        "Tanggal Registrasi",
+      ];
+
+      const rows = allProjects.map((p, idx) =>
+        [
+          escapeCsvField(idx + 1),
+          escapeCsvField(p.kode_arsip),
+          escapeCsvField(p.tahun),
+          escapeCsvField(`${p.division_name} (${p.division_code})`),
+          escapeCsvField(p.program || "-"),
+          escapeCsvField(p.kegiatan || "-"),
+          escapeCsvField(p.sub_kegiatan || "-"),
+          escapeCsvField(p.lokasi || "-"),
+          escapeCsvField(p.nilai_proyek ?? 0),
+          escapeCsvField(p.nama_proyek),
+          escapeCsvField(p.deskripsi_singkat || "-"),
+          escapeCsvField(p.has_spk ? "Tersedia" : "Tidak Tersedia"),
+          escapeCsvField(p.has_spmk ? "Tersedia" : "Tidak Tersedia"),
+          escapeCsvField(p.has_ba ? "Tersedia" : "Tidak Tersedia"),
+          escapeCsvField(p.has_spektek ? "Tersedia" : "Tidak Tersedia"),
+          escapeCsvField(p.has_rab ? "Tersedia" : "Tidak Tersedia"),
+          escapeCsvField(p.has_asb_drawing ? "Tersedia" : "Tidak Tersedia"),
+          escapeCsvField(p.uploaded_at ? String(p.uploaded_at).slice(0, 10) : "-"),
+        ].join(",")
+      );
+
+      const csvContent = "\uFEFF" + [headers.map(escapeCsvField).join(","), ...rows].join("\r\n");
+      const filename = `katalog_arsip_publik_dpupkp_${new Date().toISOString().slice(0, 10)}.csv`;
+
+      return new NextResponse(csvContent, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+        },
+      });
+    }
 
     // Total count
     const totalRow = await queryOne<{ count: string | number }>(

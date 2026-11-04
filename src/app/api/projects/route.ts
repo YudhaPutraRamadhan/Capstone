@@ -3,6 +3,7 @@ import { query, queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 import type { ProjectDataWithDivision } from "@/types";
 import { logActivity } from "@/lib/audit";
+import { escapeCsvField, isDocumentComplete, countDocuments } from "@/lib/utils";
 
 export async function GET(request: Request) {
   try {
@@ -115,6 +116,88 @@ export async function GET(request: Request) {
       ${baseQuery}
       ORDER BY p.id DESC
     `;
+
+    // Ekspor CSV Internal Pegawai / Reporting Pimpinan (RFC 4180 dengan UTF-8 BOM)
+    const isExport = searchParams.get("export") === "csv" || searchParams.get("format") === "csv";
+    if (isExport) {
+      const allProjects = await query<ProjectDataWithDivision>(selectQuery, params);
+
+      const headers = [
+        "No",
+        "Kode Arsip",
+        "Tahun Anggaran",
+        "Bidang / Unit Kerja",
+        "Program",
+        "Kegiatan",
+        "Sub Kegiatan",
+        "Lokasi",
+        "Nilai Proyek (Rp)",
+        "Nama Proyek (Judul)",
+        "Deskripsi Singkat",
+        "Status Kelengkapan",
+        "Jumlah Berkas",
+        "File SPK",
+        "File SPMK",
+        "File BA",
+        "File Spektek",
+        "File RAB",
+        "File As-Built Drawing",
+        "Tanggal Registrasi",
+        "Petugas Pengunggah",
+        "Status Arsip",
+      ];
+
+      const rows = allProjects.map((p, idx) => {
+        const docCount = countDocuments(p);
+        const isComplete = isDocumentComplete(p);
+        return [
+          escapeCsvField(idx + 1),
+          escapeCsvField(p.kode_arsip),
+          escapeCsvField(p.tahun),
+          escapeCsvField(`${p.division_name || "-"} (${p.division_code || "-"})`),
+          escapeCsvField(p.program || "-"),
+          escapeCsvField(p.kegiatan || "-"),
+          escapeCsvField(p.sub_kegiatan || "-"),
+          escapeCsvField(p.lokasi || "-"),
+          escapeCsvField(p.nilai_proyek ?? 0),
+          escapeCsvField(p.nama_proyek),
+          escapeCsvField(p.deskripsi_singkat || "-"),
+          escapeCsvField(isComplete ? "Lengkap" : "Belum Lengkap"),
+          escapeCsvField(`${docCount.filled} dari ${docCount.total} berkas`),
+          escapeCsvField(p.file_spk ? p.file_spk.split("/").pop() || "Ada" : "Kosong"),
+          escapeCsvField(p.file_spmk ? p.file_spmk.split("/").pop() || "Ada" : "Kosong"),
+          escapeCsvField(p.file_ba ? p.file_ba.split("/").pop() || "Ada" : "Kosong"),
+          escapeCsvField(p.file_spektek ? p.file_spektek.split("/").pop() || "Ada" : "Kosong"),
+          escapeCsvField(p.file_rab ? p.file_rab.split("/").pop() || "Ada" : "Kosong"),
+          escapeCsvField(p.file_asb_drawing ? p.file_asb_drawing.split("/").pop() || "Ada" : "Kosong"),
+          escapeCsvField(p.uploaded_at ? String(p.uploaded_at).slice(0, 10) : "-"),
+          escapeCsvField(p.uploader_name || "-"),
+          escapeCsvField(p.is_deleted ? "Kotak Sampah" : "Aktif"),
+        ].join(",");
+      });
+
+      const csvContent = "\uFEFF" + [headers.map(escapeCsvField).join(","), ...rows].join("\r\n");
+      const filename = `laporan_arsip_dpupkp_${isTrash ? "kotak_sampah" : "aktif"}_${new Date().toISOString().slice(0, 10)}.csv`;
+
+      await logActivity({
+        userId: user.id,
+        userName: user.name,
+        userRole: user.role_name,
+        divisionName: user.division_name,
+        action: "EXPORT_CSV",
+        entityType: "REPORT",
+        entityId: isTrash ? "TRASH" : "ACTIVE",
+        description: `Mengekspor laporan data arsip ${isTrash ? "kotak sampah" : "aktif"} ke format CSV (${allProjects.length} data)`,
+      });
+
+      return new NextResponse(csvContent, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+        },
+      });
+    }
 
     if (!hasPagination) {
       const projects = await query<ProjectDataWithDivision>(selectQuery, params);
