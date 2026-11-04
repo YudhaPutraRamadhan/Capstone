@@ -271,6 +271,15 @@ export async function DELETE(
       );
     }
 
+    const isPermanent = new URL(request.url).searchParams.get("permanent") === "true";
+    let reasonText = "";
+    try {
+      const body = await request.clone().json().catch(() => ({}));
+      if (body && body.reason) reasonText = String(body.reason).trim();
+    } catch {
+      // Body opsional
+    }
+
     const existingProject = await queryOne("SELECT id FROM project_data WHERE id = $1", [
       projectId,
     ]);
@@ -280,6 +289,23 @@ export async function DELETE(
         { error: "Data proyek tidak ditemukan" },
         { status: 404 }
       );
+    }
+
+    if (isPermanent) {
+      await execute("DELETE FROM project_data WHERE id = $1", [projectId]);
+      await logActivity({
+        userId: user.id,
+        userName: user.name,
+        userRole: user.role_name,
+        divisionName: user.division_name,
+        action: "PERMANENT_DELETE_PROJECT",
+        entityType: "PROJECT",
+        entityId: projectId,
+        description: `Menghapus arsip proyek ID #${projectId} secara permanen dari basis data`,
+      });
+      return NextResponse.json({
+        message: "Data proyek berhasil dihapus secara permanen dari sistem",
+      });
     }
 
     await execute(
@@ -295,7 +321,7 @@ export async function DELETE(
       action: "DELETE_PROJECT",
       entityType: "PROJECT",
       entityId: projectId,
-      description: `Memindahkan arsip proyek ID #${projectId} ke kotak sampah (soft delete)`,
+      description: `Memindahkan arsip proyek ID #${projectId} ke kotak sampah (soft delete)${reasonText ? `. Alasan: ${reasonText}` : ""}`,
     });
 
     return NextResponse.json({

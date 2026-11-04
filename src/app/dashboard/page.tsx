@@ -31,7 +31,7 @@ import type {
   DashboardStats,
 } from "@/types";
 import { useUser } from "@/lib/UserContext";
-import { formatRupiah, formatTanggal, isDocumentComplete, countDocuments } from "@/lib/utils";
+import { formatRupiah, formatTanggal, isDocumentComplete, countDocuments, TAHUN_ANGGARAN_OPTIONS } from "@/lib/utils";
 
 // List of official 9 DPUPKP Divisions
 const DPUPKP_DIVISIONS = [
@@ -76,6 +76,10 @@ function DashboardPageContent() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [viewMode, setViewMode] = useState<"active" | "trash">("active");
   const [projectToRestore, setProjectToRestore] = useState<ProjectDataWithDivision | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [projectToHardDelete, setProjectToHardDelete] = useState<ProjectDataWithDivision | null>(null);
+  const [isHardDeleting, setIsHardDeleting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [notification, setNotification] = useState<{
     type: "success" | "error";
@@ -199,28 +203,50 @@ function DashboardPageContent() {
     }
   };
 
-  // Handle Deletion
+  // Ekspor CSV Sisi Pegawai / Reporting Pimpinan
+  const handleExportCSV = () => {
+    setIsExporting(true);
+    const params = new URLSearchParams();
+    if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+    if (selectedTahun && selectedTahun !== "all") params.set("tahun", selectedTahun);
+    if (selectedDivision && selectedDivision !== "all") params.set("division_id", selectedDivision);
+    if (selectedStatus && selectedStatus !== "all") params.set("status", selectedStatus);
+    if (viewMode === "trash") params.set("trash", "true");
+    params.set("export", "csv");
+
+    const exportUrl = `/api/projects?${params.toString()}`;
+    const link = document.createElement("a");
+    link.href = exportUrl;
+    link.setAttribute("download", `laporan_arsip_dpupkp_${viewMode}_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => setIsExporting(false), 1500);
+  };
+
+  // Handle Soft Delete (Pindah ke Kotak Sampah dengan Catatan Alasan)
   const handleDeleteConfirm = async () => {
     if (!projectToDelete || !isSuperAdmin) return;
     try {
       setIsDeleting(true);
       const res = await fetch(`/api/projects/${projectToDelete.id}`, {
         method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: deleteReason.trim() }),
       });
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error || errorData.message || "Gagal menghapus arsip proyek");
+        throw new Error(errorData.error || errorData.message || "Gagal memindahkan arsip ke kotak sampah");
       }
 
       setNotification({
         type: "success",
-        message: `Arsip "${projectToDelete.kode_arsip}" berhasil dihapus dari sistem.`,
+        message: `Arsip "${projectToDelete.kode_arsip}" berhasil dipindahkan ke Kotak Sampah.`,
       });
       setProjectToDelete(null);
+      setDeleteReason("");
 
-      // Jika baris terakhir pada halaman ini dihapus, mundur satu halaman
-      // agar tabel tidak menampilkan halaman kosong.
       if (projects.length <= 1 && currentPage > 1) {
         setCurrentPage((prev) => prev - 1);
       } else {
@@ -228,13 +254,50 @@ function DashboardPageContent() {
       }
       if (isSuperAdmin) fetchStats();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Gagal menghapus data arsip";
+      const msg = err instanceof Error ? err.message : "Gagal memindahkan data arsip";
       setNotification({
         type: "error",
         message: msg,
       });
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  // Handle Permanent Delete (Hard Delete dari Kotak Sampah)
+  const handleHardDeleteConfirm = async () => {
+    if (!projectToHardDelete || !isSuperAdmin) return;
+    try {
+      setIsHardDeleting(true);
+      const res = await fetch(`/api/projects/${projectToHardDelete.id}?permanent=true`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || errorData.message || "Gagal menghapus arsip secara permanen");
+      }
+
+      setNotification({
+        type: "success",
+        message: `Arsip "${projectToHardDelete.kode_arsip}" berhasil dihapus permanen dari sistem.`,
+      });
+      setProjectToHardDelete(null);
+
+      if (projects.length <= 1 && currentPage > 1) {
+        setCurrentPage((prev) => prev - 1);
+      } else {
+        fetchProjects();
+      }
+      if (isSuperAdmin) fetchStats();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal menghapus arsip secara permanen";
+      setNotification({
+        type: "error",
+        message: msg,
+      });
+    } finally {
+      setIsHardDeleting(false);
     }
   };
 
@@ -310,10 +373,10 @@ function DashboardPageContent() {
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="text-lg font-bold tracking-tight text-[#0a1317]">
-                Ringkasan Eksekutif Arsip
+                Ringkasan Arsip Proyek
               </h2>
               <p className="text-xs text-[#5d6c7b]">
-                Statistik keseluruhan berkas proyek strategis DPUPKP Kota Yogyakarta
+                Statistik kearsipan dan kelengkapan berkas fisik DPUPKP Kota Yogyakarta
               </p>
             </div>
             <button
@@ -596,6 +659,20 @@ function DashboardPageContent() {
               )}
               <button
                 type="button"
+                onClick={handleExportCSV}
+                disabled={isExporting}
+                title="Ekspor seluruh data arsip sesuai filter ke format CSV"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-3.5 py-2 text-xs font-bold text-[#0064e0] hover:bg-[#eff6ff] hover:border-[#0064e0] transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {isExporting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                <span>Ekspor CSV</span>
+              </button>
+              <button
+                type="button"
                 onClick={handleResetFilters}
                 title="Reset Semua Filter"
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-3.5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] hover:text-[#0a1317] transition-colors"
@@ -645,12 +722,12 @@ function DashboardPageContent() {
                 }}
                 className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] px-4 py-2 text-xs font-medium text-[#1c1e21] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
               >
-                <option value="">Semua Tahun</option>
-                <option value="2026">Tahun 2026</option>
-                <option value="2025">Tahun 2025</option>
-                <option value="2024">Tahun 2024</option>
-                <option value="2023">Tahun 2023</option>
-                <option value="2022">Tahun 2022</option>
+                <option value="">Semua Tahun Anggaran</option>
+                {TAHUN_ANGGARAN_OPTIONS.map((yr) => (
+                  <option key={yr} value={yr}>
+                    Tahun {yr} {yr === "2026" ? "(Tahun Berjalan)" : ""}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -1275,14 +1352,84 @@ function DashboardPageContent() {
         </div>
       )}
 
-      {/* MODAL 2: Delete Confirmation Modal (Super Admin Only) */}
+      {/* MODAL 2: Soft Delete Modal (Pindah ke Kotak Sampah) */}
       {projectToDelete && isSuperAdmin && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1317]/50 p-4 backdrop-blur-xs animate-fade-in"
           onClick={() => !isDeleting && setProjectToDelete(null)}
         >
           <div
-            className="w-full max-w-md rounded-[28px] bg-white p-6 shadow-2xl border border-[#dee3e9]"
+            className="w-full max-w-lg rounded-[28px] bg-white p-6 shadow-2xl border border-[#dee3e9]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fff7ed] text-[#ea580c] border border-[#fdba74]">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-base font-bold text-[#0a1317]">
+                  Pindahkan Arsip ke Kotak Sampah
+                </h3>
+                <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
+                  Arsip <strong className="text-[#0a1317] font-mono">{projectToDelete.kode_arsip}</strong> –{" "}
+                  <span className="font-semibold">{projectToDelete.nama_proyek}</span> akan dinonaktifkan dan disembunyikan dari tabel aktif serta katalog publik.
+                </p>
+                <div className="mt-2.5 rounded-[14px] bg-[#eff6ff] border border-[#bfdbfe] p-3 text-[11px] text-[#1e40af]">
+                  ℹ️ Data ini masih dapat dipulihkan sewaktu-waktu melalui tab <strong>Kotak Sampah</strong> oleh Super Admin.
+                </div>
+
+                <div className="mt-4">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b] mb-1.5">
+                    Alasan Pemindahan / Catatan Audit <span className="text-[#e41e3f]">*</span>
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={deleteReason}
+                    onChange={(e) => setDeleteReason(e.target.value)}
+                    placeholder="Contoh: Kesalahan input kode divisi, duplikasi arsip, atau revisi kontrak..."
+                    className="w-full rounded-2xl border border-[#dee3e9] bg-[#f8fafc] p-3 text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                  />
+                  <span className="text-[10px] text-[#8595a4] mt-1 block">
+                    Alasan ini akan tercatat dalam log aktivitas audit trail instansi.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setProjectToDelete(null);
+                  setDeleteReason("");
+                }}
+                disabled={isDeleting}
+                className="rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteConfirm}
+                disabled={isDeleting}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#ea580c] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#c2410c] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{isDeleting ? "Memindahkan..." : "Pindahkan ke Kotak Sampah"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2B: Permanent Hard Delete Confirmation Modal */}
+      {projectToHardDelete && isSuperAdmin && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1317]/50 p-4 backdrop-blur-xs animate-fade-in"
+          onClick={() => !isHardDeleting && setProjectToHardDelete(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-[28px] bg-white p-6 shadow-2xl border border-[#fca5a5]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-4">
@@ -1291,18 +1438,14 @@ function DashboardPageContent() {
               </div>
               <div className="flex-1">
                 <h3 className="text-base font-bold text-[#0a1317]">
-                  Konfirmasi Hapus Data Arsip
+                  Hapus Permanen dari Basis Data
                 </h3>
                 <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
-                  Apakah Anda yakin ingin menghapus data arsip{" "}
-                  <strong className="text-[#0a1317] font-mono">
-                    {projectToDelete.kode_arsip}
-                  </strong>{" "}
-                  – <span className="font-semibold">{projectToDelete.nama_proyek}</span>?
+                  Apakah Anda yakin ingin menghapus arsip{" "}
+                  <strong className="text-[#0a1317] font-mono">{projectToHardDelete.kode_arsip}</strong> secara permanen?
                 </p>
-                <div className="mt-3 rounded-[14px] bg-[#fff0f2] border border-[#fca5a5] p-3 text-[11px] text-[#e41e3f] font-medium">
-                  Tindakan ini tidak dapat dibatalkan. Seluruh data proyek dan berkas terkait
-                  akan dihapus secara permanen.
+                <div className="mt-3 rounded-[14px] bg-[#fff0f2] border border-[#fca5a5] p-3 text-[11px] text-[#e41e3f] font-semibold">
+                  ⚠️ PERINGATAN: Tindakan ini permanen dan BENAR-BENAR TIDAK DAPAT DIBATALKAN. Seluruh data proyek dan file lampirannya akan dibersihkan dari server.
                 </div>
               </div>
             </div>
@@ -1310,20 +1453,20 @@ function DashboardPageContent() {
             <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
                 type="button"
-                onClick={() => setProjectToDelete(null)}
-                disabled={isDeleting}
-                className="rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-50"
+                onClick={() => setProjectToHardDelete(null)}
+                disabled={isHardDeleting}
+                className="rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-50 cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
-                onClick={handleDeleteConfirm}
-                disabled={isDeleting}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#e41e3f] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#b91c1c] disabled:opacity-50 transition-colors"
+                onClick={handleHardDeleteConfirm}
+                disabled={isHardDeleting}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#dc2626] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#b91c1c] disabled:opacity-50 transition-colors cursor-pointer"
               >
-                {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{isDeleting ? "Menghapus..." : "Ya, Hapus Data"}</span>
+                {isHardDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{isHardDeleting ? "Menghapus..." : "Ya, Hapus Permanen"}</span>
               </button>
             </div>
           </div>
