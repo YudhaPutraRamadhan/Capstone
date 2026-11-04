@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
-import { formatRupiah, parseRupiah } from "@/lib/utils";
+import { formatRupiah, parseRupiah, validateKodeArsip, TAHUN_ANGGARAN_OPTIONS } from "@/lib/utils";
 import type { Division } from "@/types";
 import {
   ArrowLeft,
@@ -144,6 +144,11 @@ export default function TambahProyekPage() {
     setErrorMessage(null);
 
     // Validation
+    const kodeCheck = validateKodeArsip(formData.kode_arsip);
+    if (!kodeCheck.valid) {
+      setErrorMessage(kodeCheck.message);
+      return;
+    }
     if (!formData.kode_arsip.trim()) {
       setErrorMessage("Kode Arsip wajib diisi.");
       return;
@@ -373,11 +378,31 @@ export default function TambahProyekPage() {
                 value={formData.kode_arsip}
                 onChange={handleChange}
                 placeholder="Contoh: ARS-2026-BM-013"
-                className="w-full px-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors font-mono"
+                className={`w-full px-4 py-2.5 bg-[#f1f4f7] border rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:outline-none transition-colors font-mono uppercase ${
+                  formData.kode_arsip.trim()
+                    ? validateKodeArsip(formData.kode_arsip).valid
+                      ? "border-[#31a24c] focus:border-[#31a24c]"
+                      : "border-[#e41e3f] focus:border-[#e41e3f]"
+                    : "border-[#dee3e9] focus:border-[#0064e0]"
+                }`}
               />
-              <span className="text-[10px] text-[#8595a4] mt-1.5 block">
-                Format standar: ARS-[TAHUN]-[KODE_BIDANG]-[NO_URUT]
-              </span>
+              <div className="mt-1.5">
+                {formData.kode_arsip.trim() ? (
+                  validateKodeArsip(formData.kode_arsip).valid ? (
+                    <span className="text-[11px] text-[#31a24c] flex items-center gap-1 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Format kode arsip sesuai standar resmi
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                      <AlertCircle className="w-3.5 h-3.5" /> {validateKodeArsip(formData.kode_arsip).message}
+                    </span>
+                  )
+                ) : (
+                  <span className="text-[10px] text-[#8595a4] block">
+                    Format standar: ARS-[TAHUN]-[KODE_BIDANG]-[NO_URUT] (contoh: ARS-2026-BM-013)
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Tahun Anggaran */}
@@ -386,16 +411,19 @@ export default function TambahProyekPage() {
                 Tahun Anggaran <span className="text-[#e41e3f]">*</span>
               </label>
               <div className="relative">
-                <input
-                  type="number"
+                <select
                   name="tahun"
                   required
-                  min={2000}
-                  max={2100}
                   value={formData.tahun}
                   onChange={handleChange}
-                  className="w-full px-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
-                />
+                  className="w-full px-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors cursor-pointer appearance-none"
+                >
+                  {TAHUN_ANGGARAN_OPTIONS.map((th) => (
+                    <option key={th} value={th}>
+                      Tahun {th} {th === "2026" ? "(Tahun Berjalan)" : ""}
+                    </option>
+                  ))}
+                </select>
                 <Calendar className="w-4 h-4 text-[#8595a4] absolute right-4 top-2.5 pointer-events-none" />
               </div>
             </div>

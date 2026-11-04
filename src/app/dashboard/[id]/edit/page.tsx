@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
-import { formatRupiah, parseRupiah } from "@/lib/utils";
+import { formatRupiah, parseRupiah, validateKodeArsip, TAHUN_ANGGARAN_OPTIONS } from "@/lib/utils";
 import type { Division, ProjectDataWithDivision } from "@/types";
 import {
   ArrowLeft,
@@ -257,6 +257,11 @@ export default function EditProyekPage() {
     }
 
     // Validation
+    const kodeCheck = validateKodeArsip(formData.kode_arsip);
+    if (!kodeCheck.valid) {
+      setErrorMessage(kodeCheck.message);
+      return;
+    }
     if (!formData.kode_arsip.trim()) {
       setErrorMessage("Kode Arsip wajib diisi.");
       return;
@@ -541,8 +546,31 @@ export default function EditProyekPage() {
                 value={formData.kode_arsip}
                 onChange={handleChange}
                 placeholder="Contoh: ARS-2026-BM-013"
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition font-mono"
+                className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-lg text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 transition font-mono uppercase ${
+                  formData.kode_arsip.trim()
+                    ? validateKodeArsip(formData.kode_arsip).valid
+                      ? "border-emerald-500 focus:ring-emerald-500"
+                      : "border-rose-500 focus:ring-rose-500"
+                    : "border-slate-300 focus:ring-blue-500"
+                }`}
               />
+              <div className="mt-1.5">
+                {formData.kode_arsip.trim() ? (
+                  validateKodeArsip(formData.kode_arsip).valid ? (
+                    <span className="text-xs text-emerald-600 flex items-center gap-1 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Format kode arsip sesuai standar
+                    </span>
+                  ) : (
+                    <span className="text-xs text-rose-600 flex items-center gap-1 font-medium">
+                      <AlertCircle className="w-3.5 h-3.5" /> {validateKodeArsip(formData.kode_arsip).message}
+                    </span>
+                  )
+                ) : (
+                  <span className="text-[11px] text-slate-500 block">
+                    Format standar: ARS-[TAHUN]-[KODE_BIDANG]-[NO_URUT] (contoh: ARS-2026-BM-013)
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Tahun Anggaran */}
@@ -551,16 +579,19 @@ export default function EditProyekPage() {
                 Tahun Anggaran <span className="text-red-500">*</span>
               </label>
               <div className="relative">
-                <input
-                  type="number"
+                <select
                   name="tahun"
                   required
-                  min={2000}
-                  max={2100}
                   value={formData.tahun}
                   onChange={handleChange}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
-                />
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition cursor-pointer"
+                >
+                  {TAHUN_ANGGARAN_OPTIONS.map((th) => (
+                    <option key={th} value={th}>
+                      Tahun {th} {th === "2026" ? "(Tahun Berjalan)" : ""}
+                    </option>
+                  ))}
+                </select>
                 <Calendar className="w-4 h-4 text-slate-400 absolute right-3.5 top-3 pointer-events-none" />
               </div>
             </div>
