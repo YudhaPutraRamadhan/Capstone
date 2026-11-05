@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
+import PageHeader from "@/components/dashboard/PageHeader";
 import type { Division } from "@/types";
 import { validatePersonName, validateUsername } from "@/lib/utils";
 import {
@@ -386,41 +387,25 @@ export default function UsersManagementPage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <div className="flex items-center gap-2 text-sm text-slate-500 mb-1">
-            <Link
-              href="/dashboard"
-              className="hover:text-blue-600 transition flex items-center gap-1"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Dashboard Arsip
-            </Link>
-            <span>/</span>
-            <span className="text-slate-800 font-medium">Manajemen Pengguna</span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <Users className="w-7 h-7 text-blue-600" />
-            Manajemen Pengguna Sistem
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Kelola daftar akun petugas, peran wewenang (RBAC), penempatan bidang dinas, dan kata sandi akun DPUPKP.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setModalError(null);
-            setIsAddModalOpen(true);
-          }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition shadow-sm"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>Tambah Pengguna</span>
-        </button>
-      </div>
+      <PageHeader
+        title="Manajemen Pengguna Sistem"
+        icon={Users}
+        breadcrumb="Manajemen Pengguna"
+        description="Kelola daftar akun petugas, peran wewenang (RBAC), penempatan bidang dinas, dan kata sandi akun DPUPKP."
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              setModalError(null);
+              setIsAddModalOpen(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0457cb]"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>Tambah Pengguna</span>
+          </button>
+        }
+      />
 
       {/* Notifications */}
       {successMessage && (

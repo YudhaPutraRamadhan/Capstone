@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import PageHeader from "@/components/dashboard/PageHeader";
 import {
-  BookOpen,
   Shield,
   FileCheck,
   Mail,
@@ -17,20 +16,11 @@ import {
 export default function PanduanPenggunaPage() {
   return (
     <div className="space-y-8 max-w-5xl mx-auto pb-12">
-      {/* Header */}
-      <div className="pb-4 border-b border-[#dee3e9]">
-        <div className="flex items-center gap-2 text-xs text-[#5d6c7b] mb-1.5 font-medium">
-          <Link href="/dashboard" className="hover:text-[#0064e0] transition">
-            Dashboard
-          </Link>
-          <span>/</span>
-          <span className="text-[#0a1317] font-bold">Bantuan & Panduan</span>
-        </div>
-        <h1 className="text-xl sm:text-2xl font-extrabold text-[#0a1317] flex items-center gap-2.5 tracking-tight">
-          <BookOpen className="w-6 h-6 text-[#0064e0]" />
-          Panduan Penggunaan Sistem Arsip Proyek Strategis
-        </h1>
-      </div>
+      <PageHeader
+        title="Panduan Penggunaan Sistem Arsip Proyek Strategis"
+        icon={HelpCircle}
+        breadcrumb="Bantuan & Panduan"
+      />
 
       {/* Overview Card (Meta ink-deep promo card) */}
       <div className="bg-[#0a1317] text-white rounded-[28px] p-6 sm:p-8 shadow-sm">

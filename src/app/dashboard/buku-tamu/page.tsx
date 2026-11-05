@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import PageHeader from "@/components/dashboard/PageHeader";
 import {
   BookOpen,
   Search,
@@ -177,29 +178,18 @@ export default function BukuTamuDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Top Header Card */}
-      <div className="rounded-3xl bg-white p-6 sm:p-8 border border-[#dee3e9] shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0064e0] text-white shadow-md">
-              <BookOpen className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-[#0a1317]">
-                Buku Tamu Pengunjung Publik
-              </h1>
-              <p className="text-xs text-[#5d6c7b] mt-0.5">
-                Rekap data masyarakat dan pihak eksternal yang mengakses katalog arsip proyek digital
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
+      <PageHeader
+        title="Buku Tamu Pengunjung Publik"
+        icon={BookOpen}
+        breadcrumb="Buku Tamu"
+        description="Rekap data masyarakat dan pihak eksternal yang mengakses katalog arsip proyek digital"
+        actions={
+          <>
             <button
               type="button"
               onClick={exportCSV}
               disabled={entries.length === 0}
-              className="inline-flex items-center gap-2 rounded-2xl bg-[#f1f4f7] px-4 py-2.5 text-xs font-bold text-[#0a1317] hover:bg-[#e4e9f0] transition-colors border border-[#dee3e9] disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-2 rounded-full border border-[#dee3e9] bg-white px-4 py-2 text-xs font-bold text-[#444950] transition-colors hover:bg-[#f1f4f7] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Download className="h-4 w-4" />
               <span>Ekspor CSV</span>
@@ -207,16 +197,19 @@ export default function BukuTamuDashboardPage() {
             <button
               type="button"
               onClick={() => fetchEntries()}
-              className="inline-flex items-center gap-2 rounded-2xl bg-[#0064e0] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0052b8] transition-all shadow-xs"
+              className="inline-flex items-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0457cb]"
             >
               <RotateCcw className="h-4 w-4" />
               <span>Segarkan</span>
             </button>
-          </div>
-        </div>
+          </>
+        }
+      />
 
+      {/* Stats & Search */}
+      <div className="rounded-3xl border border-[#dee3e9] bg-white p-6 shadow-xs sm:p-8">
         {/* 3 Metric Cards */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="rounded-2xl bg-[#f8fafc] border border-[#dee3e9] p-4.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#5d6c7b]">Total Pengunjung Terdaftar</span>

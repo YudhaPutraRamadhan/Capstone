@@ -27,12 +27,14 @@ import {
   FileCheck,
   Lock,
   Globe,
+  LayoutDashboard,
   } from "lucide-react";
 import type {
   ProjectDataWithDivision,
   DashboardStats,
 } from "@/types";
 import { useUser } from "@/lib/UserContext";
+import PageHeader from "@/components/dashboard/PageHeader";
 import { formatRupiah, formatTanggal, isDocumentComplete, countDocuments, TAHUN_ANGGARAN_OPTIONS } from "@/lib/utils";
 
 // List of official 9 DPUPKP Divisions
@@ -356,6 +358,8 @@ function DashboardPageContent() {
 
   return (
     <div className="space-y-6">
+      <PageHeader title="Dashboard" icon={LayoutDashboard} />
+
       {/* Toast Notification */}
       {notification && (
         <div
