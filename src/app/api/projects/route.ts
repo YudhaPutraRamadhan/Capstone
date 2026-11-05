@@ -3,7 +3,14 @@ import { query, queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 import type { ProjectDataWithDivision } from "@/types";
 import { logActivity } from "@/lib/audit";
-import { escapeCsvField, isDocumentComplete, countDocuments } from "@/lib/utils";
+import {
+  escapeCsvField,
+  isDocumentComplete,
+  countDocuments,
+  validateKodeArsip,
+  validateProjectText,
+  validateNilaiProyek,
+} from "@/lib/utils";
 
 export async function GET(request: Request) {
   try {
@@ -318,10 +325,84 @@ export async function POST(request: Request) {
     }
 
     // Pastikan divisi ada
-    const divCheck = await queryOne("SELECT id FROM divisions WHERE id = $1", [finalDivisionId]);
+    const divCheck = await queryOne<{ id: number; code: string }>(
+      "SELECT id, code FROM divisions WHERE id = $1",
+      [finalDivisionId]
+    );
     if (!divCheck) {
       return NextResponse.json(
         { error: "Divisi yang dipilih tidak ditemukan" },
+        { status: 400 }
+      );
+    }
+
+    // Validasi Kode Arsip sesuai tahun dan kode bidang divisi
+    const kodeCheck = validateKodeArsip(kode_arsip, tahunNum, divCheck.code);
+    if (!kodeCheck.valid) {
+      return NextResponse.json(
+        { error: kodeCheck.message },
+        { status: 400 }
+      );
+    }
+
+    // Validasi Teks Proyek (mencegah teks acak, pure angka, dan simbol terlarang)
+    const namaCheck = validateProjectText("Nama Proyek", nama_proyek, 3, true);
+    if (!namaCheck.valid) {
+      return NextResponse.json(
+        { error: namaCheck.message },
+        { status: 400 }
+      );
+    }
+
+    const lokasiCheck = validateProjectText("Lokasi", lokasi || "", 3, true);
+    if (!lokasiCheck.valid) {
+      return NextResponse.json(
+        { error: lokasiCheck.message },
+        { status: 400 }
+      );
+    }
+
+    const programCheck = validateProjectText("Program", program || "", 3, true);
+    if (!programCheck.valid) {
+      return NextResponse.json(
+        { error: programCheck.message },
+        { status: 400 }
+      );
+    }
+
+    const kegiatanCheck = validateProjectText("Kegiatan", kegiatan || "", 3, true);
+    if (!kegiatanCheck.valid) {
+      return NextResponse.json(
+        { error: kegiatanCheck.message },
+        { status: 400 }
+      );
+    }
+
+    if (sub_kegiatan && typeof sub_kegiatan === "string" && sub_kegiatan.trim()) {
+      const subKegCheck = validateProjectText("Sub Kegiatan", sub_kegiatan, 3, false);
+      if (!subKegCheck.valid) {
+        return NextResponse.json(
+          { error: subKegCheck.message },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (deskripsi_singkat && typeof deskripsi_singkat === "string" && deskripsi_singkat.trim()) {
+      const deskCheck = validateProjectText("Deskripsi Singkat", deskripsi_singkat, 3, false);
+      if (!deskCheck.valid) {
+        return NextResponse.json(
+          { error: deskCheck.message },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Validasi Nilai Proyek (harus > 0)
+    const nilaiCheck = validateNilaiProyek(nilai_proyek);
+    if (!nilaiCheck.valid) {
+      return NextResponse.json(
+        { error: nilaiCheck.message },
         { status: 400 }
       );
     }
