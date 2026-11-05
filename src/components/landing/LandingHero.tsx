@@ -13,7 +13,7 @@ export default function LandingHero() {
   return (
     <section
       id="beranda"
-      className="relative isolate flex min-h-[480px] items-center justify-center overflow-hidden lg:min-h-[560px]"
+      className="relative isolate flex min-h-[calc(100svh_-_4rem)] items-center justify-center overflow-hidden"
     >
       {/* Foto latar (disediakan tim) */}
       <div className="absolute inset-0 -z-10">
@@ -50,9 +50,7 @@ export default function LandingHero() {
 
         {/* Caption */}
         <p className="mx-auto mt-6 max-w-2xl text-sm leading-relaxed text-white/70">
-          Portal terintegrasi untuk pengarsipan, pencarian, serta pemantauan
-          dokumen kontrak dan teknis proyek strategis lintas bidang dan unit
-          kerja secara transparan, akuntabel, dan terstruktur.
+          Digitalisasi Arsip Paket Strategis DPUPKP Kota Yogyakarta
         </p>
 
         {/* Shortcut Button Evaluasi dan Saran */}
