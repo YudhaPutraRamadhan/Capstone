@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { queryOne } from "@/lib/db";
+import { validatePersonName, validateContact, validateProjectText } from "@/lib/utils";
 
 // Simple in-memory rate limiting for public feedback submissions
 const ipAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -41,29 +42,41 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { nama_pengirim, kontak_pengirim, kategori, pesan } = body;
 
-    if (!pesan || typeof pesan !== "string" || pesan.trim().length < 10) {
+    const rawPesan = typeof pesan === "string" ? pesan.trim().slice(0, 3000) : "";
+    const pesanCheck = validateProjectText("Pesan aspirasi / kritik saran", rawPesan, 10, true, 2);
+    if (!pesanCheck.valid) {
       return NextResponse.json(
-        { error: "Pesan aspirasi / kritik saran wajib diisi minimal 10 karakter." },
+        { error: pesanCheck.message },
         { status: 400 }
       );
     }
 
-    const cleanNama =
-      nama_pengirim && typeof nama_pengirim === "string" && nama_pengirim.trim()
-        ? nama_pengirim.trim().slice(0, 150)
-        : "Warga / Anonim";
+    let cleanNama = "Warga / Anonim";
+    if (nama_pengirim && typeof nama_pengirim === "string" && nama_pengirim.trim()) {
+      cleanNama = nama_pengirim.trim().slice(0, 150);
+      if (cleanNama !== "Warga / Anonim") {
+        const namaCheck = validatePersonName("Nama pengirim", cleanNama, 3, false);
+        if (!namaCheck.valid) {
+          return NextResponse.json({ error: namaCheck.message }, { status: 400 });
+        }
+      }
+    }
 
-    const cleanKontak =
-      kontak_pengirim && typeof kontak_pengirim === "string" && kontak_pengirim.trim()
-        ? kontak_pengirim.trim().slice(0, 150)
-        : null;
+    let cleanKontak: string | null = null;
+    if (kontak_pengirim && typeof kontak_pengirim === "string" && kontak_pengirim.trim()) {
+      cleanKontak = kontak_pengirim.trim().slice(0, 150);
+      const kontakCheck = validateContact(cleanKontak, false);
+      if (!kontakCheck.valid) {
+        return NextResponse.json({ error: kontakCheck.message }, { status: 400 });
+      }
+    }
 
     const cleanKategori =
       kategori && typeof kategori === "string" && kategori.trim()
         ? kategori.trim().slice(0, 100)
         : "Infrastruktur & Layanan Umum";
 
-    const cleanPesan = pesan.trim().slice(0, 3000);
+    const cleanPesan = rawPesan;
 
     const inserted = await queryOne<{ id: number }>(
       `

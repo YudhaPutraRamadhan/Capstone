@@ -449,3 +449,213 @@ export function escapeCsvField(val: unknown): string {
   return `"${str}"`;
 }
 
+
+/**
+ * Validasi Nama Orang / Pengirim / Tamu / Pengguna
+ */
+export function validatePersonName(
+  fieldLabel: string,
+  value: string | null | undefined,
+  minLength = 3,
+  isRequired = true
+): { valid: boolean; message: string } {
+  const trimmed = (value ?? "").trim();
+
+  if (!trimmed) {
+    if (isRequired) {
+      return { valid: false, message: `${fieldLabel} wajib diisi.` };
+    }
+    return { valid: true, message: "" };
+  }
+
+  if (trimmed.length < minLength) {
+    return {
+      valid: false,
+      message: `${fieldLabel} minimal ${minLength} karakter.`,
+    };
+  }
+
+  if (trimmed.length > 100) {
+    return {
+      valid: false,
+      message: `${fieldLabel} maksimal 100 karakter.`,
+    };
+  }
+
+  // Nama tidak boleh mengandung angka
+  if (/\d/.test(trimmed)) {
+    return {
+      valid: false,
+      message: `${fieldLabel} tidak boleh mengandung angka. Masukkan nama asli yang valid.`,
+    };
+  }
+
+  // Hanya boleh huruf alfabet, spasi, titik, koma, kutip tunggal, dan strip
+  if (!/^[a-zA-Z\s\.,'\-]+$/.test(trimmed)) {
+    return {
+      valid: false,
+      message: `${fieldLabel} hanya boleh memuat huruf alfabet, spasi, dan tanda baca gelar (, . ' -).`,
+    };
+  }
+
+  // Cek pengulangan karakter identik berulang (contoh: aaaaa)
+  if (/(.)\1{3,}/i.test(trimmed)) {
+    return {
+      valid: false,
+      message: `${fieldLabel} memuat pengulangan huruf yang tidak wajar.`,
+    };
+  }
+
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  const KEYBOARD_SMASH_PATTERNS = [
+    "qwerty", "asdfgh", "zxcvbn", "qwert", "asdfg", "zxcvb",
+    "poiuy", "lkjhg", "mnbvc"
+  ];
+
+  for (const rawWord of words) {
+    const word = rawWord.replace(/[\.,'\-]+/g, "").toLowerCase();
+    if (!word) continue;
+
+    for (const pattern of KEYBOARD_SMASH_PATTERNS) {
+      if (word.includes(pattern)) {
+        return {
+          valid: false,
+          message: `${fieldLabel} memuat kombinasi huruf acak pada kata "${rawWord}".`,
+        };
+      }
+    }
+
+    // Kata dengan 3 huruf atau lebih wajib punya vokal (kecuali singkatan gelar huruf besar)
+    if (word.length >= 3 && !/[aeiou]/i.test(word)) {
+      return {
+        valid: false,
+        message: `${fieldLabel} memuat kata tanpa huruf vokal ("${rawWord}"). Masukkan nama asli yang benar.`,
+      };
+    }
+
+    if (/[bcdfghjklmnpqrstvwxyz]{5,}/i.test(word)) {
+      return {
+        valid: false,
+        message: `${fieldLabel} memuat susunan konsonan tidak wajar pada kata "${rawWord}".`,
+      };
+    }
+  }
+
+  return { valid: true, message: `${fieldLabel} valid.` };
+}
+
+/**
+ * Validasi Nomor Telepon / WhatsApp
+ */
+export function validatePhoneNumber(
+  value: string | null | undefined,
+  isRequired = true
+): { valid: boolean; message: string } {
+  const trimmed = (value ?? "").trim();
+
+  if (!trimmed) {
+    if (isRequired) {
+      return { valid: false, message: "Nomor telepon / WhatsApp wajib diisi." };
+    }
+    return { valid: true, message: "" };
+  }
+
+  // Bersihkan spasi, tanda kurung, dan strip
+  const cleanDigits = trimmed.replace(/[\s\-\(\)]/g, "");
+
+  // Hanya boleh diawali + atau angka murni
+  if (!/^\+?[0-9]+$/.test(cleanDigits)) {
+    return {
+      valid: false,
+      message: "Nomor telepon hanya boleh memuat angka (boleh diawali +62 atau 08).",
+    };
+  }
+
+  // Panjang nomor telepon Indonesia normalnya 9 sampai 15 digit
+  const digitsOnly = cleanDigits.replace(/^\+/, "");
+  if (digitsOnly.length < 9 || digitsOnly.length > 15) {
+    return {
+      valid: false,
+      message: "Panjang nomor telepon tidak valid (antara 9 sampai 15 digit).",
+    };
+  }
+
+  // Format awalan lazim di Indonesia: 08, +62, 62, atau nomor PSTN wilayah (0274 dll)
+  const isIndoPrefix = /^(08|628|\+628|02[1-9])/.test(trimmed.replace(/[\s\-]/g, ""));
+  if (!isIndoPrefix && !digitsOnly.startsWith("0")) {
+    return {
+      valid: false,
+      message: "Gunakan awalan nomor telepon yang valid (contoh: 0812..., +628..., atau 0274...).",
+    };
+  }
+
+  // Cek nomor monoton/palsu seperti 080000000000, 081111111111
+  if (/(.)\1{6,}/.test(digitsOnly)) {
+    return {
+      valid: false,
+      message: "Nomor telepon tidak boleh berisi deretan angka kembar berulang.",
+    };
+  }
+
+  return { valid: true, message: "Nomor telepon valid." };
+}
+
+/**
+ * Validasi Kontak (Bisa Email atau Nomor Telepon)
+ */
+export function validateContact(
+  value: string | null | undefined,
+  isRequired = false
+): { valid: boolean; message: string } {
+  const trimmed = (value ?? "").trim();
+
+  if (!trimmed) {
+    if (isRequired) {
+      return { valid: false, message: "Kontak pengirim wajib diisi." };
+    }
+    return { valid: true, message: "" };
+  }
+
+  // Jika format email
+  if (trimmed.includes("@")) {
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!emailRegex.test(trimmed)) {
+      return {
+        valid: false,
+        message: "Format alamat email tidak valid (contoh: nama@gmail.com).",
+      };
+    }
+    return { valid: true, message: "Email kontak valid." };
+  }
+
+  // Jika format nomor telepon
+  const phoneCheck = validatePhoneNumber(trimmed, true);
+  if (!phoneCheck.valid) {
+    return {
+      valid: false,
+      message: "Masukkan kontak yang valid: alamat email (warga@gmail.com) atau nomor WhatsApp/HP (08xxx).",
+    };
+  }
+
+  return { valid: true, message: "Nomor kontak valid." };
+}
+
+/**
+ * Validasi Username Sistem
+ */
+export function validateUsername(value: string | null | undefined): { valid: boolean; message: string } {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) {
+    return { valid: false, message: "Username wajib diisi." };
+  }
+  if (trimmed.length < 3 || trimmed.length > 30) {
+    return { valid: false, message: "Username harus antara 3 sampai 30 karakter." };
+  }
+  if (!/^[a-z0-9_]+$/.test(trimmed)) {
+    return {
+      valid: false,
+      message: "Username hanya boleh memuat huruf kecil (a-z), angka (0-9), dan garis bawah (_).",
+    };
+  }
+  return { valid: true, message: "Username valid." };
+}
