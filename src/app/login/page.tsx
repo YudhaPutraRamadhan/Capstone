@@ -3,8 +3,8 @@
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import {
-  Building2,
   Lock,
   User,
   LogIn,
@@ -91,8 +91,15 @@ function LoginForm() {
           
           {/* Header Brand */}
           <div className="flex flex-col items-center text-center">
-            <div className="w-14 h-14 rounded-2xl text-white flex items-center justify-center mb-4 bg-[#0a1317] shadow-sm">
-              <Building2 className="w-7 h-7" />
+            <div className="mb-4 flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-[#dee3e9]">
+              <Image
+                src="/landing/logo_dpupkp.png"
+                alt="Logo DPUPKP Kota Yogyakarta"
+                width={56}
+                height={56}
+                className="h-full w-full object-contain"
+                priority
+              />
             </div>
 
             <span className="text-[11px] font-bold tracking-wider uppercase text-[#5d6c7b] bg-[#f1f4f7] px-3.5 py-1 rounded-full border border-[#dee3e9] mb-2.5">

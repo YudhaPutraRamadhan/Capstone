@@ -15,7 +15,7 @@
  * halaman mengikuti nilai di sini).
  */
 export const ASSETS = {
-  logo: "/landing/logo-dpupkp.svg",
+  logo: "/landing/logo_dpupkp.png",
   hero: "/landing/hero-collage.jpg",
   placeholder: "/landing/placeholder.svg",
   paket: [
