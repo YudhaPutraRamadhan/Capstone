@@ -158,35 +158,35 @@ export async function PUT(
       return NextResponse.json({ error: kodeCheck.message }, { status: 400 });
     }
 
-    const namaCheck = validateProjectText("Nama Proyek", namaProyek, 3, true);
+    const namaCheck = validateProjectText("Nama Proyek", namaProyek, 8, true, 2);
     if (!namaCheck.valid) {
       return NextResponse.json({ error: namaCheck.message }, { status: 400 });
     }
 
-    const lokasiCheck = validateProjectText("Lokasi", lokasi, 3, true);
+    const lokasiCheck = validateProjectText("Lokasi", lokasi, 4, true, 1);
     if (!lokasiCheck.valid) {
       return NextResponse.json({ error: lokasiCheck.message }, { status: 400 });
     }
 
-    const programCheck = validateProjectText("Program", program, 3, true);
+    const programCheck = validateProjectText("Program", program, 6, true, 2);
     if (!programCheck.valid) {
       return NextResponse.json({ error: programCheck.message }, { status: 400 });
     }
 
-    const kegiatanCheck = validateProjectText("Kegiatan", kegiatan, 3, true);
+    const kegiatanCheck = validateProjectText("Kegiatan", kegiatan, 6, true, 2);
     if (!kegiatanCheck.valid) {
       return NextResponse.json({ error: kegiatanCheck.message }, { status: 400 });
     }
 
     if (subKegiatan) {
-      const subKegCheck = validateProjectText("Sub Kegiatan", subKegiatan, 3, false);
+      const subKegCheck = validateProjectText("Sub Kegiatan", subKegiatan, 3, false, 1);
       if (!subKegCheck.valid) {
         return NextResponse.json({ error: subKegCheck.message }, { status: 400 });
       }
     }
 
     if (deskripsiSingkat) {
-      const deskCheck = validateProjectText("Deskripsi Singkat", deskripsiSingkat, 3, false);
+      const deskCheck = validateProjectText("Deskripsi Singkat", deskripsiSingkat, 5, false, 2);
       if (!deskCheck.valid) {
         return NextResponse.json({ error: deskCheck.message }, { status: 400 });
       }

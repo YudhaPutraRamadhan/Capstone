@@ -336,8 +336,34 @@ export async function POST(request: Request) {
       );
     }
 
+    // Auto-increment / Fallback Kode Arsip jika belum terisi lengkap
+    let finalKodeArsip = kode_arsip ? String(kode_arsip).trim().toUpperCase() : "";
+    if (
+      !finalKodeArsip ||
+      finalKodeArsip === "AUTO" ||
+      finalKodeArsip === `ARS-${tahunNum}-${divCheck.code.toUpperCase()}-`
+    ) {
+      const prefix = `ARS-${tahunNum}-${divCheck.code.toUpperCase()}-%`;
+      const existingRows = await query<{ kode_arsip: string }>(
+        "SELECT kode_arsip FROM project_data WHERE tahun = $1 AND division_id = $2 AND kode_arsip LIKE $3",
+        [tahunNum, finalDivisionId, prefix]
+      );
+      let maxSeq = 0;
+      for (const row of existingRows) {
+        const parts = row.kode_arsip.trim().split("-");
+        if (parts.length >= 4) {
+          const lastPart = parts[parts.length - 1];
+          const seq = parseInt(lastPart, 10);
+          if (!isNaN(seq) && seq > maxSeq) {
+            maxSeq = seq;
+          }
+        }
+      }
+      finalKodeArsip = `ARS-${tahunNum}-${divCheck.code.toUpperCase()}-${String(maxSeq + 1).padStart(3, "0")}`;
+    }
+
     // Validasi Kode Arsip sesuai tahun dan kode bidang divisi
-    const kodeCheck = validateKodeArsip(kode_arsip, tahunNum, divCheck.code);
+    const kodeCheck = validateKodeArsip(finalKodeArsip, tahunNum, divCheck.code);
     if (!kodeCheck.valid) {
       return NextResponse.json(
         { error: kodeCheck.message },
@@ -346,7 +372,7 @@ export async function POST(request: Request) {
     }
 
     // Validasi Teks Proyek (mencegah teks acak, pure angka, dan simbol terlarang)
-    const namaCheck = validateProjectText("Nama Proyek", nama_proyek, 3, true);
+    const namaCheck = validateProjectText("Nama Proyek", nama_proyek, 8, true, 2);
     if (!namaCheck.valid) {
       return NextResponse.json(
         { error: namaCheck.message },
@@ -354,7 +380,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const lokasiCheck = validateProjectText("Lokasi", lokasi || "", 3, true);
+    const lokasiCheck = validateProjectText("Lokasi", lokasi || "", 4, true, 1);
     if (!lokasiCheck.valid) {
       return NextResponse.json(
         { error: lokasiCheck.message },
@@ -362,7 +388,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const programCheck = validateProjectText("Program", program || "", 3, true);
+    const programCheck = validateProjectText("Program", program || "", 6, true, 2);
     if (!programCheck.valid) {
       return NextResponse.json(
         { error: programCheck.message },
@@ -370,7 +396,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const kegiatanCheck = validateProjectText("Kegiatan", kegiatan || "", 3, true);
+    const kegiatanCheck = validateProjectText("Kegiatan", kegiatan || "", 6, true, 2);
     if (!kegiatanCheck.valid) {
       return NextResponse.json(
         { error: kegiatanCheck.message },
@@ -379,7 +405,7 @@ export async function POST(request: Request) {
     }
 
     if (sub_kegiatan && typeof sub_kegiatan === "string" && sub_kegiatan.trim()) {
-      const subKegCheck = validateProjectText("Sub Kegiatan", sub_kegiatan, 3, false);
+      const subKegCheck = validateProjectText("Sub Kegiatan", sub_kegiatan, 3, false, 1);
       if (!subKegCheck.valid) {
         return NextResponse.json(
           { error: subKegCheck.message },
@@ -389,7 +415,7 @@ export async function POST(request: Request) {
     }
 
     if (deskripsi_singkat && typeof deskripsi_singkat === "string" && deskripsi_singkat.trim()) {
-      const deskCheck = validateProjectText("Deskripsi Singkat", deskripsi_singkat, 3, false);
+      const deskCheck = validateProjectText("Deskripsi Singkat", deskripsi_singkat, 5, false, 2);
       if (!deskCheck.valid) {
         return NextResponse.json(
           { error: deskCheck.message },

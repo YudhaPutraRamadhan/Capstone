@@ -129,22 +129,59 @@ export default function TambahProyekPage() {
   );
   const activeDivisionCode = selectedDivision?.code || "";
 
+  // Auto-increment ID arsip (kode arsip) ketika tahun atau divisi dipilih
+  useEffect(() => {
+    if (!formData.division_id) return;
+
+    let isMounted = true;
+    async function fetchNextKode() {
+      try {
+        const res = await fetch(
+          `/api/projects/next-kode?tahun=${formData.tahun}&division_id=${formData.division_id}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data.nextKode && isMounted) {
+            setFormData((prev) => {
+              // Jika kode_arsip masih kosong atau berformat standar (belum diedit nomor khusus)
+              const isDefaultPattern =
+                !prev.kode_arsip ||
+                /^ARS-(202[3-6])-([A-Za-z0-9_-]+)-?(\d*)$/.test(prev.kode_arsip);
+              if (isDefaultPattern) {
+                return { ...prev, kode_arsip: data.nextKode };
+              }
+              return prev;
+            });
+          }
+        }
+      } catch (err) {
+        console.error("Gagal mengambil kode arsip auto-increment:", err);
+      }
+    }
+
+    fetchNextKode();
+    return () => {
+      isMounted = false;
+    };
+  }, [formData.tahun, formData.division_id]);
+
   // Real-time field validations
   const kodeCheck = validateKodeArsip(
     formData.kode_arsip,
     formData.tahun,
     activeDivisionCode || undefined
   );
-  const namaCheck = validateProjectText("Nama Proyek", formData.nama_proyek, 5, true);
-  const lokasiCheck = validateProjectText("Lokasi Pelaksanaan", formData.lokasi, 4, true);
-  const programCheck = validateProjectText("Program", formData.program, 4, true);
-  const kegiatanCheck = validateProjectText("Kegiatan", formData.kegiatan, 4, true);
-  const subKegCheck = validateProjectText("Sub Kegiatan", formData.sub_kegiatan, 3, false);
+  const namaCheck = validateProjectText("Nama Proyek", formData.nama_proyek, 8, true, 2);
+  const lokasiCheck = validateProjectText("Lokasi Pelaksanaan", formData.lokasi, 4, true, 1);
+  const programCheck = validateProjectText("Program", formData.program, 6, true, 2);
+  const kegiatanCheck = validateProjectText("Kegiatan", formData.kegiatan, 6, true, 2);
+  const subKegCheck = validateProjectText("Sub Kegiatan", formData.sub_kegiatan, 3, false, 1);
   const deskCheck = validateProjectText(
     "Deskripsi Singkat",
     formData.deskripsi_singkat,
     5,
-    false
+    false,
+    2
   );
   const nilaiCheck = validateNilaiProyek(formData.nilai_proyek);
 
@@ -186,15 +223,29 @@ export default function TambahProyekPage() {
     });
   };
 
-  // Helper untuk menerapkan template kode arsip rekomendasi
-  const applySuggestedKodeArsip = () => {
-    if (!activeDivisionCode) return;
-    const defaultNomor = "001";
-    setFormData((prev) => ({
-      ...prev,
-      kode_arsip: `ARS-${prev.tahun}-${activeDivisionCode}-${defaultNomor}`,
-    }));
-    markTouched("kode_arsip");
+  // Helper untuk menerapkan template kode arsip rekomendasi auto-increment
+  const applySuggestedKodeArsip = async () => {
+    if (!formData.division_id) return;
+    try {
+      const res = await fetch(
+        `/api/projects/next-kode?tahun=${formData.tahun}&division_id=${formData.division_id}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.nextKode) {
+          setFormData((prev) => ({ ...prev, kode_arsip: data.nextKode }));
+          markTouched("kode_arsip");
+          return;
+        }
+      }
+    } catch {}
+    if (activeDivisionCode) {
+      setFormData((prev) => ({
+        ...prev,
+        kode_arsip: `ARS-${prev.tahun}-${activeDivisionCode}-001`,
+      }));
+      markTouched("kode_arsip");
+    }
   };
 
   // Handle Rupiah formatted input

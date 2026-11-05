@@ -268,7 +268,8 @@ export function validateProjectText(
   fieldLabel: string,
   value: string,
   minLength = 3,
-  isRequired = true
+  isRequired = true,
+  minWords = 1
 ): { valid: boolean; message: string } {
   const trimmed = value.trim();
 
@@ -279,6 +280,7 @@ export function validateProjectText(
     return { valid: true, message: "" };
   }
 
+  // 1. Validasi batas panjang minimal
   if (trimmed.length < minLength) {
     return {
       valid: false,
@@ -286,7 +288,17 @@ export function validateProjectText(
     };
   }
 
-  // Cek apakah murni angka (contoh: 11111122344)
+  const words = trimmed.split(/\s+/).filter(Boolean);
+
+  // 2. Validasi jumlah kata minimal
+  if (words.length < minWords) {
+    return {
+      valid: false,
+      message: `${fieldLabel} harus memuat minimal ${minWords} kata yang jelas (contoh: Peningkatan Jalan Malioboro).`,
+    };
+  }
+
+  // 3. Cek apakah murni angka (contoh: 11111122344)
   if (/^\d+$/.test(trimmed)) {
     return {
       valid: false,
@@ -294,7 +306,7 @@ export function validateProjectText(
     };
   }
 
-  // Cek jumlah huruf alfabet (minimal ada 3 huruf alfabet)
+  // 4. Cek jumlah huruf alfabet minimal
   const letterCount = (trimmed.match(/[a-zA-Z]/g) || []).length;
   if (letterCount < 3) {
     return {
@@ -303,7 +315,7 @@ export function validateProjectText(
     };
   }
 
-  // Cek simbol tidak lazim yang berlebihan (hanya izinkan huruf, angka, spasi, serta tanda baca wajar: , . - / ( ) : ; & ' " )
+  // 5. Cek simbol tidak lazim yang terlarang
   const forbiddenSymbols = /[!@#$%^*_=+{}\[\]<>?\\|~`]/;
   if (forbiddenSymbols.test(trimmed)) {
     return {
@@ -312,39 +324,90 @@ export function validateProjectText(
     };
   }
 
-  // Cek pengulangan karakter tidak wajar (misal: aaaaa, 11111)
-  if (/(.)\1{4,}/i.test(trimmed)) {
+  // 6. Cek pengulangan karakter identik berturut-turut (misal: aaaaa, 1111)
+  if (/(.)\1{3,}/i.test(trimmed)) {
     return {
       valid: false,
       message: `${fieldLabel} memuat pengulangan karakter yang tidak wajar.`,
     };
   }
 
-  // Cek jika ada kata tunggal yang terlalu panjang dan acak tanpa spasi (> 20 karakter alfanumerik)
-  const words = trimmed.split(/\s+/);
-  for (const word of words) {
-    if (word.length > 25 && !word.startsWith("http")) {
+  // 7. Cek variasi karakter yang terlalu sedikit (misal: ababab, asdasdasd)
+  if (trimmed.length >= 8) {
+    const uniqueLetters = new Set(trimmed.toLowerCase().replace(/[^a-z]/g, "")).size;
+    if (uniqueLetters < 3 && letterCount >= 6) {
+      return {
+        valid: false,
+        message: `${fieldLabel} memuat variasi huruf yang terlalu sedikit (terindikasi teks acak).`,
+      };
+    }
+  }
+
+  // Pola deretan tombol keyboard (keyboard smash)
+  const KEYBOARD_SMASH_PATTERNS = [
+    "qwerty", "asdfgh", "zxcvbn", "qwert", "asdfg", "zxcvb",
+    "poiuy", "lkjhg", "mnbvc", "12345", "abcdef"
+  ];
+
+  // Token resmi atau singkatan teknis/lokasi yang sah
+  const IS_VALID_SPECIAL_TOKEN = /^(ARS|SPK|SPMK|BA|SPEKTEK|RAB|ASB|SLF)-|^[A-Za-z]{1,3}\d{1,4}$|^(KM|NO|RT|RW|BLOK|KAV)\.?\d+$/i;
+  const IS_ROMAN_NUMERAL = /^(M{0,3})(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/i;
+
+  // 8. Validasi constraint ketat per kata
+  for (const rawWord of words) {
+    // Bersihkan tanda baca sekeliling
+    const word = rawWord.replace(/^[\(\[\{"']+|[\)\]\}"',.:;]+$/g, "");
+    if (!word) continue;
+
+    if (word.length > 30 && !word.startsWith("http")) {
       return {
         valid: false,
         message: `${fieldLabel} memuat kata yang terlalu panjang tanpa spasi ("${word.slice(0, 15)}...").`,
       };
     }
-    // Jika kata memuat campuran angka dan huruf yang mencurigakan tanpa pemisah (contoh: 1W9YH2NKO1WI029)
-    if (
-      word.length >= 10 &&
-      /\d/.test(word) &&
-      /[a-zA-Z]/.test(word) &&
-      !/^ARS-/i.test(word) &&
-      !/^SPK-/i.test(word)
-    ) {
-      const letters = (word.match(/[a-zA-Z]/g) || []).length;
-      const digits = (word.match(/\d/g) || []).length;
-      if (digits >= 3 && letters >= 3) {
+
+    const lowerWord = word.toLowerCase();
+
+    // 8a. Cek keyboard smash pattern
+    for (const pattern of KEYBOARD_SMASH_PATTERNS) {
+      if (lowerWord.includes(pattern)) {
         return {
           valid: false,
-          message: `${fieldLabel} memuat kombinasi karakter acak yang tidak lazim ("${word}").`,
+          message: `${fieldLabel} memuat urutan tombol keyboard acak ("${word}").`,
         };
       }
+    }
+
+    // 8b. Cek kombinasi acak huruf dan angka dalam 1 kata (contoh: iqu9k, 1W9YH, 37987R8Y9HOI)
+    if (/[a-zA-Z]/.test(word) && /\d/.test(word)) {
+      if (!IS_VALID_SPECIAL_TOKEN.test(word)) {
+        return {
+          valid: false,
+          message: `${fieldLabel} memuat kombinasi huruf dan angka acak ("${word}"). Gunakan ejaan baku dan pisahkan angka dengan spasi.`,
+        };
+      }
+    }
+
+    // 8c. Cek kata tanpa huruf vokal (contoh: bcdf, qwrty, zxcv, hjkln)
+    const isRoman = IS_ROMAN_NUMERAL.test(word) && word.length >= 1;
+    const isAllCapAcronym = /^[A-Z]{2,8}$/.test(word);
+
+    if (word.length >= 3 && /^[a-zA-Z]+$/.test(word) && !isRoman && !isAllCapAcronym) {
+      const hasVowel = /[aeiouAEIOU]/.test(word);
+      if (!hasVowel) {
+        return {
+          valid: false,
+          message: `${fieldLabel} memuat kata yang tidak bermakna tanpa huruf vokal ("${word}"). Masukkan kata yang baku.`,
+        };
+      }
+    }
+
+    // 8d. Cek 5 konsonan berturut-turut
+    if (/[bcdfghjklmnpqrstvwxyz]{5,}/i.test(word)) {
+      return {
+        valid: false,
+        message: `${fieldLabel} memuat susunan huruf konsonan acak ("${word}").`,
+      };
     }
   }
 

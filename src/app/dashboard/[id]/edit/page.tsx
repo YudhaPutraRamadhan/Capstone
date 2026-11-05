@@ -411,16 +411,17 @@ export default function EditProyekPage() {
     formData.tahun,
     activeDivisionCode || undefined
   );
-  const namaCheck = validateProjectText("Nama Proyek", formData.nama_proyek, 5, true);
-  const lokasiCheck = validateProjectText("Lokasi Pelaksanaan", formData.lokasi, 4, true);
-  const programCheck = validateProjectText("Program", formData.program, 4, true);
-  const kegiatanCheck = validateProjectText("Kegiatan", formData.kegiatan, 4, true);
-  const subKegCheck = validateProjectText("Sub Kegiatan", formData.sub_kegiatan, 3, false);
+  const namaCheck = validateProjectText("Nama Proyek", formData.nama_proyek, 8, true, 2);
+  const lokasiCheck = validateProjectText("Lokasi Pelaksanaan", formData.lokasi, 4, true, 1);
+  const programCheck = validateProjectText("Program", formData.program, 6, true, 2);
+  const kegiatanCheck = validateProjectText("Kegiatan", formData.kegiatan, 6, true, 2);
+  const subKegCheck = validateProjectText("Sub Kegiatan", formData.sub_kegiatan, 3, false, 1);
   const deskCheck = validateProjectText(
     "Deskripsi Singkat",
     formData.deskripsi_singkat,
     5,
-    false
+    false,
+    2
   );
   const nilaiCheck = validateNilaiProyek(formData.nilai_proyek);
 
