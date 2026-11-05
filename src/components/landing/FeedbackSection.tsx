@@ -3,7 +3,7 @@
 import { useState } from "react";
 import SectionHeading from "@/components/landing/ui/SectionHeading";
 import { validatePersonName, validateContact, validateProjectText } from "@/lib/utils";
-import { Send, CheckCircle2, AlertCircle, Loader2, Sparkles } from "lucide-react";
+import { Send, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 
 const CATEGORIES = [
   "Infrastruktur Jalan & Jembatan",
@@ -198,12 +198,7 @@ export default function FeedbackSection() {
               </div>
 
               {/* Tombol Submit */}
-              <div className="pt-2 flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs text-[#5d6c7b]">
-                  <Sparkles className="h-3.5 w-3.5 text-[#0064e0]" />
-                  <span>Transparansi & Akuntabilitas Publik</span>
-                </div>
-
+              <div className="pt-2 flex items-center justify-end">
                 <button
                   type="submit"
                   disabled={loading}
