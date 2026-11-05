@@ -25,7 +25,7 @@ import {
   Download,
 } from "lucide-react";
 import type { PublicProjectItem } from "@/app/api/public/projects/route";
-import { TAHUN_ANGGARAN_OPTIONS } from "@/lib/utils";
+import { TAHUN_ANGGARAN_OPTIONS, validatePersonName, validatePhoneNumber, validateProjectText } from "@/lib/utils";
 
 const DPUPKP_DIVISIONS = [
   { id: 1, name: "Bidang Bina Marga (Jalan & Jembatan)", code: "BM" },
@@ -178,17 +178,30 @@ export default function PublicArchivePage() {
     e.preventDefault();
     setGuestError(null);
 
-    if (!guestForm.nama.trim()) {
-      setGuestError("Nama lengkap wajib diisi.");
+    const namaCheck = validatePersonName("Nama lengkap", guestForm.nama, 3, true);
+    if (!namaCheck.valid) {
+      setGuestError(namaCheck.message);
       return;
     }
-    if (!guestForm.alamat.trim()) {
-      setGuestError("Alamat / domisili wajib diisi.");
+
+    const alamatCheck = validateProjectText("Alamat / domisili", guestForm.alamat, 5, true, 1);
+    if (!alamatCheck.valid) {
+      setGuestError(alamatCheck.message);
       return;
     }
-    if (!guestForm.no_telp.trim()) {
-      setGuestError("Nomor telepon / WhatsApp wajib diisi.");
+
+    const phoneCheck = validatePhoneNumber(guestForm.no_telp, true);
+    if (!phoneCheck.valid) {
+      setGuestError(phoneCheck.message);
       return;
+    }
+
+    if (guestForm.keperluan.trim()) {
+      const kepCheck = validateProjectText("Keperluan akses", guestForm.keperluan, 3, false, 1);
+      if (!kepCheck.valid) {
+        setGuestError(kepCheck.message);
+        return;
+      }
     }
 
     try {

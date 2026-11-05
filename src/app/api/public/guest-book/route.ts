@@ -3,6 +3,7 @@ import { queryOne, execute } from "@/lib/db";
 import { logActivity } from "@/lib/audit";
 import { createHash } from "node:crypto";
 import type { GuestBookEntry } from "@/types";
+import { validatePersonName, validatePhoneNumber, validateProjectText } from "@/lib/utils";
 
 export async function POST(request: Request) {
   try {
@@ -12,25 +13,26 @@ export async function POST(request: Request) {
     const no_telp = typeof body.no_telp === "string" ? body.no_telp.trim() : "";
     const keperluan = typeof body.keperluan === "string" ? body.keperluan.trim() : "";
 
-    if (!nama || nama.length < 2) {
-      return NextResponse.json(
-        { error: "Nama lengkap wajib diisi (minimal 2 karakter)" },
-        { status: 400 }
-      );
+    const namaCheck = validatePersonName("Nama lengkap", nama, 3, true);
+    if (!namaCheck.valid) {
+      return NextResponse.json({ error: namaCheck.message }, { status: 400 });
     }
 
-    if (!alamat || alamat.length < 3) {
-      return NextResponse.json(
-        { error: "Alamat / domisili wajib diisi (minimal 3 karakter)" },
-        { status: 400 }
-      );
+    const alamatCheck = validateProjectText("Alamat / domisili", alamat, 5, true, 1);
+    if (!alamatCheck.valid) {
+      return NextResponse.json({ error: alamatCheck.message }, { status: 400 });
     }
 
-    if (!no_telp || no_telp.length < 6) {
-      return NextResponse.json(
-        { error: "Nomor telepon / WhatsApp wajib diisi (minimal 6 digit)" },
-        { status: 400 }
-      );
+    const phoneCheck = validatePhoneNumber(no_telp, true);
+    if (!phoneCheck.valid) {
+      return NextResponse.json({ error: phoneCheck.message }, { status: 400 });
+    }
+
+    if (keperluan) {
+      const kepCheck = validateProjectText("Keperluan akses", keperluan, 3, false, 1);
+      if (!kepCheck.valid) {
+        return NextResponse.json({ error: kepCheck.message }, { status: 400 });
+      }
     }
 
     const ip =

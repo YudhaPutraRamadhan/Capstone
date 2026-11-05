@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
+import { validatePersonName, validateUsername } from "@/lib/utils";
 import {
   ALLOCATED_USER_LIMIT,
   countUsers,
@@ -58,18 +59,14 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { name, username, password, role_id, division_id } = body;
 
-    if (!name || typeof name !== "string" || !name.trim()) {
-      return NextResponse.json(
-        { error: "Nama lengkap wajib diisi" },
-        { status: 400 }
-      );
+    const nameCheck = validatePersonName("Nama lengkap", name, 3, true);
+    if (!nameCheck.valid) {
+      return NextResponse.json({ error: nameCheck.message }, { status: 400 });
     }
 
-    if (!username || typeof username !== "string" || !username.trim()) {
-      return NextResponse.json(
-        { error: "Username wajib diisi" },
-        { status: 400 }
-      );
+    const usernameCheck = validateUsername(username);
+    if (!usernameCheck.valid) {
+      return NextResponse.json({ error: usernameCheck.message }, { status: 400 });
     }
 
     if (!password || typeof password !== "string" || !password.trim()) {

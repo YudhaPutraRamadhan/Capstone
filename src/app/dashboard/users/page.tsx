@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
 import type { Division } from "@/types";
+import { validatePersonName, validateUsername } from "@/lib/utils";
 import {
   Users,
   UserPlus,
@@ -149,8 +150,20 @@ export default function UsersManagementPage() {
     e.preventDefault();
     setModalError(null);
 
-    if (!addForm.name.trim() || !addForm.username.trim() || !addForm.password.trim()) {
-      setModalError("Nama, username, dan password wajib diisi.");
+    const nameCheck = validatePersonName("Nama pengguna", addForm.name, 3, true);
+    if (!nameCheck.valid) {
+      setModalError(nameCheck.message);
+      return;
+    }
+
+    const usernameCheck = validateUsername(addForm.username);
+    if (!usernameCheck.valid) {
+      setModalError(usernameCheck.message);
+      return;
+    }
+
+    if (!addForm.password.trim() || addForm.password.trim().length < 6) {
+      setModalError("Password minimal 6 karakter.");
       return;
     }
 
@@ -210,8 +223,20 @@ export default function UsersManagementPage() {
     if (!selectedUser) return;
     setModalError(null);
 
-    if (!editForm.name.trim() || !editForm.username.trim()) {
-      setModalError("Nama dan username wajib diisi.");
+    const nameCheck = validatePersonName("Nama pengguna", editForm.name, 3, true);
+    if (!nameCheck.valid) {
+      setModalError(nameCheck.message);
+      return;
+    }
+
+    const usernameCheck = validateUsername(editForm.username);
+    if (!usernameCheck.valid) {
+      setModalError(usernameCheck.message);
+      return;
+    }
+
+    if (editForm.password.trim() && editForm.password.trim().length < 6) {
+      setModalError("Password baru minimal 6 karakter.");
       return;
     }
 
