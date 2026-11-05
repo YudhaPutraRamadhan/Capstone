@@ -19,6 +19,12 @@ export async function GET() {
     );
     const total_arsip = Number(totalRow?.count || 0);
 
+    // 1b. Total nilai proyek aktif
+    const nilaiRow = await queryOne<{ total_nilai: string | number }>(
+      "SELECT COALESCE(SUM(nilai_proyek), 0) as total_nilai FROM project_data WHERE is_deleted = FALSE"
+    );
+    const total_nilai_proyek = Number(nilaiRow?.total_nilai || 0);
+
     // 2. Arsip bidang saya
     let arsip_bidang_saya = 0;
     if (user.division_id) {
@@ -118,6 +124,7 @@ export async function GET() {
 
     const stats: DashboardStats = {
       total_arsip,
+      total_nilai_proyek,
       arsip_bidang_saya,
       file_terbaru,
       dokumen_belum_lengkap,

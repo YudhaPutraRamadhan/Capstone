@@ -85,6 +85,7 @@ export interface ProjectDataWithDivision extends ProjectData {
 
 export interface DashboardStats {
   total_arsip: number;
+  total_nilai_proyek: number;
   arsip_bidang_saya: number;
   file_terbaru: number;
   dokumen_belum_lengkap: number;
