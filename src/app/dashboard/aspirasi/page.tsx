@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
+import PageHeader from "@/components/dashboard/PageHeader";
 import { formatTanggal } from "@/lib/utils";
 import {
   MessageSquare,
@@ -130,39 +131,30 @@ export default function KotakAspirasiPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#dee3e9] pb-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#0064e0]">
-              Administrasi Publik
-            </span>
+      <PageHeader
+        title="Kotak Aspirasi & Feedback Warga"
+        icon={MessageSquare}
+        breadcrumb="Kotak Aspirasi"
+        description="Daftar kritik, saran, dan laporan kondisi fisik infrastruktur yang dikirim masyarakat melalui Landing Page."
+        actions={
+          <>
             {unreadCount > 0 && (
-              <span className="rounded-full bg-[#e41e3f] px-2 py-0.5 text-[10px] font-bold text-white">
+              <span className="rounded-full bg-[#e41e3f] px-2.5 py-1 text-[10px] font-bold text-white">
                 {unreadCount} Baru
               </span>
             )}
-          </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#0a1317]">
-            Kotak Aspirasi & Feedback Warga
-          </h1>
-          <p className="mt-1 text-xs text-[#5d6c7b]">
-            Daftar kritik, saran, dan laporan kondisi fisik infrastruktur yang dikirim masyarakat melalui Landing Page.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={fetchFeedbacks}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-[#ffffff] px-4 py-2 text-xs font-bold text-[#0a1317] hover:bg-[#f1f4f7] disabled:opacity-50 transition-colors shadow-2xs"
-          >
-            <RotateCcw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Segarkan</span>
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={fetchFeedbacks}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-4 py-2 text-xs font-bold text-[#0a1317] transition-colors hover:bg-[#f1f4f7] disabled:opacity-50"
+            >
+              <RotateCcw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span>Segarkan</span>
+            </button>
+          </>
+        }
+      />
 
       {success && (
         <div className="flex items-center gap-2.5 rounded-[16px] bg-[#eefbf0] border border-[#bbf2c4] p-3 text-xs text-[#1c7832]">

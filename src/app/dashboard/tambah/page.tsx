@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
+import PageHeader from "@/components/dashboard/PageHeader";
 import {
   formatRupiah,
   parseRupiah,
@@ -463,37 +464,21 @@ export default function TambahProyekPage() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#dee3e9]">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-[#5d6c7b] mb-1.5 font-medium">
-            <Link
-              href="/dashboard"
-              className="hover:text-[#0064e0] transition flex items-center gap-1"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Kembali ke Arsip
-            </Link>
-            <span>/</span>
-            <span className="text-[#0a1317] font-bold">Tambah Arsip Baru</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-[#0a1317] flex items-center gap-2 tracking-tight">
-            <FolderPlus className="w-6 h-6 text-[#0064e0]" />
-            Tambah Arsip Proyek Baru
-          </h1>
-          <p className="text-xs text-[#5d6c7b] mt-1">
-            Isi formulir identitas proyek strategis dan lampirkan berkas kontrak ke repositori digital DPUPKP.
-          </p>
-        </div>
-
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-2 px-5 py-2 border border-[#dee3e9] rounded-full text-xs font-bold text-[#444950] bg-white hover:bg-[#f1f4f7] transition w-fit"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Batal
-        </Link>
-      </div>
+      <PageHeader
+        title="Tambah Arsip Proyek Baru"
+        icon={FolderPlus}
+        breadcrumb="Tambah Arsip Baru"
+        description="Isi formulir identitas proyek strategis dan lampirkan berkas kontrak ke repositori digital DPUPKP."
+        actions={
+          <Link
+            href="/dashboard"
+            className="inline-flex w-fit items-center gap-2 rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] transition hover:bg-[#f1f4f7]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Batal
+          </Link>
+        }
+      />
 
       {/* Error Alert */}
       {errorMessage && (
