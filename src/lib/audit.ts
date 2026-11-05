@@ -14,6 +14,7 @@ export interface LogActivityParams {
     | "PERMANENT_DELETE_PROJECT"
     | "RESTORE_PROJECT"
     | "EXPORT_CSV"
+    | "EXPORT_XLSX"
     | "CREATE_USER"
     | "UPDATE_USER"
     | "DELETE_USER"

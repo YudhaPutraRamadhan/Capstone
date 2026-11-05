@@ -124,9 +124,17 @@ export async function GET(request: Request) {
       ORDER BY p.id DESC
     `;
 
-    // Ekspor CSV Internal Pegawai / Reporting Pimpinan (RFC 4180 dengan UTF-8 BOM)
-    const isExport = searchParams.get("export") === "csv" || searchParams.get("format") === "csv";
-    if (isExport) {
+    // Ekspor laporan (CSV atau Excel) — Internal Pegawai / Reporting Pimpinan
+    const exportFormat = (
+      searchParams.get("format") ||
+      searchParams.get("export") ||
+      ""
+    ).toLowerCase();
+    const isCsvExport = exportFormat === "csv";
+    const isXlsxExport =
+      exportFormat === "xlsx" || exportFormat === "excel" || exportFormat === "xls";
+
+    if (isCsvExport || isXlsxExport) {
       const allProjects = await query<ProjectDataWithDivision>(selectQuery, params);
 
       const headers = [
@@ -154,48 +162,138 @@ export async function GET(request: Request) {
         "Status Arsip",
       ];
 
-      const rows = allProjects.map((p, idx) => {
+      // Baris data mentah (belum di-escape) — dipakai baik untuk CSV maupun Excel.
+      const rawRows = allProjects.map((p, idx) => {
         const docCount = countDocuments(p);
         const isComplete = isDocumentComplete(p);
         return [
-          escapeCsvField(idx + 1),
-          escapeCsvField(p.kode_arsip),
-          escapeCsvField(p.tahun),
-          escapeCsvField(`${p.division_name || "-"} (${p.division_code || "-"})`),
-          escapeCsvField(p.program || "-"),
-          escapeCsvField(p.kegiatan || "-"),
-          escapeCsvField(p.sub_kegiatan || "-"),
-          escapeCsvField(p.lokasi || "-"),
-          escapeCsvField(p.nilai_proyek ?? 0),
-          escapeCsvField(p.nama_proyek),
-          escapeCsvField(p.deskripsi_singkat || "-"),
-          escapeCsvField(isComplete ? "Lengkap" : "Belum Lengkap"),
-          escapeCsvField(`${docCount.filled} dari ${docCount.total} berkas`),
-          escapeCsvField(p.file_spk ? p.file_spk.split("/").pop() || "Ada" : "Kosong"),
-          escapeCsvField(p.file_spmk ? p.file_spmk.split("/").pop() || "Ada" : "Kosong"),
-          escapeCsvField(p.file_ba ? p.file_ba.split("/").pop() || "Ada" : "Kosong"),
-          escapeCsvField(p.file_spektek ? p.file_spektek.split("/").pop() || "Ada" : "Kosong"),
-          escapeCsvField(p.file_rab ? p.file_rab.split("/").pop() || "Ada" : "Kosong"),
-          escapeCsvField(p.file_asb_drawing ? p.file_asb_drawing.split("/").pop() || "Ada" : "Kosong"),
-          escapeCsvField(p.uploaded_at ? String(p.uploaded_at).slice(0, 10) : "-"),
-          escapeCsvField(p.uploader_name || "-"),
-          escapeCsvField(p.is_deleted ? "Kotak Sampah" : "Aktif"),
-        ].join(",");
+          idx + 1,
+          p.kode_arsip,
+          p.tahun,
+          `${p.division_name || "-"} (${p.division_code || "-"})`,
+          p.program || "-",
+          p.kegiatan || "-",
+          p.sub_kegiatan || "-",
+          p.lokasi || "-",
+          p.nilai_proyek ?? 0,
+          p.nama_proyek,
+          p.deskripsi_singkat || "-",
+          isComplete ? "Lengkap" : "Belum Lengkap",
+          `${docCount.filled} dari ${docCount.total} berkas`,
+          p.file_spk ? p.file_spk.split("/").pop() || "Ada" : "Kosong",
+          p.file_spmk ? p.file_spmk.split("/").pop() || "Ada" : "Kosong",
+          p.file_ba ? p.file_ba.split("/").pop() || "Ada" : "Kosong",
+          p.file_spektek ? p.file_spektek.split("/").pop() || "Ada" : "Kosong",
+          p.file_rab ? p.file_rab.split("/").pop() || "Ada" : "Kosong",
+          p.file_asb_drawing ? p.file_asb_drawing.split("/").pop() || "Ada" : "Kosong",
+          p.uploaded_at ? String(p.uploaded_at).slice(0, 10) : "-",
+          p.uploader_name || "-",
+          p.is_deleted ? "Kotak Sampah" : "Aktif",
+        ];
       });
-
-      const csvContent = "\uFEFF" + [headers.map(escapeCsvField).join(","), ...rows].join("\r\n");
-      const filename = `laporan_arsip_dpupkp_${isTrash ? "kotak_sampah" : "aktif"}_${new Date().toISOString().slice(0, 10)}.csv`;
 
       await logActivity({
         userId: user.id,
         userName: user.name,
         userRole: user.role_name,
         divisionName: user.division_name,
-        action: "EXPORT_CSV",
+        action: isXlsxExport ? "EXPORT_XLSX" : "EXPORT_CSV",
         entityType: "REPORT",
         entityId: isTrash ? "TRASH" : "ACTIVE",
-        description: `Mengekspor laporan data arsip ${isTrash ? "kotak sampah" : "aktif"} ke format CSV (${allProjects.length} data)`,
+        description: `Mengekspor laporan data arsip ${isTrash ? "kotak sampah" : "aktif"} ke format ${isXlsxExport ? "Excel (.xlsx)" : "CSV"} (${allProjects.length} data)`,
       });
+
+      // --- Format Excel (.xlsx) ---
+      if (isXlsxExport) {
+        const ExcelJS = (await import("exceljs")).default;
+        const workbook = new ExcelJS.Workbook();
+        workbook.creator = "Sistem Arsip Proyek Strategis — DPUPKP Kota Yogyakarta";
+        workbook.created = new Date();
+
+        const sheet = workbook.addWorksheet(
+          isTrash ? "Kotak Sampah" : "Daftar Arsip",
+          {
+            views: [{ state: "frozen", ySplit: 1 }],
+          }
+        );
+
+        sheet.columns = headers.map((header, index) => ({
+          header,
+          key: `col${index}`,
+          width: index === 0 ? 6 : index === 9 ? 34 : 18,
+        }));
+
+        rawRows.forEach((row) => {
+          sheet.addRow(row);
+        });
+
+        // Styling header
+        const headerRow = sheet.getRow(1);
+        headerRow.height = 30;
+        headerRow.eachCell((cell) => {
+          cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+          cell.fill = {
+            type: "pattern",
+            pattern: "solid",
+            fgColor: { argb: "FF31386F" },
+          };
+          cell.alignment = {
+            vertical: "middle",
+            horizontal: "center",
+            wrapText: true,
+          };
+          cell.border = {
+            top: { style: "thin", color: { argb: "FF31386F" } },
+            left: { style: "thin", color: { argb: "FF31386F" } },
+            bottom: { style: "thin", color: { argb: "FF31386F" } },
+            right: { style: "thin", color: { argb: "FF31386F" } },
+          };
+        });
+
+        // Zebra striping + border pada baris data
+        rawRows.forEach((_row, rowIndex) => {
+          const dataRow = sheet.getRow(rowIndex + 2);
+          dataRow.eachCell((cell) => {
+            cell.border = {
+              top: { style: "thin", color: { argb: "FFDEE3E9" } },
+              left: { style: "thin", color: { argb: "FFDEE3E9" } },
+              bottom: { style: "thin", color: { argb: "FFDEE3E9" } },
+              right: { style: "thin", color: { argb: "FFDEE3E9" } },
+            };
+            if (rowIndex % 2 === 1) {
+              cell.fill = {
+                type: "pattern",
+                pattern: "solid",
+                fgColor: { argb: "FFF8FAFC" },
+              };
+            }
+          });
+        });
+
+        // Kolom "Nilai Proyek" (indeks 9) diformat sebagai angka Rupiah
+        const nilaiColumn = sheet.getColumn(9);
+        nilaiColumn.numFmt = '#,##0';
+        nilaiColumn.alignment = { horizontal: "right" };
+
+        const buffer = await workbook.xlsx.writeBuffer();
+        const filename = `laporan_arsip_dpupkp_${isTrash ? "kotak_sampah" : "aktif"}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+        return new NextResponse(buffer, {
+          status: 200,
+          headers: {
+            "Content-Type":
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "Content-Disposition": `attachment; filename="${filename}"`,
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+
+      // --- Format CSV (RFC 4180 dengan UTF-8 BOM) ---
+      const csvRows = rawRows.map((row) => row.map(escapeCsvField).join(","));
+      const csvContent =
+        "\uFEFF" + [headers.map(escapeCsvField).join(","), ...csvRows].join("\r\n");
+      const filename = `laporan_arsip_dpupkp_${isTrash ? "kotak_sampah" : "aktif"}_${new Date().toISOString().slice(0, 10)}.csv`;
 
       return new NextResponse(csvContent, {
         status: 200,
