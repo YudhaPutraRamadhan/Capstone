@@ -23,7 +23,7 @@ export default function LandingHeader() {
           href="#beranda"
           className="flex items-center gap-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#0a1317]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center">
             <SmartImage
               src={ASSETS.logo}
               alt="Lambang Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman Kota Yogyakarta"
