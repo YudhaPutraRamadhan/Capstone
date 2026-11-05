@@ -17,6 +17,8 @@ import {
   XCircle,
   FileText,
   Download,
+  FileSpreadsheet,
+  ChevronDown,
   MapPin,
   ChevronLeft,
   ChevronRight,
@@ -80,6 +82,7 @@ function DashboardPageContent() {
   const [projectToHardDelete, setProjectToHardDelete] = useState<ProjectDataWithDivision | null>(null);
   const [isHardDeleting, setIsHardDeleting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [notification, setNotification] = useState<{
     type: "success" | "error";
@@ -95,6 +98,14 @@ function DashboardPageContent() {
       return () => clearTimeout(timer);
     }
   }, [notification]);
+
+  // Tutup dropdown ekspor bila klik di luar
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const handler = () => setExportMenuOpen(false);
+    document.addEventListener("click", handler);
+    return () => document.removeEventListener("click", handler);
+  }, [exportMenuOpen]);
 
   // Fetch Dashboard Stats (Super Admin only)
   const fetchStats = useCallback(async () => {
@@ -203,8 +214,8 @@ function DashboardPageContent() {
     }
   };
 
-  // Ekspor CSV Sisi Pegawai / Reporting Pimpinan
-  const handleExportCSV = () => {
+  // Ekspor laporan (CSV atau Excel) Sisi Pegawai / Reporting Pimpinan
+  const handleExport = (format: "csv" | "xlsx") => {
     setIsExporting(true);
     const params = new URLSearchParams();
     if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
@@ -212,17 +223,23 @@ function DashboardPageContent() {
     if (selectedDivision && selectedDivision !== "all") params.set("division_id", selectedDivision);
     if (selectedStatus && selectedStatus !== "all") params.set("status", selectedStatus);
     if (viewMode === "trash") params.set("trash", "true");
-    params.set("export", "csv");
+    params.set("format", format);
 
     const exportUrl = `/api/projects?${params.toString()}`;
     const link = document.createElement("a");
     link.href = exportUrl;
-    link.setAttribute("download", `laporan_arsip_dpupkp_${viewMode}_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute(
+      "download",
+      `laporan_arsip_dpupkp_${viewMode}_${new Date().toISOString().slice(0, 10)}.${format === "xlsx" ? "xlsx" : "csv"}`
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     setTimeout(() => setIsExporting(false), 1500);
   };
+
+  const handleExportCSV = () => handleExport("csv");
+  const handleExportXLSX = () => handleExport("xlsx");
 
   // Handle Soft Delete (Pindah ke Kotak Sampah dengan Catatan Alasan)
   const handleDeleteConfirm = async () => {
@@ -657,20 +674,54 @@ function DashboardPageContent() {
                   <span>Tambah Arsip</span>
                 </Link>
               )}
-              <button
-                type="button"
-                onClick={handleExportCSV}
-                disabled={isExporting}
-                title="Ekspor seluruh data arsip sesuai filter ke format CSV"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-3.5 py-2 text-xs font-bold text-[#0064e0] hover:bg-[#eff6ff] hover:border-[#0064e0] transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                {isExporting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Download className="h-3.5 w-3.5" />
+              {/* Dropdown ekspor: CSV atau Excel (.xlsx) */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExportMenuOpen((prev) => !prev);
+                  }}
+                  disabled={isExporting}
+                  title="Ekspor seluruh data arsip sesuai filter ke format pilihan"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-3.5 py-2 text-xs font-bold text-[#0064e0] hover:bg-[#eff6ff] hover:border-[#0064e0] transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {isExporting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" />
+                  )}
+                  <span>Ekspor</span>
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+
+                {exportMenuOpen && !isExporting && (
+                  <div className="absolute right-0 z-30 mt-2 w-44 overflow-hidden rounded-xl border border-[#dee3e9] bg-white shadow-lg">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        handleExportCSV();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs font-semibold text-[#0a1317] transition-colors hover:bg-[#f1f4f7]"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[#5d6c7b]" />
+                      Ekspor CSV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        handleExportXLSX();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs font-semibold text-[#0a1317] transition-colors hover:bg-[#f1f4f7]"
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-[#31a24c]" />
+                      Ekspor Excel (.xlsx)
+                    </button>
+                  </div>
                 )}
-                <span>Ekspor CSV</span>
-              </button>
+              </div>
               <button
                 type="button"
                 onClick={handleResetFilters}
