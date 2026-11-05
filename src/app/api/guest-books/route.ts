@@ -71,6 +71,16 @@ export async function GET(request: Request) {
       FROM guest_books
     `);
 
+    // 4. Rekap jumlah pengunjung per bulan (untuk filter bulanan di dashboard)
+    const monthlyRows = await query<{ month_key: string; total: string | number }>(`
+      SELECT
+        TO_CHAR(created_at, 'YYYY-MM') as month_key,
+        COUNT(*) as total
+      FROM guest_books
+      GROUP BY month_key
+      ORDER BY month_key DESC
+    `);
+
     return NextResponse.json({
       entries,
       pagination: {
@@ -83,6 +93,10 @@ export async function GET(request: Request) {
         total_semua: Number(statsRow?.total_semua || 0),
         bulan_ini: Number(statsRow?.bulan_ini || 0),
         hari_ini: Number(statsRow?.hari_ini || 0),
+        bulanan: monthlyRows.map((row) => ({
+          month: row.month_key,
+          total: Number(row.total || 0),
+        })),
       },
     });
   } catch (error) {

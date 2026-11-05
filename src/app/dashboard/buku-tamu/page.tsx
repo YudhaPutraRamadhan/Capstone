@@ -12,7 +12,6 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
-  ShieldCheck,
   RotateCcw,
   Users,
   X,
@@ -32,11 +31,43 @@ export default function BukuTamuDashboardPage() {
   const [totalCount, setTotalCount] = useState(0);
 
   // Stats
-  const [stats, setStats] = useState({
+  const [stats, setStats] = useState<{
+    total_semua: number;
+    bulan_ini: number;
+    hari_ini: number;
+    bulanan: { month: string; total: number }[];
+  }>({
     total_semua: 0,
     bulan_ini: 0,
     hari_ini: 0,
+    bulanan: [],
   });
+
+  // Filter bulanan pada card statistik (12 bulan terakhir)
+  const [selectedMonth, setSelectedMonth] = useState("");
+  const [monthOptions, setMonthOptions] = useState<
+    { month: string; label: string; isCurrent: boolean }[]
+  >([]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const now = new Date();
+      const options = Array.from({ length: 12 }, (_, index) => {
+        const date = new Date(now.getFullYear(), now.getMonth() - index, 1);
+        const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+        return {
+          month,
+          label: new Intl.DateTimeFormat("id-ID", {
+            month: "long",
+            year: "numeric",
+          }).format(date),
+          isCurrent: index === 0,
+        };
+      });
+      setMonthOptions(options);
+      setSelectedMonth((previous) => previous || options[0].month);
+    });
+  }, []);
 
   // Debounce search
   useEffect(() => {
@@ -67,7 +98,12 @@ export default function BukuTamuDashboardPage() {
       setEntries(json.entries || []);
       setTotalCount(json.pagination?.total || 0);
       if (json.stats) {
-        setStats(json.stats);
+        setStats({
+          total_semua: Number(json.stats.total_semua || 0),
+          bulan_ini: Number(json.stats.bulan_ini || 0),
+          hari_ini: Number(json.stats.hari_ini || 0),
+          bulanan: Array.isArray(json.stats.bulanan) ? json.stats.bulanan : [],
+        });
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Terjadi kesalahan koneksi.");
@@ -127,6 +163,18 @@ export default function BukuTamuDashboardPage() {
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
+  // Total pengunjung untuk bulan yang sedang dipilih pada card statistik
+  const monthlyTotals = new Map(
+    stats.bulanan.map((item) => [item.month, item.total])
+  );
+  const selectedMonthOption = monthOptions.find(
+    (option) => option.month === selectedMonth
+  );
+  const selectedMonthTotal = selectedMonth
+    ? monthlyTotals.get(selectedMonth) ??
+      (selectedMonthOption?.isCurrent ? stats.bulan_ini : 0)
+    : stats.bulan_ini;
+
   return (
     <div className="space-y-6">
       {/* Top Header Card */}
@@ -137,10 +185,6 @@ export default function BukuTamuDashboardPage() {
               <BookOpen className="h-6 w-6" />
             </div>
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#eff6ff] px-3 py-0.5 text-[11px] font-bold text-[#0064e0] border border-[#bfdbfe] mb-1">
-                <ShieldCheck className="h-3 w-3" />
-                <span>Akuntabilitas Layanan Publik DPUPKP</span>
-              </div>
               <h1 className="text-xl sm:text-2xl font-black text-[#0a1317]">
                 Buku Tamu Pengunjung Publik
               </h1>
@@ -185,14 +229,36 @@ export default function BukuTamuDashboardPage() {
           </div>
 
           <div className="rounded-2xl bg-[#f8fafc] border border-[#dee3e9] p-4.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#5d6c7b]">Bulan Ini ({new Intl.DateTimeFormat("id-ID", { month: "long" }).format(new Date())})</span>
-              <Calendar className="h-4 w-4 text-[#16a34a]" />
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="guest-book-month"
+                className="text-xs font-bold text-[#5d6c7b]"
+              >
+                Pengunjung Bulanan
+              </label>
+              <Calendar className="h-4 w-4 shrink-0 text-[#16a34a]" />
             </div>
+            <select
+              id="guest-book-month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="mt-2 w-full cursor-pointer rounded-full border border-[#dee3e9] bg-white px-3 py-1.5 text-xs font-bold text-[#0a1317] focus:border-[#16a34a] focus:outline-none"
+            >
+              {monthOptions.map((option) => (
+                <option key={option.month} value={option.month}>
+                  {option.label}
+                  {option.isCurrent ? " (Bulan Ini)" : ""}
+                </option>
+              ))}
+            </select>
             <p className="text-2xl font-black text-[#16a34a] mt-2 font-mono">
-              {stats.bulan_ini.toLocaleString("id-ID")}
+              {selectedMonthTotal.toLocaleString("id-ID")}
             </p>
-            <p className="text-[11px] text-[#8595a4] mt-0.5">Tamu aktif bulan berjalan</p>
+            <p className="text-[11px] text-[#8595a4] mt-0.5">
+              {selectedMonthOption?.isCurrent
+                ? "Tamu aktif bulan berjalan"
+                : `Tamu terdaftar pada ${selectedMonthOption?.label ?? "bulan terpilih"}`}
+            </p>
           </div>
 
           <div className="rounded-2xl bg-[#f8fafc] border border-[#dee3e9] p-4.5">
