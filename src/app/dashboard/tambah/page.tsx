@@ -4,7 +4,16 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
-import { formatRupiah, parseRupiah, validateKodeArsip, TAHUN_ANGGARAN_OPTIONS } from "@/lib/utils";
+import {
+  formatRupiah,
+  parseRupiah,
+  validateKodeArsip,
+  validateProjectText,
+  validateNilaiProyek,
+  validateUploadedFile,
+  TAHUN_ANGGARAN_OPTIONS,
+  ACCEPTED_FILE_TYPES_ATTR,
+} from "@/lib/utils";
 import type { Division } from "@/types";
 import {
   ArrowLeft,
@@ -20,6 +29,7 @@ import {
   Loader2,
   Info,
   FolderPlus,
+  Sparkles,
 } from "lucide-react";
 
 interface UploadedFilesState {
@@ -55,6 +65,13 @@ export default function TambahProyekPage() {
     deskripsi_singkat: "",
   });
 
+  // Track touched fields for UX validation feedback
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+
+  const markTouched = (fieldName: string) => {
+    setTouched((prev) => ({ ...prev, [fieldName]: true }));
+  };
+
   // Selected files
   const [files, setFiles] = useState<UploadedFilesState>({
     spk: null,
@@ -84,24 +101,151 @@ export default function TambahProyekPage() {
     loadDivisions();
   }, []);
 
-  // Set default division based on user role
+  // Set default division based on user role and auto-assist kode arsip prefix
   useEffect(() => {
     if (user && user.role_id !== 1 && user.division_id) {
       queueMicrotask(() => {
-        setFormData((prev) => ({
-          ...prev,
-          division_id: String(user.division_id),
-        }));
+        setFormData((prev) => {
+          if (prev.division_id === String(user.division_id)) return prev;
+          const userDiv = divisions.find((d) => d.id === user.division_id);
+          const divCode = userDiv?.code || "";
+          const defaultKode =
+            !prev.kode_arsip && divCode
+              ? `ARS-${prev.tahun}-${divCode}-`
+              : prev.kode_arsip;
+          return {
+            ...prev,
+            division_id: String(user.division_id),
+            kode_arsip: defaultKode,
+          };
+        });
       });
     }
-  }, [user]);
+  }, [user, divisions]);
+
+  // Active division code
+  const selectedDivision = divisions.find(
+    (d) => String(d.id) === String(formData.division_id)
+  );
+  const activeDivisionCode = selectedDivision?.code || "";
+
+  // Auto-increment ID arsip (kode arsip) ketika tahun atau divisi dipilih
+  useEffect(() => {
+    if (!formData.division_id) return;
+
+    let isMounted = true;
+    async function fetchNextKode() {
+      try {
+        const res = await fetch(
+          `/api/projects/next-kode?tahun=${formData.tahun}&division_id=${formData.division_id}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data.nextKode && isMounted) {
+            setFormData((prev) => {
+              // Jika kode_arsip masih kosong atau berformat standar (belum diedit nomor khusus)
+              const isDefaultPattern =
+                !prev.kode_arsip ||
+                /^ARS-(202[3-6])-([A-Za-z0-9_-]+)-?(\d*)$/.test(prev.kode_arsip);
+              if (isDefaultPattern) {
+                return { ...prev, kode_arsip: data.nextKode };
+              }
+              return prev;
+            });
+          }
+        }
+      } catch (err) {
+        console.error("Gagal mengambil kode arsip auto-increment:", err);
+      }
+    }
+
+    fetchNextKode();
+    return () => {
+      isMounted = false;
+    };
+  }, [formData.tahun, formData.division_id]);
+
+  // Real-time field validations
+  const kodeCheck = validateKodeArsip(
+    formData.kode_arsip,
+    formData.tahun,
+    activeDivisionCode || undefined
+  );
+  const namaCheck = validateProjectText("Nama Proyek", formData.nama_proyek, 8, true, 2);
+  const lokasiCheck = validateProjectText("Lokasi Pelaksanaan", formData.lokasi, 4, true, 1);
+  const programCheck = validateProjectText("Program", formData.program, 6, true, 2);
+  const kegiatanCheck = validateProjectText("Kegiatan", formData.kegiatan, 6, true, 2);
+  const subKegCheck = validateProjectText("Sub Kegiatan", formData.sub_kegiatan, 3, false, 1);
+  const deskCheck = validateProjectText(
+    "Deskripsi Singkat",
+    formData.deskripsi_singkat,
+    5,
+    false,
+    2
+  );
+  const nilaiCheck = validateNilaiProyek(formData.nilai_proyek);
 
   // Handle text inputs
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+
+    setFormData((prev) => {
+      const next = { ...prev, [name]: value };
+
+      // Bila tahun berubah dan kode arsip masih memakai tahun sebelumnya, tawarkan auto-update tahun di kode
+      if (name === "tahun" && prev.kode_arsip.startsWith("ARS-")) {
+        const parts = prev.kode_arsip.split("-");
+        if (parts.length >= 2 && parts[1] === String(prev.tahun)) {
+          parts[1] = String(value);
+          next.kode_arsip = parts.join("-");
+        }
+      }
+
+      // Bila divisi dipilih dan kode arsip masih kosong atau template umum, otomatis pasang prefix divisi
+      if (name === "division_id") {
+        const newDiv = divisions.find((d) => String(d.id) === String(value));
+        if (newDiv) {
+          if (!prev.kode_arsip || prev.kode_arsip === `ARS-${prev.tahun}-`) {
+            next.kode_arsip = `ARS-${prev.tahun}-${newDiv.code}-`;
+          } else if (prev.kode_arsip.startsWith(`ARS-${prev.tahun}-`)) {
+            const parts = prev.kode_arsip.split("-");
+            if (parts.length >= 4) {
+              parts[2] = newDiv.code;
+              next.kode_arsip = parts.join("-");
+            }
+          }
+        }
+      }
+
+      return next;
+    });
+  };
+
+  // Helper untuk menerapkan template kode arsip rekomendasi auto-increment
+  const applySuggestedKodeArsip = async () => {
+    if (!formData.division_id) return;
+    try {
+      const res = await fetch(
+        `/api/projects/next-kode?tahun=${formData.tahun}&division_id=${formData.division_id}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.nextKode) {
+          setFormData((prev) => ({ ...prev, kode_arsip: data.nextKode }));
+          markTouched("kode_arsip");
+          return;
+        }
+      }
+    } catch {}
+    if (activeDivisionCode) {
+      setFormData((prev) => ({
+        ...prev,
+        kode_arsip: `ARS-${prev.tahun}-${activeDivisionCode}-001`,
+      }));
+      markTouched("kode_arsip");
+    }
   };
 
   // Handle Rupiah formatted input
@@ -114,8 +258,22 @@ export default function TambahProyekPage() {
     }));
   };
 
-  // Handle file selection
+  // Handle file selection with strict client validation
   const handleFileChange = (field: keyof UploadedFilesState, file: File | null) => {
+    if (!file) {
+      setFiles((prev) => ({ ...prev, [field]: null }));
+      return;
+    }
+
+    const check = validateUploadedFile(file);
+    if (!check.valid) {
+      setErrorMessage(check.message);
+      // Jangan masukkan file yang tidak valid ke dalam state
+      return;
+    }
+
+    // Berkas valid
+    setErrorMessage(null);
     setFiles((prev) => ({ ...prev, [field]: file }));
   };
 
@@ -143,34 +301,66 @@ export default function TambahProyekPage() {
     e.preventDefault();
     setErrorMessage(null);
 
-    // Validation
-    const kodeCheck = validateKodeArsip(formData.kode_arsip);
-    if (!kodeCheck.valid) {
-      setErrorMessage(kodeCheck.message);
-      return;
-    }
-    if (!formData.kode_arsip.trim()) {
-      setErrorMessage("Kode Arsip wajib diisi.");
-      return;
-    }
-    if (!formData.nama_proyek.trim()) {
-      setErrorMessage("Nama Proyek wajib diisi.");
-      return;
-    }
+    // Tandai semua field sebagai touched agar error muncul jika ada yang belum valid
+    setTouched({
+      kode_arsip: true,
+      division_id: true,
+      nama_proyek: true,
+      nilai_proyek: true,
+      lokasi: true,
+      program: true,
+      kegiatan: true,
+      sub_kegiatan: true,
+      deskripsi_singkat: true,
+    });
+
+    // Validasi Divisi
     if (!formData.division_id) {
       setErrorMessage("Bidang / Divisi wajib dipilih.");
       return;
     }
-    if (!formData.program.trim() || !formData.kegiatan.trim()) {
-      setErrorMessage("Program dan Kegiatan wajib diisi.");
+
+    // Validasi Kode Arsip
+    if (!kodeCheck.valid) {
+      setErrorMessage(kodeCheck.message);
       return;
     }
-    if (!formData.lokasi.trim()) {
-      setErrorMessage("Lokasi proyek wajib diisi.");
+
+    // Validasi Nama Proyek
+    if (!namaCheck.valid) {
+      setErrorMessage(namaCheck.message);
       return;
     }
-    if (!formData.nilai_proyek || Number(formData.nilai_proyek) <= 0) {
-      setErrorMessage("Nilai proyek harus diisi dengan angka valid.");
+
+    // Validasi Nilai Proyek
+    if (!nilaiCheck.valid) {
+      setErrorMessage(nilaiCheck.message);
+      return;
+    }
+
+    // Validasi Lokasi
+    if (!lokasiCheck.valid) {
+      setErrorMessage(lokasiCheck.message);
+      return;
+    }
+
+    // Validasi Program & Kegiatan
+    if (!programCheck.valid) {
+      setErrorMessage(programCheck.message);
+      return;
+    }
+    if (!kegiatanCheck.valid) {
+      setErrorMessage(kegiatanCheck.message);
+      return;
+    }
+
+    if (formData.sub_kegiatan && !subKegCheck.valid) {
+      setErrorMessage(subKegCheck.message);
+      return;
+    }
+
+    if (formData.deskripsi_singkat && !deskCheck.valid) {
+      setErrorMessage(deskCheck.message);
       return;
     }
 
@@ -334,13 +524,13 @@ export default function TambahProyekPage() {
         <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 flex items-start gap-3 shadow-sm animate-fade-in">
           <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5 text-red-600" />
           <div className="flex-1">
-            <h4 className="text-sm font-semibold text-red-800">Gagal Menyimpan</h4>
+            <h4 className="text-sm font-semibold text-red-800">Perhatian Pengisian Data</h4>
             <p className="text-sm text-red-700 mt-0.5">{errorMessage}</p>
           </div>
           <button
             type="button"
             onClick={() => setErrorMessage(null)}
-            className="text-red-400 hover:text-red-600"
+            className="text-red-400 hover:text-red-600 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -366,45 +556,6 @@ export default function TambahProyekPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {/* Kode Arsip */}
-            <div>
-              <label className="block text-[11px] font-bold text-[#5d6c7b] uppercase tracking-wider mb-2">
-                Kode Arsip <span className="text-[#e41e3f]">*</span>
-              </label>
-              <input
-                type="text"
-                name="kode_arsip"
-                required
-                value={formData.kode_arsip}
-                onChange={handleChange}
-                placeholder="Contoh: ARS-2026-BM-013"
-                className={`w-full px-4 py-2.5 bg-[#f1f4f7] border rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:outline-none transition-colors font-mono uppercase ${
-                  formData.kode_arsip.trim()
-                    ? validateKodeArsip(formData.kode_arsip).valid
-                      ? "border-[#31a24c] focus:border-[#31a24c]"
-                      : "border-[#e41e3f] focus:border-[#e41e3f]"
-                    : "border-[#dee3e9] focus:border-[#0064e0]"
-                }`}
-              />
-              <div className="mt-1.5">
-                {formData.kode_arsip.trim() ? (
-                  validateKodeArsip(formData.kode_arsip).valid ? (
-                    <span className="text-[11px] text-[#31a24c] flex items-center gap-1 font-medium">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Format kode arsip sesuai standar resmi
-                    </span>
-                  ) : (
-                    <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
-                      <AlertCircle className="w-3.5 h-3.5" /> {validateKodeArsip(formData.kode_arsip).message}
-                    </span>
-                  )
-                ) : (
-                  <span className="text-[10px] text-[#8595a4] block">
-                    Format standar: ARS-[TAHUN]-[KODE_BIDANG]-[NO_URUT] (contoh: ARS-2026-BM-013)
-                  </span>
-                )}
-              </div>
-            </div>
-
             {/* Tahun Anggaran */}
             <div>
               <label className="block text-[11px] font-bold text-[#5d6c7b] uppercase tracking-wider mb-2">
@@ -416,7 +567,7 @@ export default function TambahProyekPage() {
                   required
                   value={formData.tahun}
                   onChange={handleChange}
-                  className="w-full px-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors cursor-pointer appearance-none"
+                  className="w-full px-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors cursor-pointer appearance-none font-medium"
                 >
                   {TAHUN_ANGGARAN_OPTIONS.map((th) => (
                     <option key={th} value={th}>
@@ -436,12 +587,15 @@ export default function TambahProyekPage() {
               <select
                 name="division_id"
                 required
-                disabled={
-                  loadingDivisions || (!isSuperAdmin && !!user?.division_id)
-                }
+                disabled={loadingDivisions || (!isSuperAdmin && !!user?.division_id)}
                 value={formData.division_id}
                 onChange={handleChange}
-                className="w-full px-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors disabled:bg-[#dee3e9]/50 disabled:text-[#8595a4] disabled:cursor-not-allowed"
+                onBlur={() => markTouched("division_id")}
+                className={`w-full px-4 py-2.5 bg-[#f1f4f7] border rounded-full text-xs text-[#0a1317] focus:bg-white focus:outline-none transition-colors disabled:bg-[#dee3e9]/50 disabled:text-[#8595a4] disabled:cursor-not-allowed font-medium ${
+                  touched.division_id && !formData.division_id
+                    ? "border-[#e41e3f]"
+                    : "border-[#dee3e9] focus:border-[#0064e0]"
+                }`}
               >
                 <option value="">
                   {loadingDivisions
@@ -454,11 +608,72 @@ export default function TambahProyekPage() {
                   </option>
                 ))}
               </select>
-              {!isSuperAdmin && (
+              {!isSuperAdmin ? (
                 <span className="text-[10px] text-[#8595a4] mt-1.5 block">
-                  Terkunci otomatis sesuai kewenangan akun Anda
+                  Terkunci otomatis sesuai kewenangan akun Anda ({activeDivisionCode || "Unit Kerja"})
                 </span>
+              ) : (
+                touched.division_id &&
+                !formData.division_id && (
+                  <span className="text-[11px] text-[#e41e3f] mt-1.5 flex items-center gap-1 font-medium">
+                    <AlertCircle className="w-3.5 h-3.5" /> Wajib memilih unit kerja
+                  </span>
+                )
               )}
+            </div>
+
+            {/* Kode Arsip */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-[11px] font-bold text-[#5d6c7b] uppercase tracking-wider">
+                  Kode Arsip <span className="text-[#e41e3f]">*</span>
+                </label>
+                {activeDivisionCode && !kodeCheck.valid && (
+                  <button
+                    type="button"
+                    onClick={applySuggestedKodeArsip}
+                    className="text-[10px] text-[#0064e0] hover:underline inline-flex items-center gap-1 font-bold cursor-pointer"
+                    title="Pasang template kode arsip standar"
+                  >
+                    <Sparkles className="w-3 h-3" /> Rekomendasi Format
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
+                name="kode_arsip"
+                required
+                value={formData.kode_arsip}
+                onChange={handleChange}
+                onBlur={() => markTouched("kode_arsip")}
+                placeholder={`Contoh: ARS-${formData.tahun}-${activeDivisionCode || "BM"}-013`}
+                className={`w-full px-4 py-2.5 bg-[#f1f4f7] border rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:outline-none transition-colors font-mono uppercase ${
+                  formData.kode_arsip.trim()
+                    ? kodeCheck.valid
+                      ? "border-[#31a24c] focus:border-[#31a24c]"
+                      : "border-[#e41e3f] focus:border-[#e41e3f]"
+                    : touched.kode_arsip
+                    ? "border-[#e41e3f]"
+                    : "border-[#dee3e9] focus:border-[#0064e0]"
+                }`}
+              />
+              <div className="mt-1.5">
+                {formData.kode_arsip.trim() ? (
+                  kodeCheck.valid ? (
+                    <span className="text-[11px] text-[#31a24c] flex items-center gap-1 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> {kodeCheck.message}
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                      <AlertCircle className="w-3.5 h-3.5" /> {kodeCheck.message}
+                    </span>
+                  )
+                ) : (
+                  <span className="text-[10px] text-[#8595a4] block">
+                    Format: ARS-[TAHUN]-[KODE_BIDANG]-[NO_URUT] (contoh: ARS-{formData.tahun}-{activeDivisionCode || "BM"}-001)
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -474,9 +689,39 @@ export default function TambahProyekPage() {
                 required
                 value={formData.nama_proyek}
                 onChange={handleChange}
+                onBlur={() => markTouched("nama_proyek")}
                 placeholder="Contoh: Peningkatan Struktur Aspal dan Trotoar Jalan Malioboro Tahap III"
-                className="w-full px-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                className={`w-full px-4 py-2.5 bg-[#f1f4f7] border rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:outline-none transition-colors ${
+                  formData.nama_proyek.trim()
+                    ? namaCheck.valid
+                      ? "border-[#31a24c] focus:border-[#31a24c]"
+                      : "border-[#e41e3f] focus:border-[#e41e3f]"
+                    : touched.nama_proyek
+                    ? "border-[#e41e3f]"
+                    : "border-[#dee3e9] focus:border-[#0064e0]"
+                }`}
               />
+              <div className="mt-1.5">
+                {formData.nama_proyek.trim() ? (
+                  namaCheck.valid ? (
+                    <span className="text-[11px] text-[#31a24c] flex items-center gap-1 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Judul proyek valid
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                      <AlertCircle className="w-3.5 h-3.5" /> {namaCheck.message}
+                    </span>
+                  )
+                ) : touched.nama_proyek ? (
+                  <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                    <AlertCircle className="w-3.5 h-3.5" /> Nama proyek wajib diisi
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-[#8595a4] block">
+                    Gunakan nama proyek yang deskriptif dan baku sesuai kontrak fisik
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Nilai Proyek */}
@@ -497,15 +742,41 @@ export default function TambahProyekPage() {
                       : ""
                   }
                   onChange={handleNilaiChange}
+                  onBlur={() => markTouched("nilai_proyek")}
                   placeholder="0"
-                  className="w-full pl-11 pr-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors font-mono font-bold"
+                  className={`w-full pl-11 pr-4 py-2.5 bg-[#f1f4f7] border rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:outline-none transition-colors font-mono font-bold ${
+                    formData.nilai_proyek
+                      ? nilaiCheck.valid
+                        ? "border-[#31a24c] focus:border-[#31a24c]"
+                        : "border-[#e41e3f] focus:border-[#e41e3f]"
+                      : touched.nilai_proyek
+                      ? "border-[#e41e3f]"
+                      : "border-[#dee3e9] focus:border-[#0064e0]"
+                  }`}
                 />
               </div>
-              {formData.nilai_proyek && Number(formData.nilai_proyek) > 0 && (
-                <span className="text-[11px] text-[#0064e0] font-bold mt-1.5 block">
-                  {formatRupiah(Number(formData.nilai_proyek))}
-                </span>
-              )}
+              <div className="mt-1.5">
+                {formData.nilai_proyek ? (
+                  nilaiCheck.valid ? (
+                    <span className="text-[11px] text-[#0064e0] font-bold flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#31a24c]" />
+                      {formatRupiah(Number(formData.nilai_proyek))}
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                      <AlertCircle className="w-3.5 h-3.5" /> {nilaiCheck.message}
+                    </span>
+                  )
+                ) : touched.nilai_proyek ? (
+                  <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                    <AlertCircle className="w-3.5 h-3.5" /> Nilai proyek wajib diisi
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-[#8595a4] block">
+                    Masukkan nominal kontrak / pagu anggaran (minimal Rp 100.000)
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Lokasi */}
@@ -519,9 +790,39 @@ export default function TambahProyekPage() {
                 required
                 value={formData.lokasi}
                 onChange={handleChange}
-                placeholder="Contoh: Kawasan Malioboro, Kemantren Gedongtengen"
-                className="w-full px-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                onBlur={() => markTouched("lokasi")}
+                placeholder="Contoh: Kawasan Malioboro, Kemantren Danurejan & Gedongtengen"
+                className={`w-full px-4 py-2.5 bg-[#f1f4f7] border rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:outline-none transition-colors ${
+                  formData.lokasi.trim()
+                    ? lokasiCheck.valid
+                      ? "border-[#31a24c] focus:border-[#31a24c]"
+                      : "border-[#e41e3f] focus:border-[#e41e3f]"
+                    : touched.lokasi
+                    ? "border-[#e41e3f]"
+                    : "border-[#dee3e9] focus:border-[#0064e0]"
+                }`}
               />
+              <div className="mt-1.5">
+                {formData.lokasi.trim() ? (
+                  lokasiCheck.valid ? (
+                    <span className="text-[11px] text-[#31a24c] flex items-center gap-1 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Lokasi valid
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                      <AlertCircle className="w-3.5 h-3.5" /> {lokasiCheck.message}
+                    </span>
+                  )
+                ) : touched.lokasi ? (
+                  <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                    <AlertCircle className="w-3.5 h-3.5" /> Lokasi pelaksanaan wajib diisi
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-[#8595a4] block">
+                    Sebutkan jalan, kemantren, atau kelurahan di Kota Yogyakarta
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -554,9 +855,35 @@ export default function TambahProyekPage() {
                 required
                 value={formData.program}
                 onChange={handleChange}
+                onBlur={() => markTouched("program")}
                 placeholder="Contoh: Program Penyelenggaraan Jalan Kota"
-                className="w-full px-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                className={`w-full px-4 py-2.5 bg-[#f1f4f7] border rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:outline-none transition-colors ${
+                  formData.program.trim()
+                    ? programCheck.valid
+                      ? "border-[#31a24c] focus:border-[#31a24c]"
+                      : "border-[#e41e3f] focus:border-[#e41e3f]"
+                    : touched.program
+                    ? "border-[#e41e3f]"
+                    : "border-[#dee3e9] focus:border-[#0064e0]"
+                }`}
               />
+              <div className="mt-1.5">
+                {formData.program.trim() ? (
+                  programCheck.valid ? (
+                    <span className="text-[11px] text-[#31a24c] flex items-center gap-1 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Program valid
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                      <AlertCircle className="w-3.5 h-3.5" /> {programCheck.message}
+                    </span>
+                  )
+                ) : touched.program ? (
+                  <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                    <AlertCircle className="w-3.5 h-3.5" /> Program wajib diisi
+                  </span>
+                ) : null}
+              </div>
             </div>
 
             {/* Kegiatan */}
@@ -570,25 +897,64 @@ export default function TambahProyekPage() {
                 required
                 value={formData.kegiatan}
                 onChange={handleChange}
+                onBlur={() => markTouched("kegiatan")}
                 placeholder="Contoh: Penyelenggaraan Jalan dan Jembatan"
-                className="w-full px-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                className={`w-full px-4 py-2.5 bg-[#f1f4f7] border rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:outline-none transition-colors ${
+                  formData.kegiatan.trim()
+                    ? kegiatanCheck.valid
+                      ? "border-[#31a24c] focus:border-[#31a24c]"
+                      : "border-[#e41e3f] focus:border-[#e41e3f]"
+                    : touched.kegiatan
+                    ? "border-[#e41e3f]"
+                    : "border-[#dee3e9] focus:border-[#0064e0]"
+                }`}
               />
+              <div className="mt-1.5">
+                {formData.kegiatan.trim() ? (
+                  kegiatanCheck.valid ? (
+                    <span className="text-[11px] text-[#31a24c] flex items-center gap-1 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Kegiatan valid
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                      <AlertCircle className="w-3.5 h-3.5" /> {kegiatanCheck.message}
+                    </span>
+                  )
+                ) : touched.kegiatan ? (
+                  <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                    <AlertCircle className="w-3.5 h-3.5" /> Kegiatan wajib diisi
+                  </span>
+                ) : null}
+              </div>
             </div>
 
             {/* Sub Kegiatan */}
             <div>
               <label className="block text-[11px] font-bold text-[#5d6c7b] uppercase tracking-wider mb-2">
-                Sub Kegiatan <span className="text-[#e41e3f]">*</span>
+                Sub Kegiatan
               </label>
               <input
                 type="text"
                 name="sub_kegiatan"
-                required
                 value={formData.sub_kegiatan}
                 onChange={handleChange}
+                onBlur={() => markTouched("sub_kegiatan")}
                 placeholder="Contoh: Rekonstruksi dan Peningkatan Struktur Jalan"
-                className="w-full px-4 py-2.5 bg-[#f1f4f7] border border-[#dee3e9] rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                className={`w-full px-4 py-2.5 bg-[#f1f4f7] border rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:outline-none transition-colors ${
+                  formData.sub_kegiatan.trim()
+                    ? subKegCheck.valid
+                      ? "border-[#31a24c] focus:border-[#31a24c]"
+                      : "border-[#e41e3f] focus:border-[#e41e3f]"
+                    : "border-[#dee3e9] focus:border-[#0064e0]"
+                }`}
               />
+              <div className="mt-1.5">
+                {formData.sub_kegiatan.trim() && !subKegCheck.valid && (
+                  <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                    <AlertCircle className="w-3.5 h-3.5" /> {subKegCheck.message}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -602,9 +968,23 @@ export default function TambahProyekPage() {
               rows={3}
               value={formData.deskripsi_singkat}
               onChange={handleChange}
+              onBlur={() => markTouched("deskripsi_singkat")}
               placeholder="Jelaskan ringkasan teknis pekerjaan, spesifikasi khusus, output fisik atau rincian penting lainnya..."
-              className="w-full px-4 py-3 bg-[#f1f4f7] border border-[#dee3e9] rounded-[16px] text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors resize-y"
+              className={`w-full px-4 py-3 bg-[#f1f4f7] border rounded-[16px] text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:outline-none transition-colors resize-y ${
+                formData.deskripsi_singkat.trim()
+                  ? deskCheck.valid
+                    ? "border-[#31a24c] focus:border-[#31a24c]"
+                    : "border-[#e41e3f] focus:border-[#e41e3f]"
+                  : "border-[#dee3e9] focus:border-[#0064e0]"
+              }`}
             />
+            <div className="mt-1.5">
+              {formData.deskripsi_singkat.trim() && !deskCheck.valid && (
+                <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                  <AlertCircle className="w-3.5 h-3.5" /> {deskCheck.message}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -620,7 +1000,7 @@ export default function TambahProyekPage() {
                   3. Berkas Dokumen Kontrak & Teknis
                 </h2>
                 <p className="text-xs text-[#5d6c7b]">
-                  Unggah 6 dokumen standar pengarsipan (PDF, DOCX, XLSX, DWG, ZIP, dll.)
+                  Format berkas yang didukung: PDF, DOCX, XLSX, DWG, ZIP, RAR (Maksimal 100 MB per berkas)
                 </p>
               </div>
             </div>
@@ -677,7 +1057,7 @@ export default function TambahProyekPage() {
                       <button
                         type="button"
                         onClick={() => handleFileChange(field.key, null)}
-                        className="p-1 text-[#8595a4] hover:text-[#e41e3f] rounded-full hover:bg-black/5 transition"
+                        className="p-1 text-[#8595a4] hover:text-[#e41e3f] rounded-full hover:bg-black/5 transition cursor-pointer"
                         title="Hapus berkas"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -690,9 +1070,11 @@ export default function TambahProyekPage() {
                       <input
                         type="file"
                         className="hidden"
+                        accept={ACCEPTED_FILE_TYPES_ATTR}
                         onChange={(e) => {
                           const file = e.target.files?.[0] || null;
                           handleFileChange(field.key, file);
+                          e.target.value = "";
                         }}
                       />
                     </label>

@@ -3,7 +3,14 @@ import { query, queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 import type { ProjectDataWithDivision } from "@/types";
 import { logActivity } from "@/lib/audit";
-import { escapeCsvField, isDocumentComplete, countDocuments } from "@/lib/utils";
+import {
+  escapeCsvField,
+  isDocumentComplete,
+  countDocuments,
+  validateKodeArsip,
+  validateProjectText,
+  validateNilaiProyek,
+} from "@/lib/utils";
 
 export async function GET(request: Request) {
   try {
@@ -318,10 +325,110 @@ export async function POST(request: Request) {
     }
 
     // Pastikan divisi ada
-    const divCheck = await queryOne("SELECT id FROM divisions WHERE id = $1", [finalDivisionId]);
+    const divCheck = await queryOne<{ id: number; code: string }>(
+      "SELECT id, code FROM divisions WHERE id = $1",
+      [finalDivisionId]
+    );
     if (!divCheck) {
       return NextResponse.json(
         { error: "Divisi yang dipilih tidak ditemukan" },
+        { status: 400 }
+      );
+    }
+
+    // Auto-increment / Fallback Kode Arsip jika belum terisi lengkap
+    let finalKodeArsip = kode_arsip ? String(kode_arsip).trim().toUpperCase() : "";
+    if (
+      !finalKodeArsip ||
+      finalKodeArsip === "AUTO" ||
+      finalKodeArsip === `ARS-${tahunNum}-${divCheck.code.toUpperCase()}-`
+    ) {
+      const prefix = `ARS-${tahunNum}-${divCheck.code.toUpperCase()}-%`;
+      const existingRows = await query<{ kode_arsip: string }>(
+        "SELECT kode_arsip FROM project_data WHERE tahun = $1 AND division_id = $2 AND kode_arsip LIKE $3",
+        [tahunNum, finalDivisionId, prefix]
+      );
+      let maxSeq = 0;
+      for (const row of existingRows) {
+        const parts = row.kode_arsip.trim().split("-");
+        if (parts.length >= 4) {
+          const lastPart = parts[parts.length - 1];
+          const seq = parseInt(lastPart, 10);
+          if (!isNaN(seq) && seq > maxSeq) {
+            maxSeq = seq;
+          }
+        }
+      }
+      finalKodeArsip = `ARS-${tahunNum}-${divCheck.code.toUpperCase()}-${String(maxSeq + 1).padStart(3, "0")}`;
+    }
+
+    // Validasi Kode Arsip sesuai tahun dan kode bidang divisi
+    const kodeCheck = validateKodeArsip(finalKodeArsip, tahunNum, divCheck.code);
+    if (!kodeCheck.valid) {
+      return NextResponse.json(
+        { error: kodeCheck.message },
+        { status: 400 }
+      );
+    }
+
+    // Validasi Teks Proyek (mencegah teks acak, pure angka, dan simbol terlarang)
+    const namaCheck = validateProjectText("Nama Proyek", nama_proyek, 8, true, 2);
+    if (!namaCheck.valid) {
+      return NextResponse.json(
+        { error: namaCheck.message },
+        { status: 400 }
+      );
+    }
+
+    const lokasiCheck = validateProjectText("Lokasi", lokasi || "", 4, true, 1);
+    if (!lokasiCheck.valid) {
+      return NextResponse.json(
+        { error: lokasiCheck.message },
+        { status: 400 }
+      );
+    }
+
+    const programCheck = validateProjectText("Program", program || "", 6, true, 2);
+    if (!programCheck.valid) {
+      return NextResponse.json(
+        { error: programCheck.message },
+        { status: 400 }
+      );
+    }
+
+    const kegiatanCheck = validateProjectText("Kegiatan", kegiatan || "", 6, true, 2);
+    if (!kegiatanCheck.valid) {
+      return NextResponse.json(
+        { error: kegiatanCheck.message },
+        { status: 400 }
+      );
+    }
+
+    if (sub_kegiatan && typeof sub_kegiatan === "string" && sub_kegiatan.trim()) {
+      const subKegCheck = validateProjectText("Sub Kegiatan", sub_kegiatan, 3, false, 1);
+      if (!subKegCheck.valid) {
+        return NextResponse.json(
+          { error: subKegCheck.message },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (deskripsi_singkat && typeof deskripsi_singkat === "string" && deskripsi_singkat.trim()) {
+      const deskCheck = validateProjectText("Deskripsi Singkat", deskripsi_singkat, 5, false, 2);
+      if (!deskCheck.valid) {
+        return NextResponse.json(
+          { error: deskCheck.message },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Validasi Nilai Proyek (harus > 0)
+    const nilaiCheck = validateNilaiProyek(nilai_proyek);
+    if (!nilaiCheck.valid) {
+      return NextResponse.json(
+        { error: nilaiCheck.message },
         { status: 400 }
       );
     }
