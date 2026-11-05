@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import SectionHeading from "@/components/landing/ui/SectionHeading";
-import { MessageSquare, Send, CheckCircle2, AlertCircle, Loader2, Sparkles } from "lucide-react";
+import { validatePersonName, validateContact, validateProjectText } from "@/lib/utils";
+import { Send, CheckCircle2, AlertCircle, Loader2, Sparkles } from "lucide-react";
 
 const CATEGORIES = [
   "Infrastruktur Jalan & Jembatan",
@@ -28,8 +29,25 @@ export default function FeedbackSection() {
     e.preventDefault();
     setError(null);
 
-    if (!pesan.trim() || pesan.trim().length < 10) {
-      setError("Pesan aspirasi / kritik saran wajib diisi minimal 10 karakter.");
+    if (nama.trim()) {
+      const namaCheck = validatePersonName("Nama Anda", nama, 3, false);
+      if (!namaCheck.valid) {
+        setError(namaCheck.message);
+        return;
+      }
+    }
+
+    if (kontak.trim()) {
+      const kontakCheck = validateContact(kontak, false);
+      if (!kontakCheck.valid) {
+        setError(kontakCheck.message);
+        return;
+      }
+    }
+
+    const pesanCheck = validateProjectText("Pesan aspirasi / saran", pesan, 10, true, 2);
+    if (!pesanCheck.valid) {
+      setError(pesanCheck.message);
       return;
     }
 

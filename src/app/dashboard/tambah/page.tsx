@@ -29,7 +29,7 @@ import {
   Loader2,
   Info,
   FolderPlus,
-  Sparkles,
+  Lock,
 } from "lucide-react";
 
 interface UploadedFilesState {
@@ -224,31 +224,7 @@ export default function TambahProyekPage() {
   };
 
   // Helper untuk menerapkan template kode arsip rekomendasi auto-increment
-  const applySuggestedKodeArsip = async () => {
-    if (!formData.division_id) return;
-    try {
-      const res = await fetch(
-        `/api/projects/next-kode?tahun=${formData.tahun}&division_id=${formData.division_id}`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.nextKode) {
-          setFormData((prev) => ({ ...prev, kode_arsip: data.nextKode }));
-          markTouched("kode_arsip");
-          return;
-        }
-      }
-    } catch {}
-    if (activeDivisionCode) {
-      setFormData((prev) => ({
-        ...prev,
-        kode_arsip: `ARS-${prev.tahun}-${activeDivisionCode}-001`,
-      }));
-      markTouched("kode_arsip");
-    }
-  };
-
-  // Handle Rupiah formatted input
+  // Auto-increment diatur otomatis via server
   const handleNilaiChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawVal = e.target.value;
     const numeric = parseRupiah(rawVal);
@@ -622,57 +598,27 @@ export default function TambahProyekPage() {
               )}
             </div>
 
-            {/* Kode Arsip */}
+            {/* Kode Arsip (Terkunci / Auto-Increment) */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-[11px] font-bold text-[#5d6c7b] uppercase tracking-wider">
-                  Kode Arsip <span className="text-[#e41e3f]">*</span>
+                <label className="block text-[11px] font-bold text-[#5d6c7b] uppercase tracking-wider flex items-center gap-1.5">
+                  <span>Kode Arsip</span>
+                  <span className="text-[#e41e3f]">*</span>
+                  <Lock className="w-3.5 h-3.5 text-[#5d6c7b]" />
                 </label>
-                {activeDivisionCode && !kodeCheck.valid && (
-                  <button
-                    type="button"
-                    onClick={applySuggestedKodeArsip}
-                    className="text-[10px] text-[#0064e0] hover:underline inline-flex items-center gap-1 font-bold cursor-pointer"
-                    title="Pasang template kode arsip standar"
-                  >
-                    <Sparkles className="w-3 h-3" /> Rekomendasi Format
-                  </button>
-                )}
               </div>
               <input
                 type="text"
                 name="kode_arsip"
                 required
+                readOnly
                 value={formData.kode_arsip}
-                onChange={handleChange}
-                onBlur={() => markTouched("kode_arsip")}
-                placeholder={`Contoh: ARS-${formData.tahun}-${activeDivisionCode || "BM"}-013`}
-                className={`w-full px-4 py-2.5 bg-[#f1f4f7] border rounded-full text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:outline-none transition-colors font-mono uppercase ${
-                  formData.kode_arsip.trim()
-                    ? kodeCheck.valid
-                      ? "border-[#31a24c] focus:border-[#31a24c]"
-                      : "border-[#e41e3f] focus:border-[#e41e3f]"
-                    : touched.kode_arsip
-                    ? "border-[#e41e3f]"
-                    : "border-[#dee3e9] focus:border-[#0064e0]"
-                }`}
+                placeholder={`ARS-${formData.tahun}-${activeDivisionCode || "BM"}-001`}
+                className="w-full px-4 py-2.5 bg-[#dee3e9]/50 border border-[#dee3e9] rounded-full text-xs text-[#0a1317] font-mono uppercase font-bold cursor-not-allowed select-none focus:outline-none"
               />
-              <div className="mt-1.5">
-                {formData.kode_arsip.trim() ? (
-                  kodeCheck.valid ? (
-                    <span className="text-[11px] text-[#31a24c] flex items-center gap-1 font-medium">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> {kodeCheck.message}
-                    </span>
-                  ) : (
-                    <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
-                      <AlertCircle className="w-3.5 h-3.5" /> {kodeCheck.message}
-                    </span>
-                  )
-                ) : (
-                  <span className="text-[10px] text-[#8595a4] block">
-                    Format: ARS-[TAHUN]-[KODE_BIDANG]-[NO_URUT] (contoh: ARS-{formData.tahun}-{activeDivisionCode || "BM"}-001)
-                  </span>
-                )}
+              <div className="mt-1.5 flex items-center gap-1 text-[10px] text-[#5d6c7b]">
+                <Lock className="w-3 h-3 text-[#8595a4] shrink-0" />
+                <span>Terkunci otomatis oleh sistem (Auto-Increment: nomor urut dihitung otomatis per tahun anggaran & unit kerja).</span>
               </div>
             </div>
           </div>
