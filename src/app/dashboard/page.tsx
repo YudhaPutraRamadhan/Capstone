@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, Suspense } from "reac
 import Link from "next/link";
 import {
   FolderArchive,
-  Building2,
+  Wallet,
   Clock,
   AlertTriangle,
   PlusCircle,
@@ -344,6 +344,10 @@ function DashboardPageContent() {
     const belum_lengkap = projects.filter((p) => !isDocumentComplete(p)).length;
     return {
       total_arsip,
+      total_nilai_proyek: projects.reduce(
+        (sum, project) => sum + Number(project.nilai_proyek || 0),
+        0
+      ),
       arsip_bidang_saya: total_arsip,
       file_terbaru: projects.slice(0, 5).length,
       dokumen_belum_lengkap: belum_lengkap,
@@ -436,25 +440,25 @@ function DashboardPageContent() {
               </div>
             </div>
 
-            {/* Card 2: Arsip Bidang Saya */}
+            {/* Card 2: Total Nilai Proyek */}
             <div className="rounded-[24px] border border-[#dee3e9] bg-white p-5 shadow-[0_1px_3px_rgba(20,22,26,0.04)]">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
-                    Arsip Bidang Saya
+                    Total Nilai Proyek
                   </p>
                   <p className="mt-2 text-2xl font-extrabold text-[#0a1317] tracking-tight">
-                    Semua Bidang
+                    {formatRupiah(computedStats.total_nilai_proyek)}
                   </p>
-                  <p className="mt-1 text-xs text-[#8595a4]">9 Unit Kerja / UPT</p>
+                  <p className="mt-1 text-xs text-[#8595a4]">Akumulasi nilai kontrak aktif</p>
                 </div>
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f1f4f7] text-[#0a1317]">
-                  <Building2 className="h-5 w-5" />
+                  <Wallet className="h-5 w-5" />
                 </div>
               </div>
-              <div className="mt-4 flex items-center gap-1.5 text-[11px] font-semibold text-[#5d6c7b]">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#31a24c]"></span>
-                <span>Akses Penuh Seluruh Wilayah</span>
+              <div className="mt-4 flex items-center gap-1.5 text-[11px] font-semibold text-[#0064e0]">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#0064e0]"></span>
+                <span>Seluruh bidang & unit kerja</span>
               </div>
             </div>
 

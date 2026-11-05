@@ -254,19 +254,9 @@ function DashboardLayoutContent({
                     className="h-full w-full object-contain"
                   />
                 </div>
-                <div className="flex flex-col overflow-hidden">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-extrabold tracking-tight text-[#0a1317] text-sm">
-                      DPUPKP
-                    </span>
-                    <span className="rounded-full bg-[#f1f4f7] px-2 py-0.5 text-[10px] font-bold text-[#5d6c7b] border border-[#dee3e9]">
-                      YOGYA
-                    </span>
-                  </div>
-                  <span className="truncate text-[11px] font-medium text-[#5d6c7b]">
-                    Sistem Arsip Terintegrasi
-                  </span>
-                </div>
+                <span className="truncate font-extrabold tracking-tight text-[#0a1317] text-sm">
+                  DPUPKP Yogyakarta
+                </span>
               </Link>
             )}
 
@@ -471,14 +461,9 @@ function DashboardLayoutContent({
 
               {/* Title Header */}
               <div>
-                <h1 className="text-sm sm:text-base font-bold text-[#0a1317] flex items-center gap-2 leading-tight">
-                  <span className="hidden sm:inline text-[#5d6c7b] font-medium">DPUPKP Kota Yogyakarta</span>
-                  <span className="hidden sm:inline text-[#ced0d4]">•</span>
-                  <span>Sistem Arsip Proyek Strategis</span>
+                <h1 className="text-sm font-bold leading-tight text-[#0a1317] sm:text-base">
+                  Sistem Arsip Proyek Strategis
                 </h1>
-                <p className="text-[11px] text-[#5d6c7b] hidden sm:block">
-                  Pusat Pengelolaan Dokumen & Pengarsipan Digital DPUPKP Kota Yogyakarta
-                </p>
               </div>
             </div>
 
