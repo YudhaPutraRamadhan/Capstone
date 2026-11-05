@@ -102,10 +102,6 @@ function LoginForm() {
               />
             </div>
 
-            <span className="text-[11px] font-bold tracking-wider uppercase text-[#5d6c7b] bg-[#f1f4f7] px-3.5 py-1 rounded-full border border-[#dee3e9] mb-2.5">
-              Pemerintah Kota Yogyakarta
-            </span>
-
             <h1 className="text-xl sm:text-2xl font-extrabold text-[#0a1317] tracking-tight">
               Portal Pegawai & Staf
             </h1>
