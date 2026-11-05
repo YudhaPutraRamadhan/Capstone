@@ -16,7 +16,7 @@
  */
 export const ASSETS = {
   logo: "/landing/logo_dpupkp.png",
-  hero: "/landing/hero-collage.jpg",
+  hero: "/landing/gambar_landingpage.jpg",
   placeholder: "/landing/placeholder.svg",
   paket: [
     "/landing/paket-01.jpg",
