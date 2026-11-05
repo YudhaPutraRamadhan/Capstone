@@ -30,29 +30,18 @@ export default function PanduanPenggunaPage() {
           <BookOpen className="w-6 h-6 text-[#0064e0]" />
           Panduan Penggunaan Sistem Arsip Proyek Strategis
         </h1>
-        <p className="text-xs text-[#5d6c7b] mt-1">
-          Petunjuk teknis pengoperasian sistem pengarsipan digital terintegrasi berbasis Role-Based Access Control (RBAC) pada Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman Kota Yogyakarta.
-        </p>
       </div>
 
       {/* Overview Card (Meta ink-deep promo card) */}
       <div className="bg-[#0a1317] text-white rounded-[28px] p-6 sm:p-8 shadow-sm">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
-            <span className="inline-block px-3 py-1 bg-white/10 rounded-full text-[11px] font-bold uppercase tracking-wider text-[#dee3e9] border border-white/15">
-              Sistem Digitalisasi Dokumen
-            </span>
             <h2 className="text-xl sm:text-2xl font-extrabold leading-snug tracking-tight">
               Sentralisasi Arsip Kontrak & Teknis DPUPKP Kota Yogyakarta
             </h2>
             <p className="text-[#dee3e9] text-xs leading-relaxed">
               Sistem ini dirancang untuk mempermudah penatausahaan, penelusuran riwayat berkas, serta pengamanan arsip proyek fisik dan sarana prasarana kota secara transparan antar-bidang dan unit pelaksana teknis.
             </p>
-          </div>
-          <div className="bg-white/5 p-5 rounded-[20px] border border-white/10 flex-shrink-0">
-            <Building className="w-8 h-8 text-white mb-2" />
-            <div className="text-[11px] text-[#8595a4] font-medium">Pemerintah Kota Yogyakarta</div>
-            <div className="text-xs font-bold text-white">DPUPKP Yogyakarta</div>
           </div>
         </div>
       </div>
@@ -78,8 +67,8 @@ export default function PanduanPenggunaPage() {
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
                 <th className="py-3 px-4">Fitur / Hak Akses</th>
-                <th className="py-3 px-4 text-center">Super Admin (role_id: 1)</th>
-                <th className="py-3 px-4 text-center">User Biasa (role_id: 2)</th>
+                <th className="py-3 px-4 text-center">Super Admin</th>
+                <th className="py-3 px-4 text-center">User Biasa</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -187,7 +176,7 @@ export default function PanduanPenggunaPage() {
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              2. Standar 6 Jenis Dokumen Arsip Proyek
+              2. 6 Jenis Dokumen Arsip Proyek
             </h2>
             <p className="text-xs text-slate-500">
               Setiap arsip proyek strategis di DPUPKP mencakup 6 dokumen wajib untuk memenuhi status &quot;Lengkap&quot;
