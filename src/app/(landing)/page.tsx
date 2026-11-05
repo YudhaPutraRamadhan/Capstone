@@ -1,6 +1,5 @@
 import LandingHero from "@/components/landing/LandingHero";
 import LandingIntro from "@/components/landing/LandingIntro";
-import StatsStrip from "@/components/landing/StatsStrip";
 import HighlightGrid from "@/components/landing/HighlightGrid";
 import NewsSection from "@/components/landing/NewsSection";
 import FeedbackSection from "@/components/landing/FeedbackSection";
@@ -16,7 +15,6 @@ export default function LandingPage() {
     <>
       <LandingHero />
       <LandingIntro />
-      <StatsStrip />
       <HighlightGrid />
       <NewsSection />
       <FeedbackSection />
