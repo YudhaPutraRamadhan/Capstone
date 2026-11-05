@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Menu, Search, X, LogIn, MessageSquareQuote } from "lucide-react";
+import { Menu, X, LogIn, MessageSquareQuote } from "lucide-react";
 import { ASSETS, NAV_ITEMS } from "@/lib/landing-content";
 import SmartImage from "./ui/SmartImage";
 
@@ -56,16 +56,6 @@ export default function LandingHeader() {
               {item.label}
             </a>
           ))}
-
-
-
-          <button
-            type="button"
-            aria-label="Cari arsip proyek"
-            className="ml-1 flex h-9 w-9 items-center justify-center rounded-full text-[#5d6c7b] transition-colors hover:bg-[#f1f4f7] hover:text-[#0a1317] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0]"
-          >
-            <Search className="h-4 w-4" />
-          </button>
 
           <Link
             href="/login"
