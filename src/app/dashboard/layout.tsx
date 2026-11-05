@@ -15,8 +15,6 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  ShieldCheck,
-  User as UserIcon,
   Loader2,
   MessageSquare,
   History,
@@ -472,7 +470,7 @@ function DashboardLayoutContent({
               </div>
             </div>
 
-            {/* Right side role & status badge */}
+            {/* Right side user info */}
             <div className="flex items-center gap-2.5">
               <div className="hidden sm:flex flex-col items-end text-right">
                 <span className="text-xs font-bold text-[#0a1317]">{user.name}</span>
@@ -481,21 +479,6 @@ function DashboardLayoutContent({
                     ? "Administrator Utama"
                     : user.division_name || "Staf Unit Kerja"}
                 </span>
-              </div>
-
-              <div
-                className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-bold border ${
-                  isSuperAdmin
-                    ? "bg-[#fffbeb] text-[#a16207] border-[#fef08a]"
-                    : "bg-[#f1f4f7] text-[#1c1e21] border-[#dee3e9]"
-                }`}
-              >
-                {isSuperAdmin ? (
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#f7b928]" />
-                ) : (
-                  <UserIcon className="h-3.5 w-3.5 text-[#5d6c7b]" />
-                )}
-                <span>{user.role_name}</span>
               </div>
             </div>
           </header>
