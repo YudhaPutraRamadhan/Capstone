@@ -126,7 +126,7 @@ function DashboardLayoutContent({
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-[#f8fafc]">
         <div className="flex flex-col items-center gap-3 p-8 text-center">
-          <div className="animate-pulse flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-white shadow-md ring-1 ring-[#dee3e9]">
+          <div className="animate-pulse flex h-12 w-12 items-center justify-center">
             <Image
               src="/landing/logo_dpupkp.png"
               alt="Logo DPUPKP Kota Yogyakarta"
@@ -245,7 +245,7 @@ function DashboardLayoutContent({
                 href="/dashboard"
                 className="flex items-center gap-2.5 overflow-hidden text-left focus:outline-none group"
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-[#dee3e9] transition-transform group-hover:scale-105">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center transition-transform group-hover:scale-105">
                   <Image
                     src="/landing/logo_dpupkp.png"
                     alt="Logo DPUPKP Kota Yogyakarta"

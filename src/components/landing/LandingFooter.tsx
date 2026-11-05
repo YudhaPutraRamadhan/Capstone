@@ -17,7 +17,7 @@ export default function LandingFooter() {
           {/* Identitas dinas */}
           <div>
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center">
                 <SmartImage
                   src={ASSETS.logo}
                   alt="Lambang DPUPKP Kota Yogyakarta"
