@@ -11,13 +11,15 @@ export interface LogActivityParams {
     | "CREATE_PROJECT"
     | "UPDATE_PROJECT"
     | "DELETE_PROJECT"
+    | "PERMANENT_DELETE_PROJECT"
     | "RESTORE_PROJECT"
+    | "EXPORT_CSV"
     | "CREATE_USER"
     | "UPDATE_USER"
     | "DELETE_USER"
     | "UPDATE_FEEDBACK"
     | "GUEST_ACCESS";
-  entityType: "PROJECT" | "USER" | "AUTH" | "FEEDBACK" | "GUEST_BOOK";
+  entityType: "PROJECT" | "USER" | "AUTH" | "FEEDBACK" | "GUEST_BOOK" | "REPORT";
   entityId?: string | number | null;
   description: string;
   ipAddress?: string | null;

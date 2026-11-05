@@ -22,8 +22,10 @@ import {
   UserCheck,
   Building2,
   FileCheck2,
+  Download,
 } from "lucide-react";
 import type { PublicProjectItem } from "@/app/api/public/projects/route";
+import { TAHUN_ANGGARAN_OPTIONS } from "@/lib/utils";
 
 const DPUPKP_DIVISIONS = [
   { id: 1, name: "Bidang Bina Marga (Jalan & Jembatan)", code: "BM" },
@@ -67,6 +69,25 @@ export default function PublicArchivePage() {
 
   // PPID Modal
   const [ppidProject, setPpidProject] = useState<PublicProjectItem | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportCSV = () => {
+    setIsExporting(true);
+    const params = new URLSearchParams();
+    if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+    if (selectedTahun && selectedTahun !== "all") params.set("tahun", selectedTahun);
+    if (selectedDivision && selectedDivision !== "all") params.set("division_id", selectedDivision);
+    params.set("export", "csv");
+
+    const exportUrl = `/api/public/projects?${params.toString()}`;
+    const link = document.createElement("a");
+    link.href = exportUrl;
+    link.setAttribute("download", `katalog_arsip_publik_dpupkp_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => setIsExporting(false), 1500);
+  };
   const [copiedInfo, setCopiedInfo] = useState(false);
 
   // Check existing guest session
@@ -331,7 +352,7 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
             <div className="flex items-center gap-2 text-[#1e40af]">
               <ShieldCheck className="h-4 w-4 text-[#16a34a] shrink-0" />
               <span>
-                Selamat datang, <strong className="text-[#0a1317]">{guestSession.nama}</strong>. Anda sedang mengakses katalog judul arsip publik. Sesuai regulasi PPID, berkas fisik proyek dapat diajukan secara resmi melalui permohonan informasi.
+                Selamat datang, <strong className="text-[#0a1317]">{guestSession.nama}</strong>. Anda sedang mengakses katalog proyek terbuka. Salinan dokumen fisik teknis dapat diajukan resmi melalui layanan PPID.
               </span>
             </div>
             <button
@@ -353,17 +374,31 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
             <div>
               <div className="inline-flex items-center gap-1.5 rounded-full bg-[#eff6ff] px-3 py-1 text-[11px] font-bold text-[#0064e0] border border-[#bfdbfe] mb-2">
                 <FileCheck2 className="h-3 w-3" />
-                <span>16 Kolom Standar Kearsipan Proyek</span>
+                <span>Katalog Resmi DPUPKP</span>
               </div>
               <h2 className="text-xl sm:text-2xl font-black tracking-tight text-[#0a1317]">
-                Katalog Digital Arsip Dokumen Proyek
+                Daftar Proyek Infrastruktur Kota Yogyakarta
               </h2>
               <p className="mt-1 text-xs sm:text-sm text-[#5d6c7b] max-w-2xl leading-relaxed">
-                Masyarakat umum dapat mencari dan melihat metadata seluruh kegiatan konstruksi dan pembangunan di Kota Yogyakarta. Akses berkas teknis/kontrak dilayani melalui permohonan resmi PPID Pemerintah Kota Yogyakarta.
+                Pencarian dan penelusuran data arsip proyek pembangunan secara transparan. Permohonan salinan dokumen teknis/kontrak dilayani resmi via portal PPID.
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleExportCSV}
+                disabled={isExporting}
+                className="inline-flex items-center gap-2 rounded-2xl bg-[#0064e0] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0457cb] transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
+                title="Unduh data arsip publik ke format CSV"
+              >
+                {isExporting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )}
+                <span>Unduh CSV (Data Publik)</span>
+              </button>
               <a
                 href="https://ppid.jogjakota.go.id/fo/information_service?page=Permohonan-Informasi"
                 target="_blank"
@@ -371,7 +406,7 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
                 className="inline-flex items-center gap-2 rounded-2xl bg-[#eff6ff] border border-[#bfdbfe] px-4 py-2.5 text-xs font-bold text-[#0064e0] hover:bg-[#dbeafe] transition-all shadow-2xs"
               >
                 <Building2 className="h-4 w-4 text-[#0064e0]" />
-                <span>Portal Layanan PPID Kota Jogja</span>
+                <span>Permohonan Salinan via PPID</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
@@ -411,7 +446,7 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
                 className="w-full rounded-2xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5 text-xs font-semibold text-[#1c1e21] transition-all focus:border-[#0064e0] focus:bg-white focus:outline-none"
               >
                 <option value="">Semua Tahun Anggaran</option>
-                {Array.from({ length: 15 }, (_, i) => new Date().getFullYear() - i).map((yr) => (
+                {TAHUN_ANGGARAN_OPTIONS.map((yr) => (
                   <option key={yr} value={yr}>
                     Tahun {yr}
                   </option>

@@ -6,7 +6,7 @@ import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import {
   Building2,
   LayoutDashboard,
-  Database,
+
   PlusCircle,
   Users,
   HelpCircle,
@@ -144,22 +144,16 @@ function DashboardLayoutContent({
   }
 
   const isSuperAdmin = user.role_id === 1;
-  const currentView = searchParams.get("view");
+
 
   const navigationItems = [
     {
       name: "Dashboard",
       href: "/dashboard",
       icon: LayoutDashboard,
-      active: pathname === "/dashboard" && (!currentView || currentView !== "arsip"),
+      active: pathname === "/dashboard",
     },
-    {
-      name: "Data Arsip",
-      href: "/dashboard?view=arsip",
-      icon: Database,
-      active: pathname === "/dashboard" && currentView === "arsip",
-    },
-    ...(user.role_id !== 3
+        ...(user.role_id !== 3
       ? [
           {
             name: "Tambah Arsip",
@@ -170,7 +164,7 @@ function DashboardLayoutContent({
         ]
       : [
           {
-            name: "Arsip 16 Kolom",
+            name: "Katalog Arsip Publik",
             href: "/arsip",
             icon: FileSpreadsheet,
             active: pathname.startsWith("/arsip"),
@@ -473,7 +467,7 @@ function DashboardLayoutContent({
                   <span>Sistem Arsip Proyek Strategis</span>
                 </h1>
                 <p className="text-[11px] text-[#5d6c7b] hidden sm:block">
-                  Pusat Pengelolaan Dokumen & Arsip Infrastruktur Berbasis RBAC
+                  Pusat Pengelolaan Dokumen & Pengarsipan Digital DPUPKP Kota Yogyakarta
                 </p>
               </div>
             </div>

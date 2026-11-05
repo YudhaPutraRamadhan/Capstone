@@ -124,3 +124,66 @@ export function truncate(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
   return text.slice(0, maxLength) + "...";
 }
+
+/**
+ * Pilihan tahun anggaran resmi yang diarsipkan DPUPKP (2023 - 2026)
+ */
+export const TAHUN_ANGGARAN_OPTIONS = ["2026", "2025", "2024", "2023"] as const;
+
+/**
+ * Validasi format standar kode pengarsipan proyek:
+ * Format: ARS-[TAHUN]-[KODE_BIDANG]-[NO_URUT]
+ * Contoh: ARS-2026-BM-013 atau ARS-2024-SDA-002
+ */
+export const KODE_ARSIP_REGEX = /^ARS-(202[3-6])-([A-Za-z0-9_-]+)-(\d{3,})$/;
+
+export function validateKodeArsip(kode: string): { valid: boolean; message: string } {
+  const trimmed = kode.trim().toUpperCase();
+  if (!trimmed) {
+    return { valid: false, message: "Kode arsip wajib diisi." };
+  }
+  if (!trimmed.startsWith("ARS-")) {
+    return { valid: false, message: "Kode arsip harus diawali dengan 'ARS-' (contoh: ARS-2026-BM-013)." };
+  }
+  const parts = trimmed.split("-");
+  if (parts.length < 4) {
+    return {
+      valid: false,
+      message: "Format belum lengkap. Gunakan: ARS-[TAHUN]-[BIDANG]-[NOMOR], contoh: ARS-2026-BM-013.",
+    };
+  }
+  const tahun = parseInt(parts[1], 10);
+  if (isNaN(tahun) || tahun < 2023 || tahun > 2026) {
+    return {
+      valid: false,
+      message: "Tahun pada kode arsip harus antara 2023 hingga 2026 (contoh: ARS-2026-...).",
+    };
+  }
+  const lastPart = parts[parts.length - 1];
+  if (!/^\d{3,}$/.test(lastPart)) {
+    return {
+      valid: false,
+      message: "Nomor urut harus berupa angka minimal 3 digit (contoh: 001, 013).",
+    };
+  }
+  if (!KODE_ARSIP_REGEX.test(trimmed)) {
+    return {
+      valid: false,
+      message: "Format tidak sesuai standar ARS-[TAHUN]-[BIDANG]-[NOMOR] (contoh: ARS-2026-BM-013).",
+    };
+  }
+  return { valid: true, message: "Format kode arsip sesuai standar resmi." };
+}
+
+/**
+ * Escape string/number untuk kolom CSV standar RFC 4180
+ */
+export function escapeCsvField(val: unknown): string {
+  if (val === null || val === undefined) return '""';
+  const str = String(val);
+  if (str.includes('"') || str.includes(",") || str.includes("\n") || str.includes("\r")) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return `"${str}"`;
+}
+
