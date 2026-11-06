@@ -11,6 +11,7 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   MapPin,
   X,
   FileSpreadsheet,
@@ -70,25 +71,40 @@ export default function PublicArchivePage() {
   // PPID Modal
   const [ppidProject, setPpidProject] = useState<PublicProjectItem | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
-  const handleExportCSV = () => {
+  const handleExport = (format: "csv" | "xlsx") => {
     setIsExporting(true);
     const params = new URLSearchParams();
     if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
     if (selectedTahun && selectedTahun !== "all") params.set("tahun", selectedTahun);
     if (selectedDivision && selectedDivision !== "all") params.set("division_id", selectedDivision);
-    params.set("export", "csv");
+    params.set("format", format);
 
     const exportUrl = `/api/public/projects?${params.toString()}`;
     const link = document.createElement("a");
     link.href = exportUrl;
-    link.setAttribute("download", `katalog_arsip_publik_dpupkp_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute(
+      "download",
+      `katalog_arsip_publik_dpupkp_${new Date().toISOString().slice(0, 10)}.${format === "xlsx" ? "xlsx" : "csv"}`
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     setTimeout(() => setIsExporting(false), 1500);
   };
+
+  const handleExportCSV = () => handleExport("csv");
+  const handleExportXLSX = () => handleExport("xlsx");
   const [copiedInfo, setCopiedInfo] = useState(false);
+
+  // Tutup dropdown ekspor bila klik di luar
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const handler = () => setExportMenuOpen(false);
+    document.addEventListener("click", handler);
+    return () => document.removeEventListener("click", handler);
+  }, [exportMenuOpen]);
 
   // Check existing guest session
   useEffect(() => {
@@ -398,20 +414,53 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleExportCSV}
-                disabled={isExporting}
-                className="inline-flex items-center gap-2 rounded-2xl bg-[#0064e0] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0457cb] transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
-                title="Unduh data arsip publik ke format CSV"
-              >
-                {isExporting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Download className="h-4 w-4" />
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExportMenuOpen((prev) => !prev);
+                  }}
+                  disabled={isExporting}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-[#0064e0] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0457cb] transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
+                  title="Unduh data arsip publik ke format pilihan"
+                >
+                  {isExporting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4" />
+                  )}
+                  <span>Unduh Data (Publik)</span>
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+
+                {exportMenuOpen && !isExporting && (
+                  <div className="absolute right-0 z-30 mt-2 w-44 overflow-hidden rounded-xl border border-[#dee3e9] bg-white shadow-lg">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        handleExportCSV();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs font-semibold text-[#0a1317] transition-colors hover:bg-[#f1f4f7]"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[#5d6c7b]" />
+                      Unduh CSV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        handleExportXLSX();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs font-semibold text-[#0a1317] transition-colors hover:bg-[#f1f4f7]"
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-[#31a24c]" />
+                      Unduh Excel (.xlsx)
+                    </button>
+                  </div>
                 )}
-                <span>Unduh CSV (Data Publik)</span>
-              </button>
+              </div>
               <a
                 href="https://ppid.jogjakota.go.id/fo/information_service?page=Permohonan-Informasi"
                 target="_blank"

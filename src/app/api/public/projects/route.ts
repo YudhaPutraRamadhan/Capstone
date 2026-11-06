@@ -109,9 +109,17 @@ export async function GET(request: Request) {
       ORDER BY p.tahun DESC, p.id DESC
     `;
 
-    // Ekspor CSV Publik (RFC 4180 dengan UTF-8 BOM untuk Excel)
-    const isExport = searchParams.get("export") === "csv" || searchParams.get("format") === "csv";
-    if (isExport) {
+    // Ekspor laporan (CSV atau Excel) untuk tamu publik
+    const exportFormat = (
+      searchParams.get("format") ||
+      searchParams.get("export") ||
+      ""
+    ).toLowerCase();
+    const isCsvExport = exportFormat === "csv";
+    const isXlsxExport =
+      exportFormat === "xlsx" || exportFormat === "excel" || exportFormat === "xls";
+
+    if (isCsvExport || isXlsxExport) {
       const allProjects = await query<PublicProjectItem>(
         `${selectQuery} LIMIT 10000`,
         params
@@ -138,30 +146,115 @@ export async function GET(request: Request) {
         "Tanggal Registrasi",
       ];
 
-      const rows = allProjects.map((p, idx) =>
-        [
-          escapeCsvField(idx + 1),
-          escapeCsvField(p.kode_arsip),
-          escapeCsvField(p.tahun),
-          escapeCsvField(`${p.division_name} (${p.division_code})`),
-          escapeCsvField(p.program || "-"),
-          escapeCsvField(p.kegiatan || "-"),
-          escapeCsvField(p.sub_kegiatan || "-"),
-          escapeCsvField(p.lokasi || "-"),
-          escapeCsvField(p.nilai_proyek ?? 0),
-          escapeCsvField(p.nama_proyek),
-          escapeCsvField(p.deskripsi_singkat || "-"),
-          escapeCsvField(p.has_spk ? "Tersedia" : "Tidak Tersedia"),
-          escapeCsvField(p.has_spmk ? "Tersedia" : "Tidak Tersedia"),
-          escapeCsvField(p.has_ba ? "Tersedia" : "Tidak Tersedia"),
-          escapeCsvField(p.has_spektek ? "Tersedia" : "Tidak Tersedia"),
-          escapeCsvField(p.has_rab ? "Tersedia" : "Tidak Tersedia"),
-          escapeCsvField(p.has_asb_drawing ? "Tersedia" : "Tidak Tersedia"),
-          escapeCsvField(p.uploaded_at ? String(p.uploaded_at).slice(0, 10) : "-"),
-        ].join(",")
-      );
+      // Baris data mentah (belum di-escape) — dipakai baik untuk CSV maupun Excel.
+      const rawRows = allProjects.map((p, idx) => [
+        idx + 1,
+        p.kode_arsip,
+        p.tahun,
+        `${p.division_name} (${p.division_code})`,
+        p.program || "-",
+        p.kegiatan || "-",
+        p.sub_kegiatan || "-",
+        p.lokasi || "-",
+        p.nilai_proyek ?? 0,
+        p.nama_proyek,
+        p.deskripsi_singkat || "-",
+        p.has_spk ? "Tersedia" : "Tidak Tersedia",
+        p.has_spmk ? "Tersedia" : "Tidak Tersedia",
+        p.has_ba ? "Tersedia" : "Tidak Tersedia",
+        p.has_spektek ? "Tersedia" : "Tidak Tersedia",
+        p.has_rab ? "Tersedia" : "Tidak Tersedia",
+        p.has_asb_drawing ? "Tersedia" : "Tidak Tersedia",
+        p.uploaded_at ? String(p.uploaded_at).slice(0, 10) : "-",
+      ]);
 
-      const csvContent = "\uFEFF" + [headers.map(escapeCsvField).join(","), ...rows].join("\r\n");
+      // --- Format Excel (.xlsx) ---
+      if (isXlsxExport) {
+        const ExcelJS = (await import("exceljs")).default;
+        const workbook = new ExcelJS.Workbook();
+        workbook.creator = "Katalog Arsip Publik DPUPKP Kota Yogyakarta";
+        workbook.created = new Date();
+
+        const sheet = workbook.addWorksheet("Katalog Arsip Publik", {
+          views: [{ state: "frozen", ySplit: 1 }],
+        });
+
+        sheet.columns = headers.map((header, index) => ({
+          header,
+          key: `col${index}`,
+          width: index === 0 ? 6 : index === 9 ? 34 : 18,
+        }));
+
+        rawRows.forEach((row) => {
+          sheet.addRow(row);
+        });
+
+        // Styling header
+        const headerRow = sheet.getRow(1);
+        headerRow.height = 30;
+        headerRow.eachCell((cell) => {
+          cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+          cell.fill = {
+            type: "pattern",
+            pattern: "solid",
+            fgColor: { argb: "FF31386F" },
+          };
+          cell.alignment = {
+            vertical: "middle",
+            horizontal: "center",
+            wrapText: true,
+          };
+          cell.border = {
+            top: { style: "thin", color: { argb: "FF31386F" } },
+            left: { style: "thin", color: { argb: "FF31386F" } },
+            bottom: { style: "thin", color: { argb: "FF31386F" } },
+            right: { style: "thin", color: { argb: "FF31386F" } },
+          };
+        });
+
+        // Zebra striping + border pada baris data
+        rawRows.forEach((_row, rowIndex) => {
+          const dataRow = sheet.getRow(rowIndex + 2);
+          dataRow.eachCell((cell) => {
+            cell.border = {
+              top: { style: "thin", color: { argb: "FFDEE3E9" } },
+              left: { style: "thin", color: { argb: "FFDEE3E9" } },
+              bottom: { style: "thin", color: { argb: "FFDEE3E9" } },
+              right: { style: "thin", color: { argb: "FFDEE3E9" } },
+            };
+            if (rowIndex % 2 === 1) {
+              cell.fill = {
+                type: "pattern",
+                pattern: "solid",
+                fgColor: { argb: "FFF8FAFC" },
+              };
+            }
+          });
+        });
+
+        // Kolom "Nilai Proyek" (indeks 9) diformat sebagai angka
+        const nilaiColumn = sheet.getColumn(9);
+        nilaiColumn.numFmt = '#,##0';
+        nilaiColumn.alignment = { horizontal: "right" };
+
+        const buffer = await workbook.xlsx.writeBuffer();
+        const filename = `katalog_arsip_publik_dpupkp_${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+        return new NextResponse(buffer, {
+          status: 200,
+          headers: {
+            "Content-Type":
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "Content-Disposition": `attachment; filename="${filename}"`,
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+
+      // --- Format CSV (RFC 4180 dengan UTF-8 BOM) ---
+      const csvRows = rawRows.map((row) => row.map(escapeCsvField).join(","));
+      const csvContent =
+        "\uFEFF" + [headers.map(escapeCsvField).join(","), ...csvRows].join("\r\n");
       const filename = `katalog_arsip_publik_dpupkp_${new Date().toISOString().slice(0, 10)}.csv`;
 
       return new NextResponse(csvContent, {
