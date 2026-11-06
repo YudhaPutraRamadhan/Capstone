@@ -1001,7 +1001,6 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
           <p>© 2026 Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman (DPUPKP) Kota Yogyakarta</p>
           <div className="flex items-center gap-4 text-xs font-semibold">
             <Link href="/" className="hover:text-[#0064e0]">Beranda</Link>
-            <Link href="/arsip" className="hover:text-[#0064e0]">Arsip Publik</Link>
             <a
               href="https://ppid.jogjakota.go.id/fo/information_service?page=Permohonan-Informasi"
               target="_blank"
