@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { Mail, MapPin, Phone, Printer } from "lucide-react";
-import { ASSETS, KONTAK, NAV_ITEMS } from "@/lib/landing-content";
+import { ASSETS, KONTAK } from "@/lib/landing-content";
 import SmartImage from "./ui/SmartImage";
 
 /**
@@ -13,7 +12,7 @@ export default function LandingFooter() {
   return (
     <footer className="bg-[#0a1317] text-white">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
           {/* Identitas dinas */}
           <div>
             <div className="flex items-center gap-3">
@@ -39,41 +38,6 @@ export default function LandingFooter() {
               lintas bidang dan unit kerja.
             </p>
           </div>
-
-          {/* Tautan */}
-          <nav aria-label="Tautan footer">
-            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#0091ff]">
-              Tautan
-            </h2>
-            <ul className="mt-4 space-y-2.5">
-              {NAV_ITEMS.map((item) => (
-                <li key={item.href}>
-                  <a
-                    href={item.href}
-                    className="text-xs text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
-                  >
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-              <li>
-                <a
-                  href="#aspirasi-warga"
-                  className="text-xs text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
-                >
-                  Evaluasi & Saran
-                </a>
-              </li>
-              <li>
-                <Link
-                  href="/login"
-                  className="text-xs text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
-                >
-                  Login
-                </Link>
-              </li>
-            </ul>
-          </nav>
 
           {/* Kontak resmi */}
           <div>
