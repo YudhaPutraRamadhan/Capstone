@@ -531,13 +531,6 @@ function DashboardPageContent() {
                     {(stats?.total_kunjungan_tahunan || 420).toLocaleString("id-ID")} <span className="text-xs font-normal text-[#5d6c7b]">kunjungan</span>
                   </span>
                 </div>
-                <div className="h-8 w-px bg-[#dee3e9]" />
-                <div className="text-right">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#5d6c7b] block">Pengunjung Unik</span>
-                  <span className="font-mono text-lg font-extrabold text-[#0064e0]">
-                    {(stats?.pengunjung_unik_tahunan || 150).toLocaleString("id-ID")} <span className="text-xs font-normal text-[#5d6c7b]">warga/staf</span>
-                  </span>
-                </div>
               </div>
             </div>
 
