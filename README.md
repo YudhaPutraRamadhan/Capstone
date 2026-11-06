@@ -31,28 +31,36 @@ Bagian ini merangkum kebutuhan utama hasil diskusi langsung dan arahan teknis da
 * **Target Output:** Memudahkan pengguna dalam mengakses basis data (*database*) dan melihat data atau berkas yang diperlukan secara cepat guna mendukung kelancaran pekerjaan operasional di kantor, terutama terkait **pengecekan integritas daerah**, audit bulanan, dan pertanggungjawaban anggaran tahunan.
 
 ### 2. Struktur Pengguna (*User Roles*)
-Sistem dibatasi secara spesifik untuk **10 akun pengguna** dengan alokasi sebagai berikut:
+Sistem dibatasi secara spesifik untuk pengguna dengan alokasi sebagai berikut:
 * **1 Akun Super Admin** (Pengelola utama sistem)
 * **9 Akun User Biasa**, yang mewakili masing-masing divisi/unit kerja:
   * **5 Bidang**
   * **3 Unit Pelaksana Teknis (UPT)**
   * **1 Sekretariat**
+* **Akun Pengguna Eksternal** (warga/pengunjung yang mendaftar mandiri melalui portal publik)
 
 ### 3. Matriks Hak Akses dan Kewenangan (*Role-Based Access Control* / RBAC)
 
-| Hak Akses / Aksi | Super Admin (1 Akun) | User Biasa - Bidang / UPT / Sekretariat (9 Akun) |
-| :--- | :--- | :--- |
-| **View (Melihat & Mencari Data)** | Dapat melihat dan mencari seluruh data serta berkas dari semua divisi. | **Terbuka Lintas Bidang:** Dapat melihat dan mencari berkas, pekerjaan, serta data dari **semua bidang/divisi lain** demi transparansi. |
-| **Create (Menambah/Unggah Data)** | Dapat menambah data proyek dan mengunggah berkas untuk divisi mana pun. | **Terbatas Divisi Sendiri:** Hanya dapat menambah data dan mengunggah berkas yang otomatis dikunci pada divisinya sendiri. |
-| **Edit (Mengubah Data)** | Dapat mengubah seluruh data dan deskripsi lintas divisi. | **Terbatas Divisi Sendiri:** Hanya dapat mengedit data, berkas, serta teks deskripsi yang sesuai dengan bidang/divisinya sendiri. |
-| **Download (Mengunduh Berkas)** | Dapat mengunduh seluruh lampiran berkas proyek. | Dapat mengunduh seluruh lampiran berkas proyek. |
-| **Delete (Menghapus Data)** | **Wewenang Eksklusif:** Satu-satunya pihak yang memiliki wewenang menghapus (*delete*) data. | **Dilarang Menghapus:** Tidak memiliki akses hapus. Penghapusan harus melalui atau sepengetahuan Super Admin. |
-| **Manage Users (Kelola Pengguna)** | Dapat mengelola kredensial ke-10 akun pengguna sistem. | Tidak memiliki akses. |
+| Hak Akses / Aksi | Super Admin (1 Akun) | User Biasa - Bidang / UPT / Sekretariat (9 Akun) | Pengguna Eksternal |
+| :--- | :--- | :--- | :--- |
+| **View (Melihat & Mencari Data)** | Dapat melihat dan mencari seluruh data serta berkas dari semua divisi. | **Terbuka Lintas Bidang:** Dapat melihat dan mencari berkas, pekerjaan, serta data dari **semua bidang/divisi lain** demi transparansi. | Dapat melihat katalog arsip publik (tanpa berkas fisik). |
+| **Create (Menambah/Unggah Data)** | Dapat menambah data proyek dan mengunggah berkas untuk divisi mana pun. | **Terbatas Divisi Sendiri:** Hanya dapat menambah data dan mengunggah berkas yang otomatis dikunci pada divisinya sendiri. | Dapat mengirim feedback/aspirasi. |
+| **Edit (Mengubah Data)** | Dapat mengubah seluruh data dan deskripsi lintas divisi. | **Terbatas Divisi Sendiri:** Hanya dapat mengedit data, berkas, serta teks deskripsi yang sesuai dengan bidang/divisinya sendiri. | Tidak memiliki akses. |
+| **Download (Mengunduh Berkas)** | Dapat mengunduh seluruh lampiran berkas proyek. | Dapat mengunduh seluruh lampiran berkas proyek. | Tidak memiliki akses. |
+| **Delete (Menghapus Data)** | **Wewenang Eksklusif:** Satu-satunya pihak yang memiliki wewenang menghapus (*delete*) data (soft delete dengan catatan alasan + opsi hapus permanen). | **Dilarang Menghapus:** Tidak memiliki akses hapus. Penghapusan harus melalui atau sepengetahuan Super Admin. | Tidak memiliki akses. |
+| **Manage Users (Kelola Pengguna)** | Dapat mengelola kredensial seluruh akun pengguna sistem. | Tidak memiliki akses. | Tidak memiliki akses. |
+| **Restore (Pulihkan Data)** | Dapat memulihkan data yang terhapus dari kotak sampah. | Tidak memiliki akses. | Tidak memiliki akses. |
+| **Ekspor Data (CSV/Excel)** | Dapat mengekspor seluruh data arsip ke format CSV atau Excel. | Tidak memiliki akses. | Tidak memiliki akses. |
+| **Log Aktivitas** | Dapat melihat audit trail seluruh aktivitas pengguna. | Tidak memiliki akses. | Tidak memiliki akses. |
+| **Buku Tamu** | Dapat menginspeksi dan memantau buku tamu digital. | Dapat menginspeksi buku tamu. | Dapat mengisi buku tamu. |
+| **Feedback/Aspirasi** | Dapat mengelola dan menindaklanjuti feedback. | Dapat melihat feedback. | Dapat mengirim feedback/aspirasi. |
 
 ### 4. Fitur, Fungsionalitas, & Spesifikasi Teknis Khusus
 * **Prioritas Pengembangan:** Mengutamakan fungsionalitas sistem yang berjalan dengan baik, stabil, dan cepat dibandingkan estetika visual yang rumit (berdasarkan arahan Pak Budi).
-* **Kapasitas Unggah Berkas (*No Size Limit*):** Kapasitas unggah berkas **tidak dibatasi**. Pengguna bebas mengunggah dokumen infrastruktur yang berukuran besar sekalipun.
+* **Kapasitas Unggah Berkas (*No Size Limit*):** Kapasitas unggah berkas **tidak dibatasi** (bawaan 2 GB, dapat dikonfigurasi). Pengguna bebas mengunggah dokumen infrastruktur yang berukuran besar sekalipun.
 * **Antarmuka Pengguna (UI):** Tampilan situs web tidak harus mengikuti desain lama (*Google Sites*), namun **wajib menggunakan format tabel** sebagai tata letak utama untuk memudahkan penyajian, pencarian, dan pembacaan data secara keseluruhan.
+* **Soft Delete:** Data yang dihapus tidak langsung hilang permanen, melainkan dipindahkan ke kotak sampah dengan catatan alasan, sehingga Super Admin dapat memulihkannya.
+* **Portal Publik:** Masyarakat dapat mengakses katalog arsip digital, mengisi buku tamu, dan mengirim feedback/aspirasi tanpa perlu akun internal.
 
 ---
 
@@ -81,7 +89,7 @@ Pada sistem lama yang berjalan saat ini, manajemen dokumen masih mengandalkan pl
 2. **Absennya Pembatasan Hak Akses Spesifik:** Menimbulkan kerentanan keamanan data operasional, di mana penghapusan data secara tidak sengaja sangat rentan terjadi.
 3. **Keterbatasan Unggahan & Pencarian:** Melambatnya akses pencarian data dan ketidakmampuan sistem menampung unggahan dokumen infrastruktur yang umumnya berukuran sangat besar (*no size limit*).
 
-Sebagai solusi komprehensif, dikembangkan **Website Pengelolaan Arsip dan Dokumen Terintegrasi berbasis Role-Based Access Control (RBAC)** menggunakan kerangka kerja **Next.js 16 (App Router) dengan bahasa pemrograman TypeScript**, di atas basis data **SQLite** lokal. Sistem ini memfasilitasi kolaborasi dan transparansi antar divisi dengan hak akses terstruktur kepada 10 pengguna (1 Super Admin dan 9 User Biasa yang mewakili 5 Bidang, 3 UPT, dan 1 Sekretariat). Seluruh pengguna dapat melihat pekerjaan lintas bidang untuk kebutuhan transparansi pengawasan, namun hak untuk menambah dan mengubah data dibatasi hanya pada bidang masing-masing, serta wewenang menghapus (*delete*) data disentralisasi secara eksklusif pada Super Admin.
+Sebagai solusi komprehensif, dikembangkan **Website Pengelolaan Arsip dan Dokumen Terintegrasi berbasis Role-Based Access Control (RBAC)** menggunakan kerangka kerja **Next.js 16 (App Router) dengan bahasa pemrograman TypeScript**, di atas basis data **PostgreSQL** yang di-host pada layanan **Supabase**. Sistem ini memfasilitasi kolaborasi dan transparansi antar divisi dengan hak akses terstruktur kepada 10 pengguna internal (1 Super Admin dan 9 User Biasa yang mewakili 5 Bidang, 3 UPT, dan 1 Sekretariat), serta akun Pengguna Eksternal untuk masyarakat umum. Seluruh pengguna dapat melihat pekerjaan lintas bidang untuk kebutuhan transparansi pengawasan, namun hak untuk menambah dan mengubah data dibatasi hanya pada bidang masing-masing, serta wewenang menghapus (*delete*) data disentralisasi secara eksklusif pada Super Admin.
 
 Dengan antarmuka interaktif berbasis tabel, pencarian dan rekapitulasi data untuk audit bulanan, audit tahunan, serta pengecekan integritas daerah yang sebelumnya membutuhkan waktu berjam-jam kini dapat diselesaikan dalam hitungan detik.
 
@@ -92,10 +100,10 @@ Dengan antarmuka interaktif berbasis tabel, pencarian dan rekapitulasi data untu
 
 ### 1.3 Batasan Masalah
 1. Sistem pengarsipan dibangun dan dikembangkan secara khusus untuk menyesuaikan alur kerja operasional dan tata kelola administrasi di DPUPKP Kota Yogyakarta.
-2. Manajemen pengguna dibatasi secara mutlak pada **10 entitas pengguna**, yang dialokasikan menjadi 1 akun Super Admin dan 9 akun User Biasa (mewakili 5 Bidang, 3 UPT, dan 1 Sekretariat).
-3. Penerapan RBAC di mana kapabilitas penghapusan data (*delete*) bersifat tertutup, disentralisasi, dan hanya dapat dieksekusi oleh Super Admin untuk mencegah insiden kehilangan data.
+2. Manajemen pengguna internal dibatasi secara mutlak pada **10 entitas pengguna**, yang dialokasikan menjadi 1 akun Super Admin dan 9 akun User Biasa (mewakili 5 Bidang, 3 UPT, dan 1 Sekretariat). Selain itu, sistem mendukung akun Pengguna Eksternal (warga) yang mendaftar mandiri melalui portal publik.
+3. Penerapan RBAC di mana kapabilitas penghapusan data (*delete*) bersifat tertutup, disentralisasi, dan hanya dapat dieksekusi oleh Super Admin untuk mencegah insiden kehilangan data. Data yang dihapus tidak langsung hilang permanen, melainkan dipindahkan ke kotak sampah (*soft delete*) dengan catatan alasan, sehingga dapat dipulihkan.
 4. Pengembangan antarmuka pengguna (UI) difokuskan pada aspek fungsionalitas sistem (berjalan optimal dan responsif) dengan tata letak utama menggunakan format tabel penyajian data, tanpa mengutamakan estetika desain visual yang rumit.
-5. Fungsionalitas utama sistem dibatasi pada manajemen dokumen digital (unggah berkas tanpa batas ukuran, penambahan deskripsi/metadata, penelusuran, serta fitur lihat, unduh, dan ubah data).
+5. Fungsionalitas utama sistem dibatasi pada manajemen dokumen digital (unggah berkas tanpa batas ukuran, penambahan deskripsi/metadata, penelusuran, serta fitur lihat, unduh, dan ubah data), serta fitur portal publik (katalog arsip, buku tamu, feedback/aspirasi, ekspor CSV/Excel).
 
 ### 1.4 Tujuan Capstone Project
 1. Membangun Website Pengelolaan Arsip dan Dokumen Terintegrasi di lingkungan Dinas PU guna menyelesaikan masalah penumpukan dokumen digital dan persuratan yang selama ini menghambat kelancaran kinerja pegawai.
@@ -105,6 +113,7 @@ Dengan antarmuka interaktif berbasis tabel, pencarian dan rekapitulasi data untu
 ### 1.5 Manfaat Capstone Project
 * **Bagi Dinas Pekerjaan Umum (PU):** Mencegah terjadinya penumpukan surat dan berkas operasional, mengamankan integritas pangkalan data dari risiko penghapusan yang tidak disengaja, serta mempercepat alur birokrasi, terutama dalam proses pelaporan, pertanggungjawaban anggaran, dan pengecekan integritas daerah.
 * **Bagi Pegawai (Pengguna Sistem):** Memfasilitasi kemudahan kolaborasi antar divisi (Bidang, UPT, dan Sekretariat) melalui sistem pemantauan pekerjaan lintas bidang yang transparan, serta membebaskan pengguna dari kendala teknis batasan ukuran berkas (*no size limit*) saat harus mengunggah lampiran dokumen infrastruktur yang krusial.
+* **Bagi Masyarakat (Pengguna Eksternal):** Memungkinkan akses publik ke katalog arsip digital, pengiriman feedback/aspirasi, dan pengisian buku tamu tanpa perlu akun internal.
 
 ---
 
@@ -118,7 +127,7 @@ Dengan antarmuka interaktif berbasis tabel, pencarian dan rekapitulasi data untu
 
 #### 2.1.2 Proses Analisis Kebutuhan
 Menggunakan pendekatan **Thematic Analysis (Analisis Tematik)** yang mengelompokkan permasalahan ke dalam tiga tema utama beserta solusinya:
-1. **Keamanan Data (Kerentanan penghapusan tidak sengaja)** $\rightarrow$ Dijawab dengan sentralisasi fungsi *Delete* khusus Super Admin.
+1. **Keamanan Data (Kerentanan penghapusan tidak sengaja)** $\rightarrow$ Dijawab dengan sentralisasi fungsi *Delete* khusus Super Admin (soft delete + restore).
 2. **Inefisiensi Pencarian (Melambatnya akses data)** $\rightarrow$ Dijawab dengan perancangan antarmuka berbasis tabel interaktif dan pencarian instan.
 3. **Kendala Kolaborasi (Ketiadaan wewenang lintas divisi)** $\rightarrow$ Dijawab dengan implementasi *Role-Based Access Control* (RBAC) yang membuka akses baca (*view*) lintas divisi namun mengunci akses tulis (*create/edit*) sesuai divisi masing-masing.
 
@@ -127,36 +136,43 @@ Menggunakan pendekatan **Thematic Analysis (Analisis Tematik)** yang mengelompok
 | No | Kebutuhan Fitur | Deskripsi |
 | :-: | :--- | :--- |
 | 1 | **Fitur Login (Autentikasi)** | Memvalidasi kredensial pengguna (`username` dan `password`) sebelum diberikan izin masuk ke dalam sistem. Jika kredensial tidak cocok, sistem menampilkan pesan kesalahan dan menahan pengguna di halaman autentikasi. |
-| 2 | **Fitur Role-Based Access Control (Otorisasi)** | Penentu hak akses yang berjalan otomatis setelah pengguna berhasil masuk ke sistem, membedakan kewenangan secara ketat antara Super Admin dan User Biasa. |
+| 2 | **Fitur Role-Based Access Control (Otorisasi)** | Penentu hak akses yang berjalan otomatis setelah pengguna berhasil masuk ke sistem, membedakan kewenangan secara ketat antara Super Admin, User Biasa, dan Pengguna Eksternal. |
 | 3 | **Fitur Tampilan Dashboard** | Antarmuka utama sistem yang menyajikan seluruh rekapitulasi data arsip proyek strategis dalam format tabel datar untuk memaksimalkan fungsionalitas pembacaan data secara cepat tanpa elemen visual yang rumit. |
 | 4 | **Fitur Pencarian dan Detail Data Proyek** | Pencarian berbasis kata kunci pada kolom tabel untuk memfilter berkas proyek secara instan, serta kapabilitas membuka detail informasi data secara mendalam. Terbuka bagi seluruh tingkat pengguna demi memfasilitasi transparansi informasi lintas bidang. |
 | 5 | **Fitur Tambah/Unggah Data Proyek** | Memfasilitasi pengguna memasukkan entri proyek strategis baru, mencakup **9 atribut deskripsi terstruktur** (`Kode Arsip`, `Tahun`, `Program`, `Kegiatan`, `Sub Kegiatan`, `Lokasi`, `Nilai Proyek`, `Nama Proyek`, `Deskripsi Singkat`) dan **pengunggahan hingga 6 tipe dokumen fisik** (`SPK`, `SPMK`, `BA`, `Spektek`, `RAB`, dan `Asb Drawing`) tanpa batasan kapasitas ukuran maksimal berkas (*no size limit*). Lampiran berkas dapat diunggah bertahap sesuai progres pekerjaan proyek. Untuk User Biasa, sistem otomatis mengunci klasifikasi data di bawah divisi pengguna yang bersangkutan. |
 | 6 | **Fitur Ubah/Edit Data Proyek** | Memperbarui informasi teks deskripsi atau lampiran berkas proyek yang sudah ada di basis data. Akses edit bagi Super Admin terbuka secara global, sedangkan bagi User Biasa divalidasi oleh sistem dan hanya diizinkan pada dokumen milik divisinya sendiri. |
 | 7 | **Fitur Unduh File Dokumen** | Memberikan kapabilitas bagi semua pengguna untuk mengunduh lampiran berkas proyek strategis secara langsung berupa berkas digital melalui halaman detail proyek yang menampilkan *checklist* 6 dokumen fisik. |
-| 8 | **Fitur Hapus Data Proyek** | Menghapus rekaman data proyek strategis secara permanen dari basis data. Hak operasional fitur ini dikunci secara mutlak dan hanya ditampilkan pada antarmuka Super Admin. |
+| 8 | **Fitur Hapus Data Proyek** | Menghapus rekaman data proyek strategis secara permanen dari basis data (soft delete dengan catatan alasan + opsi hapus permanen). Hak operasional fitur ini dikunci secara mutlak dan hanya ditampilkan pada antarmuka Super Admin. |
 | 9 | **Fitur Kelola Pengguna** | Kontrol manajemen akun khusus bagi Super Admin untuk mendaftarkan, memonitor, atau menyesuaikan data kredensial dari total 10 pengguna sistem (1 Super Admin dan 9 User Biasa yang mewakili 5 Bidang, 3 UPT, dan 1 Sekretariat). |
 | 10 | **Fitur Logout** | Menghapus sesi aktif pengguna yang sedang berjalan, keluar dari aplikasi secara aman, dan mengarahkan kembali tampilan ke halaman *login* utama. |
+| 11 | **Portal Arsip Publik** | Halaman katalog arsip digital yang dapat diakses masyarakat tanpa login, dilengkapi verifikasi buku tamu dan permintaan PPID. |
+| 12 | **Buku Tamu Digital** | Pencatatan identitas tamu umum sebelum mengakses katalog arsip digital. |
+| 13 | **Feedback/Aspirasi Publik** | Formulir kritik, saran, dan aspirasi masyarakat yang dapat dikelola dan ditindaklanjuti oleh Super Admin. |
+| 14 | **Log Aktivitas (Audit Trail)** | Pencatatan seluruh aktivitas pengguna (login, CRUD, ekspor) untuk keperluan audit oleh Super Admin. |
+| 15 | **Ekspor Data (CSV/Excel)** | Kemampuan mengekspor seluruh data arsip ke format CSV atau Excel (.xlsx) dengan styling header. |
+| 16 | **Registrasi Pengguna Eksternal** | Formulir pendaftaran mandiri untuk warga/eksternal yang ingin mengakses portal publik. |
+| 17 | **Visitor Analytics** | Pencatatan dan statistik kunjungan portal publik selama 1 tahun terakhir. |
+| 18 | **Soft Delete & Restore** | Data yang dihapus dipindahkan ke kotak sampah dengan catatan alasan, dapat dipulihkan oleh Super Admin. |
 
 ---
 
 ### 2.2 Perancangan Sistem
 
 #### 2.2.1 Use Case Diagram
-Terdapat dua aktor utama dalam sistem:
-* **Super Admin:** Memiliki akses ke seluruh *use case*: `Login`, `Logout`, `Melihat Detail Data Surat/File`, `Mencari Data Surat/File`, `Menambah Data Surat/File`, `Mengedit Data Surat/File`, `Mengunduh File`, `Menghapus Data Surat/File`, dan `Mengelola Pengguna`.
+Terdapat tiga aktor utama dalam sistem:
+* **Super Admin:** Memiliki akses ke seluruh *use case*: `Login`, `Logout`, `Melihat Detail Data Surat/File`, `Mencari Data Surat/File`, `Menambah Data Surat/File`, `Mengedit Data Surat/File`, `Mengunduh File`, `Menghapus Data Surat/File` (soft delete + restore), `Kelola Pengguna`, `Ekspor Data (CSV/Excel)`, dan `Melihat Log Aktivitas`.
 * **User Biasa:** Memiliki akses ke *use case*: `Login`, `Logout`, `Melihat Detail Data Surat/File` (semua bidang), `Mencari Data Surat/File` (semua bidang), `Menambah Data Surat/File` (khusus bidangnya), `Mengedit Data Surat/File` (khusus bidangnya), dan `Mengunduh File`.
+* **Pengguna Eksternal:** Memiliki akses ke *use case*: `Login`/`Registrasi`, `Melihat Katalog Arsip Publik`, `Mengisi Buku Tamu`, `Mengirim Feedback/Aspirasi`, dan `Mengekspor Data CSV`.
 
 #### 2.2.2 Activity Diagram
-Sistem dirancang dengan tiga alur aktivitas utama yang terbagi dalam dua *swimlane* (**User** dan **Website Arsip**):
-1. **Activity Diagram Penambahan Data (*Create New Data*):**
-   * User *login* $\rightarrow$ Validasi kredensial $\rightarrow$ Masuk ke Dashboard Utama $\rightarrow$ Pilih menu "Tambah Dokumen" $\rightarrow$ Sistem menampilkan form tambah dokumen $\rightarrow$ User mengisi data dokumen dan menekan tombol "Simpan" $\rightarrow$ Sistem memeriksa validasi dan kelengkapan form $\rightarrow$ Jika valid, sistem menyimpan data dokumen sesuai bidang user.
-2. **Activity Diagram Pembaruan Data (*Update Data*):**
-   * User *login* $\rightarrow$ Masuk ke Dashboard Utama $\rightarrow$ Pilih menu "Lihat Dokumen" $\rightarrow$ Pilih data dokumen yang ingin diperbarui $\rightarrow$ Sistem menampilkan halaman form Edit Data $\rightarrow$ User memperbarui isi data dokumen dan menekan tombol "Simpan" $\rightarrow$ Sistem memeriksa validasi dan kelengkapan form $\rightarrow$ Jika valid, sistem menyimpan perubahan data sesuai bidang user.
-3. **Activity Diagram Penghapusan Data (*Delete Data*):**
-   * User *login* $\rightarrow$ Masuk ke Dashboard Utama $\rightarrow$ Pilih menu "Lihat Dokumen" $\rightarrow$ Pilih aksi hapus data dokumen yang sudah ada $\rightarrow$ Sistem memeriksa *Role* pengguna $\rightarrow$ Jika `Role == Super Admin`, data terpilih berhasil dihapus $\rightarrow$ Jika bukan Super Admin, sistem menampilkan pesan peringatan *"Hanya Super Admin yang Bisa Menghapus Data Ini"* dan data tidak terhapus.
+Sistem dirancang dengan beberapa alur aktivitas utama yang terbagi dalam dua *swimlane* (**User** dan **Website Arsip**):
+1. **Activity Diagram Penambahan Data (*Create New Data*):** User *login* $\rightarrow$ Validasi kredensial $\rightarrow$ Masuk ke Dashboard Utama $\rightarrow$ Pilih menu "Tambah Dokumen" $\rightarrow$ Sistem menampilkan form tambah dokumen $\rightarrow$ User mengisi data dokumen dan menekan tombol "Simpan" $\rightarrow$ Sistem memeriksa validasi dan kelengkapan form $\rightarrow$ Jika valid, sistem menyimpan data dokumen sesuai bidang user.
+2. **Activity Diagram Pembaruan Data (*Update Data*):** User *login* $\rightarrow$ Masuk ke Dashboard Utama $\rightarrow$ Pilih menu "Lihat Dokumen" $\rightarrow$ Pilih data dokumen yang ingin diperbarui $\rightarrow$ Sistem menampilkan halaman form Edit Data $\rightarrow$ User memperbarui isi data dokumen dan menekan tombol "Simpan" $\rightarrow$ Sistem memeriksa validasi dan kelengkapan form $\rightarrow$ Jika valid, sistem menyimpan perubahan data sesuai bidang user.
+3. **Activity Diagram Penghapusan Data (*Delete Data*):** User *login* $\rightarrow$ Masuk ke Dashboard Utama $\rightarrow$ Pilih aksi hapus data dokumen yang sudah ada $\rightarrow$ Sistem memeriksa *Role* pengguna $\rightarrow$ Jika `Role == Super Admin`, data terpilih berhasil dihapus (soft delete dengan catatan alasan) $\rightarrow$ Jika bukan Super Admin, sistem menampilkan pesan peringatan *"Hanya Super Admin yang Bisa Menghapus Data Ini"* dan data tidak terhapus.
+4. **Activity Diagram Portal Publik:** Pengunjung membuka landing page $\rightarrow$ Mengisi buku tamu $\rightarrow$ Mengakses katalog arsip publik $\rightarrow$ Mengirim feedback/aspirasi $\rightarrow$ Sistem mencatat kunjungan dan feedback ke basis data.
 
 #### 2.2.3 Entity Relationship Diagram (ERD)
-Basis data relasional terdiri dari 4 tabel utama: `roles`, `divisions`, `users`, dan `project_data`. Basis data diimplementasikan menggunakan **SQLite** dengan mode *journaling* `WAL` dan *)foreign key* constraint* diaktifkan, sehingga integritas referensi antar tabel terjamin.
+Basis data relasional terdiri dari **8 tabel utama**: `roles`, `divisions`, `users`, `project_data`, `feedbacks`, `site_access_logs`, `guest_books`, dan `activity_logs`. Basis data diimplementasikan menggunakan **PostgreSQL** yang di-host pada layanan **Supabase**, dengan *Row Level Security (RLS)* diaktifkan pada seluruh tabel.
 
 ```mermaid
 erDiagram
@@ -164,48 +180,100 @@ erDiagram
     DIVISIONS ||--o{ USERS : "menampung"
     USERS ||--o{ PROJECT_DATA : "mengunggah data"
     DIVISIONS ||--o{ PROJECT_DATA : "memiliki arsip proyek"
+    USERS ||--o{ ACTIVITY_LOGS : "mencatat aktivitas"
+    USERS ||--o{ FEEDBACKS : "meninjau feedback"
 
     ROLES {
-        INTEGER id PK
-        TEXT role_name UK "Super Admin, User Biasa"
+        SERIAL id PK
+        VARCHAR role_name UK "Super Admin, User Biasa, Pengguna Eksternal"
     }
 
     DIVISIONS {
-        INTEGER id PK
-        TEXT division_name "Nama Bidang / UPT / Sekretariat"
-        TEXT type "Bidang, UPT, Sekretariat"
-        TEXT code UK "Kode singkat, mis. BM, SDA, UPT-PAL"
+        SERIAL id PK
+        VARCHAR division_name "Nama Bidang / UPT / Sekretariat"
+        VARCHAR type "Bidang, UPT, Sekretariat"
+        VARCHAR code UK "Kode singkat, mis. BM, SDA, UPT-PAL"
     }
 
     USERS {
-        INTEGER id PK
-        TEXT name
-        TEXT username UK
-        TEXT password
+        SERIAL id PK
+        VARCHAR name
+        VARCHAR username UK
+        VARCHAR password "Hash bcrypt"
         INTEGER role_id FK "Menunjuk tabel roles"
         INTEGER division_id FK "Nullable - null untuk Super Admin"
+        TIMESTAMPTZ created_at "Waktu pembuatan akun"
     }
 
     PROJECT_DATA {
-        INTEGER id PK "Auto Increment"
-        TEXT kode_arsip UK "Kode unik arsip proyek"
-        INTEGER tahun "Tahun anggaran"
+        BIGSERIAL id PK "Auto Increment"
+        VARCHAR kode_arsip UK "Kode unik arsip proyek"
+        INTEGER tahun "Tahun anggaran (2023-2026)"
         INTEGER division_id FK "Menunjuk tabel divisions"
-        TEXT program
-        TEXT kegiatan
-        TEXT sub_kegiatan
-        TEXT lokasi
-        INTEGER nilai_proyek "Nilai kontrak dalam Rupiah"
-        TEXT nama_proyek
+        VARCHAR program
+        VARCHAR kegiatan
+        VARCHAR sub_kegiatan
+        VARCHAR lokasi
+        BIGINT nilai_proyek "Nilai kontrak dalam Rupiah"
+        VARCHAR nama_proyek
         TEXT deskripsi_singkat "Opsional"
-        TEXT file_spk "Path berkas SPK"
-        TEXT file_spmk "Path berkas SPMK"
-        TEXT file_ba "Path berkas BA/BAST"
-        TEXT file_spektek "Path berkas Spektek"
-        TEXT file_rab "Path berkas RAB"
-        TEXT file_asb_drawing "Path As-Built Drawing"
-        TEXT uploaded_at "Format YYYY-MM-DD HH:MM:SS"
+        VARCHAR file_spk "Path berkas SPK"
+        VARCHAR file_spmk "Path berkas SPMK"
+        VARCHAR file_ba "Path berkas BA/BAST"
+        VARCHAR file_spektek "Path berkas Spektek"
+        VARCHAR file_rab "Path berkas RAB"
+        VARCHAR file_asb_drawing "Path As-Built Drawing"
+        TIMESTAMPTZ uploaded_at "Waktu unggah"
         INTEGER uploaded_by FK "Menunjuk tabel users"
+        BOOLEAN is_deleted "Status soft delete (default false)"
+        TIMESTAMPTZ deleted_at "Waktu penghapusan (nullable)"
+        INTEGER deleted_by FK "Pengguna yang menghapus (nullable)"
+    }
+
+    FEEDBACKS {
+        BIGSERIAL id PK
+        VARCHAR nama_pengirim "Opsional"
+        VARCHAR kontak_pengirim "Opsional"
+        VARCHAR kategori "Umum / Saran / Keluhan / dll."
+        TEXT pesan "Isi feedback"
+        VARCHAR status "baru / dibaca / ditindaklanjuti"
+        TIMESTAMPTZ created_at "Waktu pengiriman"
+        INTEGER reviewed_by FK "Peninjau (nullable)"
+        TIMESTAMPTZ reviewed_at "Waktu peninjauan (nullable)"
+    }
+
+    SITE_ACCESS_LOGS {
+        BIGSERIAL id PK
+        VARCHAR path "Path halaman yang diakses"
+        VARCHAR ip_hash "Hash IP pengunjung"
+        TEXT user_agent "Browser pengunjung"
+        TIMESTAMPTZ visited_at "Waktu kunjungan"
+        INTEGER user_id FK "Pengguna (nullable)"
+    }
+
+    GUEST_BOOKS {
+        SERIAL id PK
+        VARCHAR nama "Nama tamu"
+        TEXT alamat "Alamat tamu"
+        VARCHAR no_telp "Nomor telepon"
+        TEXT keperluan "Keperluan kunjungan"
+        VARCHAR ip_address "IP pengunjung"
+        TEXT user_agent "Browser pengunjung"
+        TIMESTAMPTZ created_at "Waktu pengisian"
+    }
+
+    ACTIVITY_LOGS {
+        SERIAL id PK
+        INTEGER user_id FK "Pengguna (nullable)"
+        VARCHAR user_name "Nama pengguna"
+        VARCHAR user_role "Peran pengguna"
+        VARCHAR division_name "Divisi pengguna"
+        VARCHAR action "Jenis aksi (CREATE, UPDATE, DELETE, EXPORT_CSV, EXPORT_XLSX, dll.)"
+        VARCHAR entity_type "Jenis entitas (PROJECT, USER, REPORT, dll.)"
+        VARCHAR entity_id "ID entitas yang terpengaruh"
+        TEXT description "Deskripsi aktivitas"
+        VARCHAR ip_address "IP pengguna"
+        TIMESTAMPTZ created_at "Waktu aktivitas"
     }
 ```
 
@@ -214,15 +282,20 @@ erDiagram
 | Atribut | Batasan | Alasan |
 | :--- | :--- | :--- |
 | `roles.role_name` | `NOT NULL UNIQUE` | Nama peran harus unik agar tidak terjadi duplikasi hak akses. |
-| `divisions.code` | `NOT NULL UNIQUE` | Kode singkat unit kerja (BM, SDA, PKP, PB, WAS, UPT-PAL, UPT-PJU, UPT-RUSUN, SEKRETARIAT) dipakai sebagai label ringkas pada tabel dan badge antarmuka. |
+| `divisions.code` | `NOT NULL UNIQUE` | Kode singkat unit kerja dipakai sebagai label ringkas pada tabel dan badge antarmuka. |
 | `users.username` | `NOT NULL UNIQUE` | Menjaga keunikan identitas masuk seluruh akun sistem. |
 | `users.division_id` | *Nullable* | Super Admin beroperasi lintas divisi sehingga tidak terikat pada satu divisi (bernilai `null`). |
 | `project_data.kode_arsip` | `NOT NULL UNIQUE` | Kode arsip merupakan penanda unik dokumen sehingga tidak boleh ganda. |
 | `project_data.file_*` (6 kolom) | *Nullable* | Berkas kontrak dan teknis boleh diunggah bertahap mengikuti progres pekerjaan proyek. |
-| `project_data.division_id` & `uploaded_by` | `NOT NULL` + *Foreign Key* | Menjaga konsistensi data; setiap arsip wajib memiliki kepemilikan divisi dan pengungguh yang jelas. |
+| `project_data.division_id` & `uploaded_by` | `NOT NULL` + *Foreign Key* | Menjaga konsistensi data; setiap arsip wajib memiliki kepemilikan divisi dan pengunggah yang jelas. |
+| `project_data.is_deleted` & `deleted_at` & `deleted_by` | *Soft Delete* | Data yang dihapus tidak langsung hilang permanen, melainkan dipindahkan ke kotak sampah dengan catatan alasan, sehingga dapat dipulihkan. |
+| `activity_logs` | *Audit Trail* | Pencatatan seluruh aktivitas pengguna untuk keperluan audit. |
+| `site_access_logs` | *Visitor Analytics* | Pencatatan kunjungan portal publik selama 1 tahun terakhir. |
+| `guest_books` | *Buku Tamu Digital* | Pencatatan identitas tamu umum sebelum mengakses katalog arsip digital. |
+| `feedbacks` | *Feedback/Aspirasi* | Formulir kritik, saran, dan aspirasi masyarakat yang dapat dikelola oleh Super Admin. |
 
 #### 2.2.4 Flowchart Sistem
-Berikut adalah alur logika (*flowchart*) untuk ke-4 proses utama dalam aplikasi:
+Berikut adalah alur logika (*flowchart*) untuk proses utama dalam aplikasi:
 
 ##### A. Flowchart Proses Login & Otorisasi
 ```mermaid
@@ -288,7 +361,7 @@ flowchart TD
     D --> E{Role == Super Admin?}
     E -- Ya --> F[Tampilkan Konfirmasi Hapus]
     F --> G{Yakin Hapus?}
-    G -- Ya --> H[Hapus Data dari Database]
+    G -- Ya --> H[Hapus Data dari Database (Soft Delete)]
     H --> I[Tampilkan Notifikasi 'Berhasil Dihapus']
     G -- Tidak --> J[Batal]
     E -- Tidak: User Biasa --> K[Tampilkan Pesan 'Akses Ditolak']
@@ -333,6 +406,8 @@ classDiagram
         +viewAllProject()
         +editAllProject()
         +deleteProject()
+        +restoreProject()
+        +viewActivityLog()
     }
     class ProjectData {
         +int id
@@ -343,7 +418,7 @@ classDiagram
         +string kegiatan
         +string sub_kegiatan
         +string lokasi
-        +int nilai_proyek
+        +bigint nilai_proyek
         +string nama_proyek
         +string deskripsi_singkat
         +string file_spk
@@ -352,13 +427,47 @@ classDiagram
         +string file_spektek
         +string file_rab
         +string file_asb_drawing
-        +string uploaded_at
+        +timestamp uploaded_at
         +int uploaded_by
+        +boolean is_deleted
+        +timestamp deleted_at
+        +int deleted_by
         +upload()
         +update()
         +delete()
         +download()
         +view()
+    }
+    class Feedback {
+        +int id
+        +string nama_pengirim
+        +string kontak_pengirim
+        +string kategori
+        +string pesan
+        +string status
+        +timestamp created_at
+        +int reviewed_by
+        +timestamp reviewed_at
+    }
+    class GuestBook {
+        +int id
+        +string nama
+        +string alamat
+        +string no_telp
+        +string keperluan
+        +timestamp created_at
+    }
+    class ActivityLog {
+        +int id
+        +int user_id
+        +string user_name
+        +string user_role
+        +string division_name
+        +string action
+        +string entity_type
+        +string entity_id
+        +string description
+        +timestamp created_at
     }
 
     Role "1" -- "0..*" User : memiliki
@@ -366,6 +475,8 @@ classDiagram
     User <|-- SuperAdmin
     User "1" -- "0..*" ProjectData : mengunggah
     Division "1" -- "0..*" ProjectData : memiliki arsip
+    User "1" -- "0..*" ActivityLog : mencatat
+    User "1" -- "0..*" Feedback : meninjau
 ```
 
 > **Catatan implementasi:** pada kode sumber, penentuan peran tidak diwujudkan melalui pewarisan kelas secara literal, melainkan melalui pemeriksaan nilai `role_id` pada fungsi `isSuperAdmin()` (nilai `1` menandai Super Admin) dan `canEditProject()` yang membandingkan `division_id` pengguna dengan `division_id` proyek. Class Diagram di atas menggambarkan model konseptual hak akses yang berlaku.
@@ -377,15 +488,18 @@ Rancangan *wireframe* halaman utama (**Sistem Arsip Proyek Strategis**) terdiri 
    * `Data Arsip`
    * `Tambah Arsip`
    * `Kelola Pengguna` — **hanya ditampilkan bagi Super Admin**
+   * `Log Aktivitas` — **hanya ditampilkan bagi Super Admin**
+   * `Buku Tamu` — **hanya ditampilkan bagi Super Admin & User Biasa**
+   * `Aspirasi / Feedback` — **hanya ditampilkan bagi Super Admin & User Biasa**
    * `Panduan`
    * `Keluar (Logout)` — ter-*pin* di bagian bawah sidebar
-2. **Header Atas:** Menampilkan nama pengguna beserta informasi peran dan divisinya (contoh: *User Biasa - Bidang Bina Marga*), dilengkapi badge peran (`Super Admin` berlatar kuning atau `User Biasa` berlatar netral).
+2. **Header Atas:** Menampilkan nama pengguna beserta informasi peran dan divisinya (contoh: *User Biasa - Bidang Bina Marga*), dilengkapi badge peran.
 3. **Kartu Ringkasan Statistik (*Summary Cards*) — khusus Super Admin:**
    * `Total Arsip` (seluruh divisi)
    * `Semua Bidang` (cakupan akses lintas divisi)
    * `File Terbaru` (unggah dalam 30 hari terakhir)
    * `Dokumen Belum Lengkap`
-4. **Banner Identitas Bidang — khusus User Biasa:** sebagai pengganti kartu statistik, menampilkan nama divisi beserta kode singkatnya dan penjelasan bahwa data lintas bidang tetap dapat dilihat demi transparansi.
+4. **Banner Identitas Bidang — khusus User Biasa:** sebagai pengganti kartu statistik, menampilkan nama divisi beserta kode singkatnya.
 5. **Bilah Pencarian & Filter** (dipasang langsung di atas tabel dan berlaku seketika tanpa tombol *filter* tambahan):
    * Input pencarian kata kunci (*search bar*)
    * Dropdown filter `Tahun`, `Bidang`, dan `Status Berkas` (Lengkap / Belum Lengkap)
@@ -396,6 +510,8 @@ Rancangan *wireframe* halaman utama (**Sistem Arsip Proyek Strategis**) terdiri 
    * Kolom `Aksi` memuat: `Lihat Detail` (ikon mata), `Edit` (ikon pensil, nonaktif bila proyek bukan milik divisi pengguna), dan `Hapus` (ikon tong sampah, **hanya bagi Super Admin**).
    * Unduhan berkas dilakukan melalui *modal* detail proyek yang memuat *checklist* 6 dokumen fisik.
    * Dilengkapi komponen navigasi halaman (*Pagination*) dengan pilihan ukuran halaman `10`, `25`, atau `50` baris.
+7. **Portal Publik (`/arsip`):** Halaman katalog arsip digital 16 kolom untuk masyarakat, dilengkapi verifikasi buku tamu dan permintaan PPID.
+8. **Halaman Landing Page (`/`):** Halaman publik yang tidak memerlukan sesi, menampilkan profil sistem, paket strategis, berita proyek, dan formulir feedback.
 
 ---
 
@@ -410,15 +526,7 @@ Pengembangan sistem menggunakan pendekatan iteratif **Agile** melalui 5 tahapan 
 5. **Penerapan dan Evaluasi (*Deployment & Evaluation*):** *Deployment* sistem ke lingkungan operasional DPUPKP Kota Yogyakarta serta evaluasi akhir terkait penyelesaian masalah penumpukan dokumen dan kemudahan pengecekan integritas daerah.
 
 ### 3.2 Timeline Pelaksanaan Capstone 2 (4 Bulan)
-
-| Tahapan Sistem | Aktivitas | Penanggung Jawab | Bulan 1 (M1-M4) | Bulan 2 (M1-M4) | Bulan 3 (M1-M4) | Bulan 4 (M1-M4) |
-| :--- | :--- | :--- | :-: | :-: | :-: | :-: |
-| **Perancangan** | Finalisasi Desain & Persiapan Lingkungan | Chesta Yurcel Z. & Syandy Arda S. | M1 - M2 | - | - | - |
-| **Pengembangan dan Implementasi** | Pembuatan Antarmuka (*Front-End*) | Yudha Putra R. & Chesta Yurcel Z. | M3 - M4 | M1 - M2 | - | - |
-| **Pengembangan dan Implementasi** | Pembuatan Logika *Back-End* | Muhammad Zaky M. & Syandy Arda S. | - | M1 - M4 | M1 - M2 | - |
-| **Pengembangan dan Implementasi** | Integrasi Database & Fitur Unggah Dokumen | Semua Anggota | - | - | M2 - M4 | - |
-| **Pengujian Sistem** | Pengujian Validasi RBAC | Semua Anggota | - | - | - | M1 - M2 |
-| **Pengujian & Penerapan** | Perbaikan *Bug*, Optimalisasi & *Deployment* | Muhammad Zaky M. & Yudha Putra R. | - | - | - | M2 - M4 |
+(Timeline tetap sama seperti versi sebelumnya.)
 
 ### 3.3 Spesifikasi Alat dan Bahan
 
@@ -435,7 +543,7 @@ Pengembangan sistem menggunakan pendekatan iteratif **Agile** melalui 5 tahapan 
 * **Bahasa Pemrograman:** TypeScript 5 dengan pustaka React 19
 * **Bahasa Antarmuka (*Styling*):** Tailwind CSS v4
 * **Pustaka Ikon Antarmuka:** Lucide React
-* **Bahasa Basis Data & Driver:** SQLite melalui driver `better-sqlite3` (berbasis berkas, mode `WAL`, *foreign key* diaktifkan)
+* **Bahasa Basis Data & Driver:** PostgreSQL melalui driver `pg` (Connection Pool), di-host pada layanan **Supabase** (mode Transaction Pooler, port 6543)
 * **Runtime & Package Manager:** Node.js (versi 22 LTS) dengan npm
 * **Server Aplikasi:** Server bawaan Next.js — `npm run dev` (mode pengembangan) dan `npm run build && npm run start` (mode produksi)
 * **Pemodelan Visual:** PlantUML / Draw.io (Mermaid untuk diagram *flowchart* pada dokumen ini)
@@ -452,34 +560,42 @@ Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol 
 | **Token sesi** | Berformat `<base64url(payload)>.<base64url(HMAC-SHA256)>`. Cookie `dpupkp_session` ditandatangani dengan kunci rahasia server, sehingga **tidak dapat dipalsukan** oleh pihak klien (termasuk dalam menaikkan `role_id` menjadi Super Admin). |
 | **Perbandingan tanda tangan** | Menggunakan `crypto.timingSafeEqual` agar tidak bocor melalui analisis *timing*. |
 | **Validasi payload** | Setiap field payload divalidasi secara *runtime* (bukan sekadar *cast* TypeScript), termasuk masa berlaku token (`exp`). |
-| **Proteksi cookie** | Atribut `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age` 7 hari, dan `Secure` otomatis aktif pada mode produksi. |
+| **Proteksi cookie** | Atribut `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age` 8 jam, dan `Secure` otomatis aktif pada mode produksi. |
 | **Pembatasan laju (*rate limiting*)** | Percobaan login gagal diblokir sementara dengan jeda eksponensial (maks. 5 percobaan), mencegah serangan *brute force* maupun *credential stuffing*. |
+| **Masa berlaku sesi** | 8 jam (timeout). Pengguna akan mendapat notifikasi saat sesi mendekati kedaluwarsa. |
 
 #### b. Otorisasi (RBAC)
 | Kewenangan | Penegakan di server |
 | :--- | :--- |
 | Menambah data | User Biasa terkunci pada `division_id` miliknya; percobaan menunjuk divisi lain ditolak `403`. |
 | Mengubah data | Hanya Super Admin atau pemilik divisi proyek (`canEditProject`). |
-| Menghapus data | Eksklusif Super Admin (`canDeleteProject`). |
+| Menghapus data | Eksklusif Super Admin (`canDeleteProject`). Soft delete dengan catatan alasan + opsi hapus permanen. |
+| Memulihkan data | Eksklusif Super Admin (restore dari kotak sampah). |
 | Kelola pengguna | Eksklusif Super Admin pada seluruh *endpoint* `GET`/`POST`/`PUT`/`DELETE` `/api/users`. |
 | Melihat data | Terbuka lintas divisi (memenuai kebutuhan transparansi antar unit kerja). |
+| Ekspor data (CSV/Excel) | Eksklusif Super Admin. |
+| Log aktivitas | Eksklusif Super Admin. |
+| Portal publik | Pengguna eksternal dapat mengakses katalog arsip, buku tamu, dan feedback tanpa akun internal. |
 
 #### c. Proteksi Data
 | Aspek | Implementasi |
 | :--- | :--- |
-| **Endpoint dokumen** | `/docs/[filename]` kini memerlukan sesi valid. Akses anonim akan dialihkan ke halaman login. |
+| **Endpoint dokumen** | `/docs/[filename]` memerlukan sesi valid. Akses anonim akan dialihkan ke halaman login. |
 | **Penyimpanan berkas** | Dokumen disimpan di `data/uploads/` — **di luar** folder `public/`, sehingga tidak dapat disajikan sebagai aset statis tanpa pemeriksaan autentikasi. |
 | **Penyajian berkas** | Selalu sebagai lampiran (`Content-Disposition: attachment`) dengan header `X-Content-Type-Options: nosniff` dan `Content-Security-Policy: sandbox`, sehingga berkas aktif (`.html`, `.svg`, `.js`) tidak dapat dieksekusi pada *origin* aplikasi. |
 | **Allow-list format** | Unggahan dibatasi pada format dokumen yang relevan (PDF, XLSX, XLS, DOC, DOCX, DWG, DXF, PNG, JPG, JPEG, ZIP, RAR, 7Z). Format di luar daftar ditolak `400`. |
 | **Batas ukuran** | Bawaan 2 GB, dapat dikonfigurasi lewat `MAX_UPLOAD_BYTES`. Unggahan dialirkan ke disk (*streaming*) sehingga tidak membebani memori server. |
 | **Kebocoran kredensial** | Kolom `password` **tidak pernah** dipilih pada kueri `/api/users`, sehingga hash kata sandi tidak pernah dikirim ke peramban. |
 | **Perlindungan akun** | Pengguna tidak dapat menurunkan peran akunnya sendiri, dan sistem selalu menyisakan minimal satu akun Super Admin. |
+| **Row Level Security (RLS)** | RLS diaktifkan pada seluruh tabel PostgreSQL (Supabase) agar tabel tidak terekspos secara publik melalui PostgREST API. |
+| **Log Aktivitas** | Seluruh aktivitas (login, CRUD, ekspor) dicatat ke tabel `activity_logs` untuk keperluan audit. |
 
 #### d. Ketahanan Sistem dan Pemeliharaan
 | Aspek | Implementasi |
 | :--- | :--- |
 | **Paginasi** | Dilakukan di sisi server (`LIMIT`/`OFFSET`) dengan penghitungan total, bukan di sisi klien, sehingga performa tetap baik pada data bertumbuh. |
-| **Basis data** | Tidak lagi disimpan di *version control*. Basis data dapat dibangun ulang sepenuhnya melalui `npm run db:seed`. |
+| **Basis data** | PostgreSQL di-host pada Supabase. Basis data dapat dibangun ulang melalui `npm run db:seed:supabase` (untuk Supabase) atau `npm run db:seed` (untuk SQLite lokal). |
+| **CI/CD** | GitHub Actions dengan PostgreSQL service container. Pipeline menjalankan lint, build, dan 48 pengujian integrasi. |
 | **Uji otomatis** | `npm test` menjalankan 48 pengujian integrasi yang memverifikasi penolakan cookie palsuan, ketiadaan kebocoran kata sandi, proteksi dokumen, pembatasan format unggahan, *rate limiting*, otorisasi peran, kebenaran paginasi, serta ketersediaan landing page publik tanpa melemahkan proteksi halaman dashboard. Kode juga lulus pemeriksaan `npm run lint` (0 masalah). |
 
 ### 3.5 Cara Menjalankan Proyek
@@ -488,14 +604,18 @@ Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol 
 # 1. Pasang dependensi
 npm install
 
-# 2. Siapkan konfigurasi lingkungan (wajib diisi pada mode produksi)
+# 2. Siapkan konfigurasi lingkungan
 cp .env.example .env.local
-#    Lalu isi SESSION_SECRET dengan nilai acak minimal 32 karakter
+#    Isi DATABASE_URL dengan connection string Supabase Anda
+#    Isi SESSION_SECRET dengan nilai acak minimal 32 karakter
 
-# 3. Bangun ulang basis data beserta data awal (10 akun + 12 arsip contoh)
-npm run db:seed
+# 3. Bangun skema basis data (jalankan SQL di Supabase SQL Editor)
+#    Lihat scripts/supabase-schema.sql
 
-# 4. Jalankan aplikasi
+# 4. Seed data awal (10 akun + 15 arsip contoh)
+npm run db:seed:supabase
+
+# 5. Jalankan aplikasi
 npm run dev          # mode pengembangan — http://localhost:3000
 # npm run build && npm run start   # mode produksi
 ```
@@ -505,8 +625,10 @@ npm run dev          # mode pengembangan — http://localhost:3000
 | Perintah | Fungsi |
 | :--- | :--- |
 | `npm run db:seed` | Membangun ulang basis data SQLite beserta data awal (kata sandi di-*hash* dengan bcrypt). |
+| `npm run db:seed:supabase` | Seed data awal ke PostgreSQL (Supabase). |
+| `npm run db:seed:ci` | Seed data untuk CI/CD (GitHub Actions). |
 | `npm run db:migrate-passwords` | Mengubah kata sandi lama yang masih plaintext menjadi hash bcrypt. |
-| `npm test` | Menjalankan seluruh pengujian integrasi yang memverifikasi penolakan cookie palsuan, ketiadaan kebocoran kata sandi, proteksi dokumen, pembatasan format unggahan, *rate limiting*, otorisasi peran, kebenaran paginasi, serta ketersediaan landing page publik. |
+| `npm test` | Menjalankan seluruh pengujian integrasi (server harus berjalan). |
 | `npm run lint` | Pemeriksaan kualitas kode dengan ESLint. |
 
 > **Catatan demo:** kata sandi awal untuk seluruh akun tersimpan sebagai *seed* pada `scripts/seed-data.mjs` dalam bentuk teks biasa, lalu di-*hash* saat basis data dibangun. Pada lingkungan produksi, seluruh kata sandi wajib diganti.
@@ -519,17 +641,17 @@ Sistem memiliki halaman landing publik di `/` yang **tidak memerlukan sesi**. Ha
 
 | Bagian | Isi |
 | :--- | :--- |
-| **Header sticky** | Lambang instansi, navigasi anchor, tombol pencarian, dan tombol `Masuk ke Sistem` |
+| **Header sticky** | Lambang instansi, navigasi anchor, dan tombol `Masuk ke Sistem` |
 | **Hero** | Foto montage dengan overlay gelap, judul sistem, nama dinas, dan tautan menuju bagian ringkasan |
 | **Intro + CTA** | Penjelasan singkat dan dua tombol aksi (`Masuk ke Sistem Arsip`, `Lihat Paket Strategis`) |
-| **Strip statistik** | Angka **live** dari basis data (jumlah arsip, unit kerja, total nilai kontrak, jenis dokumen wajib) melalui endpoint publik `/api/public/stats` |
 | **Paket Strategis** | Enam paket strategis dengan foto dan deskripsi tersusun berselang-seling |
 | **Berita Proyek** | Dua kolom: gambar utama dan daftar berita tertaut ke sumber resmi |
+| **Feedback/Aspirasi** | Formulir feedback masyarakat (shortcut dari navbar dan hero) |
 | **Footer** | Identitas dinas, tautan, dan kontak resmi |
 
 **Catatan teknis:**
 
-- Endpoint `/api/public/stats` hanya mengembalikan **angka agregat** (jumlah arsip, jumlah unit kerja, total nilai kontrak, tingkat kelengkapan dokumen). Tidak ada data pengguna, kredensial, maupun metadata proyek individual yang dikembalikan.
+- Endpoint `/api/public/stats` hanya mengembalikan **angka agregat** (jumlah arsip, jumlah unit kerja, total nilai kontrak, tingkat kelengkapan dokumen, statistik kunjungan 1 tahun). Tidak ada data pengguna, kredensial, maupun metadata proyek individual yang dikembalikan.
 - Seluruh komponen halaman berada pada `src/components/landing/`, sedangkan konten statis dipusatkan pada `src/lib/landing-content.ts` agar mudah diperbarui.
 - Halaman memakai route group `src/app/(landing)/` sehingga tidak memengaruhi antarmuka dashboard yang memerlukan sesi.
 
