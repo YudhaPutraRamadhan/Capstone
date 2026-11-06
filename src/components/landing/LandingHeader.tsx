@@ -16,7 +16,7 @@ export default function LandingHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[#dee3e9] bg-white/90 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-white/30 bg-white/40 backdrop-blur-xl shadow-[0_1px_3px_rgba(20,22,26,0.06)]">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         {/* Logo + identitas instansi */}
         <Link
@@ -106,7 +106,7 @@ export default function LandingHeader() {
         <nav
           id="landing-mobile-nav"
           aria-label="Navigasi utama (mobile)"
-          className="border-t border-[#dee3e9] bg-white px-4 py-3 lg:hidden"
+          className="border-t border-white/30 bg-white/60 px-4 py-3 backdrop-blur-xl lg:hidden"
         >
           <ul className="space-y-1">
             {NAV_ITEMS.map((item) => (
