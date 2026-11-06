@@ -401,16 +401,8 @@ export default function EditProyekPage() {
 
   const isSuperAdmin = user?.role_id === 1;
 
-  const selectedDivision = divisions.find(
-    (d) => String(d.id) === String(formData.division_id)
-  );
-  const activeDivisionCode = selectedDivision?.code || "";
+  // (selectedDivision tidak lagi dibutuhkan setelah kodeCheck dihapus)
 
-  const kodeCheck = validateKodeArsip(
-    formData.kode_arsip,
-    formData.tahun,
-    activeDivisionCode || undefined
-  );
   const namaCheck = validateProjectText("Nama Proyek", formData.nama_proyek, 8, true, 2);
   const lokasiCheck = validateProjectText("Lokasi Pelaksanaan", formData.lokasi, 4, true, 1);
   const programCheck = validateProjectText("Program", formData.program, 6, true, 2);
