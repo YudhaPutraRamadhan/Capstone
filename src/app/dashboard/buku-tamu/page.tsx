@@ -13,9 +13,11 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   RotateCcw,
   Users,
   X,
+  FileSpreadsheet,
 } from "lucide-react";
 import type { GuestBookEntry } from "@/types";
 
@@ -30,6 +32,10 @@ export default function BukuTamuDashboardPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 25;
   const [totalCount, setTotalCount] = useState(0);
+
+  // Export
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
   // Stats
   const [stats, setStats] = useState<{
@@ -136,30 +142,36 @@ export default function BukuTamuDashboardPage() {
     }
   };
 
-  // Export CSV
-  const exportCSV = () => {
-    if (entries.length === 0) return;
+  // Ekspor laporan (CSV atau Excel) — server-side agar seluruh data terambil
+  const handleExport = (format: "csv" | "xlsx") => {
+    setIsExporting(true);
+    const params = new URLSearchParams();
+    if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+    params.set("format", format);
 
-    const headers = ["ID", "Waktu Akses (WIB)", "Nama Pengunjung", "Nomor Telepon", "Alamat / Domisili", "Keperluan"];
-    const rows = entries.map((e) => [
-      e.id,
-      `"${formatWIB(e.created_at)}"`,
-      `"${e.nama.replace(/"/g, '""')}"`,
-      `"${e.no_telp.replace(/"/g, '""')}"`,
-      `"${e.alamat.replace(/"/g, '""')}"`,
-      `"${(e.keperluan || "-").replace(/"/g, '""')}"`,
-    ]);
-
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
+    const exportUrl = `/api/guest-books?${params.toString()}`;
     const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", `buku_tamu_dpupkp_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.href = exportUrl;
+    link.setAttribute(
+      "download",
+      `buku_tamu_dpupkp_${new Date().toISOString().slice(0, 10)}.${format === "xlsx" ? "xlsx" : "csv"}`
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => setIsExporting(false), 1500);
   };
+
+  const handleExportCSV = () => handleExport("csv");
+  const handleExportXLSX = () => handleExport("xlsx");
+
+  // Tutup dropdown ekspor bila klik di luar
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const handler = () => setExportMenuOpen(false);
+    document.addEventListener("click", handler);
+    return () => document.removeEventListener("click", handler);
+  }, [exportMenuOpen]);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
@@ -184,15 +196,52 @@ export default function BukuTamuDashboardPage() {
         description="Rekap data masyarakat dan pihak eksternal yang mengakses katalog arsip proyek digital"
         actions={
           <>
-            <button
-              type="button"
-              onClick={exportCSV}
-              disabled={entries.length === 0}
-              className="inline-flex items-center gap-2 rounded-full border border-[#dee3e9] bg-white px-4 py-2 text-xs font-bold text-[#444950] transition-colors hover:bg-[#f1f4f7] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Download className="h-4 w-4" />
-              <span>Ekspor CSV</span>
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setExportMenuOpen((prev) => !prev);
+                }}
+                disabled={entries.length === 0 || isExporting}
+                className="inline-flex items-center gap-2 rounded-full border border-[#dee3e9] bg-white px-4 py-2 text-xs font-bold text-[#444950] transition-colors hover:bg-[#f1f4f7] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {isExporting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )}
+                <span>Ekspor Data</span>
+                <ChevronDown className="h-3 w-3" />
+              </button>
+
+              {exportMenuOpen && !isExporting && (
+                <div className="absolute right-0 z-30 mt-2 w-44 overflow-hidden rounded-xl border border-[#dee3e9] bg-white shadow-lg">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      handleExportCSV();
+                    }}
+                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs font-semibold text-[#0a1317] transition-colors hover:bg-[#f1f4f7]"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[#5d6c7b]" />
+                    Ekspor CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      handleExportXLSX();
+                    }}
+                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs font-semibold text-[#0a1317] transition-colors hover:bg-[#f1f4f7]"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-[#31a24c]" />
+                    Ekspor Excel (.xlsx)
+                  </button>
+                </div>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => fetchEntries()}

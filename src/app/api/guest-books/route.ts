@@ -1,7 +1,25 @@
 import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { escapeCsvField } from "@/lib/utils";
 import type { GuestBookEntry } from "@/types";
+
+/** Format timestamp ISO ke format WIB (Asia/Jakarta). */
+function formatWIB(iso: string): string {
+  try {
+    const d = new Date(iso);
+    return new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(d) + " WIB";
+  } catch {
+    return iso;
+  }
+}
 
 export async function GET(request: Request) {
   try {
@@ -37,6 +55,139 @@ export async function GET(request: Request) {
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+    // --- Ekspor (CSV atau Excel) ---
+    const exportFormat = (
+      searchParams.get("format") ||
+      searchParams.get("export") ||
+      ""
+    ).toLowerCase();
+    const isCsvExport = exportFormat === "csv";
+    const isXlsxExport =
+      exportFormat === "xlsx" || exportFormat === "excel" || exportFormat === "xls";
+
+    if (isCsvExport || isXlsxExport) {
+      const allEntries = await query<GuestBookEntry>(
+        `SELECT id, nama, alamat, no_telp, keperluan, created_at
+         FROM guest_books
+         ${whereClause}
+         ORDER BY created_at DESC, id DESC
+         LIMIT 10000`,
+        params
+      );
+
+      const headers = [
+        "No",
+        "Waktu Akses (WIB)",
+        "Nama Pengunjung",
+        "Nomor Telepon",
+        "Alamat / Domisili",
+        "Keperluan",
+      ];
+
+      const rawRows = allEntries.map((e, idx) => [
+        idx + 1,
+        formatWIB(e.created_at),
+        e.nama,
+        e.no_telp,
+        e.alamat,
+        e.keperluan || "-",
+      ]);
+
+      // --- Format Excel (.xlsx) ---
+      if (isXlsxExport) {
+        const ExcelJS = (await import("exceljs")).default;
+        const workbook = new ExcelJS.Workbook();
+        workbook.creator = "Buku Tamu Digital — DPUPKP Kota Yogyakarta";
+        workbook.created = new Date();
+
+        const sheet = workbook.addWorksheet("Buku Tamu", {
+          views: [{ state: "frozen", ySplit: 1 }],
+        });
+
+        sheet.columns = headers.map((header, index) => ({
+          header,
+          key: `col${index}`,
+          width: index === 0 ? 6 : index === 1 ? 22 : 28,
+        }));
+
+        rawRows.forEach((row) => {
+          sheet.addRow(row);
+        });
+
+        // Styling header
+        const headerRow = sheet.getRow(1);
+        headerRow.height = 30;
+        headerRow.eachCell((cell) => {
+          cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+          cell.fill = {
+            type: "pattern",
+            pattern: "solid",
+            fgColor: { argb: "FF31386F" },
+          };
+          cell.alignment = {
+            vertical: "middle",
+            horizontal: "center",
+            wrapText: true,
+          };
+          cell.border = {
+            top: { style: "thin", color: { argb: "FF31386F" } },
+            left: { style: "thin", color: { argb: "FF31386F" } },
+            bottom: { style: "thin", color: { argb: "FF31386F" } },
+            right: { style: "thin", color: { argb: "FF31386F" } },
+          };
+        });
+
+        // Zebra striping + border pada baris data
+        rawRows.forEach((_row, rowIndex) => {
+          const dataRow = sheet.getRow(rowIndex + 2);
+          dataRow.eachCell((cell) => {
+            cell.border = {
+              top: { style: "thin", color: { argb: "FFDEE3E9" } },
+              left: { style: "thin", color: { argb: "FFDEE3E9" } },
+              bottom: { style: "thin", color: { argb: "FFDEE3E9" } },
+              right: { style: "thin", color: { argb: "FFDEE3E9" } },
+            };
+            if (rowIndex % 2 === 1) {
+              cell.fill = {
+                type: "pattern",
+                pattern: "solid",
+                fgColor: { argb: "FFF8FAFC" },
+              };
+            }
+          });
+        });
+
+        const buffer = await workbook.xlsx.writeBuffer();
+        const filename = `buku_tamu_dpupkp_${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+        return new NextResponse(buffer, {
+          status: 200,
+          headers: {
+            "Content-Type":
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "Content-Disposition": `attachment; filename="${filename}"`,
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+
+      // --- Format CSV (RFC 4180 dengan UTF-8 BOM) ---
+      const csvRows = rawRows.map((row) =>
+        row.map((v) => escapeCsvField(v)).join(",")
+      );
+      const csvContent =
+        "\uFEFF" + [headers.map(escapeCsvField).join(","), ...csvRows].join("\r\n");
+      const filename = `buku_tamu_dpupkp_${new Date().toISOString().slice(0, 10)}.csv`;
+
+      return new NextResponse(csvContent, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+        },
+      });
+    }
 
     // 1. Total data filtered
     const countRow = await queryOne<{ count: string | number }>(
