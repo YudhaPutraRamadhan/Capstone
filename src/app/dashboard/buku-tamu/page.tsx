@@ -245,10 +245,11 @@ export default function BukuTamuDashboardPage() {
             <button
               type="button"
               onClick={() => fetchEntries()}
-              className="inline-flex items-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0457cb]"
+              title="Perbarui Data"
+              className="flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-4 py-2 text-xs font-bold text-[#444950] transition-colors hover:bg-[#f1f4f7] hover:text-[#0a1317]"
             >
-              <RotateCcw className="h-4 w-4" />
-              <span>Segarkan</span>
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Refresh</span>
             </button>
           </>
         }
