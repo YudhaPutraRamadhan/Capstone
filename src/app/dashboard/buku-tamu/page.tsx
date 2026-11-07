@@ -140,7 +140,7 @@ export default function BukuTamuDashboardPage() {
   const exportCSV = () => {
     if (entries.length === 0) return;
 
-    const headers = ["ID", "Waktu Akses (WIB)", "Nama Pengunjung", "Nomor Telepon", "Alamat / Domisili", "Keperluan", "IP Address"];
+    const headers = ["ID", "Waktu Akses (WIB)", "Nama Pengunjung", "Nomor Telepon", "Alamat / Domisili", "Keperluan"];
     const rows = entries.map((e) => [
       e.id,
       `"${formatWIB(e.created_at)}"`,
@@ -148,7 +148,6 @@ export default function BukuTamuDashboardPage() {
       `"${e.no_telp.replace(/"/g, '""')}"`,
       `"${e.alamat.replace(/"/g, '""')}"`,
       `"${(e.keperluan || "-").replace(/"/g, '""')}"`,
-      `"${e.ip_address || "-"}"`,
     ]);
 
     const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -328,7 +327,6 @@ export default function BukuTamuDashboardPage() {
                   <th className="px-4 py-3.5 whitespace-nowrap">Kontak (Telepon / WA)</th>
                   <th className="px-4 py-3.5 min-w-[200px]">Alamat / Domisili / Instansi</th>
                   <th className="px-4 py-3.5 min-w-[200px]">Keperluan Akses</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">Alamat IP</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#dee3e9]">
@@ -374,11 +372,6 @@ export default function BukuTamuDashboardPage() {
                     {/* Keperluan */}
                     <td className="px-4 py-3.5 text-xs text-[#5d6c7b]">
                       {entry.keperluan || "-"}
-                    </td>
-
-                    {/* IP */}
-                    <td className="px-4 py-3.5 font-mono text-[11px] text-[#8595a4] whitespace-nowrap">
-                      {entry.ip_address || "127.0.0.1"}
                     </td>
                   </tr>
                 ))}
