@@ -231,9 +231,6 @@ export default function LogAktivitasPage() {
                   <th scope="col" className="px-4 py-3.5">
                     Rincian Aktivitas
                   </th>
-                  <th scope="col" className="px-4 py-3.5 text-center whitespace-nowrap">
-                    IP Address
-                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#dee3e9]">
@@ -255,9 +252,6 @@ export default function LogAktivitasPage() {
                     </td>
                     <td className="px-4 py-3 text-xs leading-relaxed text-[#1c2d42]">
                       {log.description}
-                    </td>
-                    <td className="px-4 py-3 text-center whitespace-nowrap font-mono text-[11px] text-[#8595a4]">
-                      {log.ip_address || "Internal"}
                     </td>
                   </tr>
                 ))}
