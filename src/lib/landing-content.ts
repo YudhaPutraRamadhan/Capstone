@@ -19,12 +19,12 @@ export const ASSETS = {
   hero: "/landing/gambar_landingpage.jpg",
   placeholder: "/landing/placeholder.svg",
   paket: [
-    "/landing/paket-01.jpg",
-    "/landing/paket-02.jpg",
-    "/landing/paket-03.jpg",
-    "/landing/paket-04.jpg",
-    "/landing/paket-05.jpg",
-    "/landing/paket-06.jpg",
+    "/landing/embung_giwangan.jpg",
+    "/landing/jalan_gedongkuning.jpg",
+    "/landing/smpn10.jpg",
+    "/landing/sah_giwangan.jpg",
+    "/landing/pemukiman_terban.jpg",
+    "/landing/kemantren_gondomanan.jpg",
   ],
   berita: "/landing/berita-utama.jpg",
 } as const;
