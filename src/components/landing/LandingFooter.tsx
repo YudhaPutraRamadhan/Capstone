@@ -41,10 +41,10 @@ export default function LandingFooter() {
                 <p className="text-sm font-bold tracking-tight">
                   Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman
                 </p>
-                <p className="text-xs text-white/60">Kota Yogyakarta</p>
+                <p className="text-xs text-white">Kota Yogyakarta</p>
               </div>
             </div>
-            <p className="mt-5 max-w-sm text-xs leading-relaxed text-white/60">
+            <p className="mt-5 max-w-sm text-xs leading-relaxed text-white">
               Sistem Digitalisasi Arsip Proyek Strategis — portal terpadu
               pengarsipan, pencarian, dan pemantauan dokumen kontrak serta teknis
               lintas bidang dan unit kerja.
@@ -56,7 +56,7 @@ export default function LandingFooter() {
             <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#0091ff]">
               Kontak Resmi
             </h2>
-            <ul className="mt-4 space-y-3 text-xs text-white/70">
+            <ul className="mt-4 space-y-3 text-xs text-white">
               <li className="flex items-start gap-2.5">
                 <MapPin
                   className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/40"
@@ -85,7 +85,7 @@ export default function LandingFooter() {
                 />
                 <a
                   href={`mailto:${KONTAK.email}`}
-                  className="transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
+                  className="text-white transition-colors hover:text-[#0091ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
                 >
                   {KONTAK.email}
                 </a>
@@ -97,7 +97,7 @@ export default function LandingFooter() {
 
       {/* Baris bawah */}
       <div className="border-t border-white/10">
-        <div className="mx-auto max-w-7xl px-4 py-5 text-[11px] leading-relaxed text-white/50 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-5 text-[11px] leading-relaxed text-white sm:px-6 lg:px-8">
           <p>
             © {new Date().getFullYear()} Pemerintah Kota Yogyakarta · Dinas
             Pekerjaan Umum Perumahan dan Kawasan Permukiman
@@ -109,7 +109,7 @@ export default function LandingFooter() {
               href={`https://${KONTAK.website}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="underline decoration-white/30 underline-offset-2 transition-colors hover:text-white/80"
+              className="underline decoration-white/50 underline-offset-2 transition-colors hover:text-[#0091ff]"
             >
               {KONTAK.website}
             </a>
