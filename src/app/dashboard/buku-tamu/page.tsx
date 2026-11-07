@@ -209,9 +209,9 @@ export default function BukuTamuDashboardPage() {
                 {isExporting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <Download className="h-4 w-4" />
+                  <Download className="h-4 w-4 text-[#0064e0]" />
                 )}
-                <span>Ekspor Data</span>
+                <span className="text-[#0064e0]">Ekspor Data</span>
                 <ChevronDown className="h-3 w-3" />
               </button>
 
