@@ -983,15 +983,14 @@ function DashboardPageContent() {
                             </button>
                           ) : (
                             <>
-                          {/* Lihat Detail */}
-                          <button
-                            type="button"
-                            onClick={() => setDetailProject(project)}
+                          {/* Lihat Detail — shortcut ke halaman detail proyek */}
+                          <Link
+                            href={`/dashboard/${project.id}`}
                             className="flex h-7 w-7 items-center justify-center rounded-full border border-[#dee3e9] text-[#444950] hover:bg-[#f1f4f7] hover:text-[#0a1317] hover:border-[#ced0d4] transition-colors"
-                            title="Lihat Detail & Berkas"
+                            title="Lihat Detail Proyek"
                           >
                             <Eye className="h-3.5 w-3.5" />
-                          </button>
+                          </Link>
 
                           {/* Edit - RBAC conditional */}
                           {canEdit ? (
