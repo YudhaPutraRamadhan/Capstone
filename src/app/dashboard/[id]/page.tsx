@@ -228,15 +228,7 @@ export default function DetailProyekPage() {
               )}
             </span>
           </div>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="font-mono text-xs px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-700 rounded font-semibold">
-              {project.kode_arsip}
-            </span>
-            <span className="text-slate-300">•</span>
-            <span className="text-xs text-slate-500">
-              Tahun Anggaran {project.tahun}
-            </span>
-          </div>
+
         </div>
 
         {/* Action Buttons */}
