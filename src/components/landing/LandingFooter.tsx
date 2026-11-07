@@ -10,7 +10,19 @@ import SmartImage from "./ui/SmartImage";
  */
 export default function LandingFooter() {
   return (
-    <footer className="bg-[#0a1317] text-white">
+    <footer className="relative isolate overflow-hidden bg-[#0a1317] text-white">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 opacity-15"
+      >
+        <SmartImage
+          src={ASSETS.hero}
+          alt=""
+          fill
+          sizes="100vw"
+          className="object-cover object-center"
+        />
+      </div>
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
           {/* Identitas dinas */}
