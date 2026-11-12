@@ -230,7 +230,7 @@ export default function EditProyekPage() {
       return;
     }
 
-    const check = validateUploadedFile(file);
+    const check = validateUploadedFile(file, String(field));
     if (!check.valid) {
       setErrorMessage(check.message);
       return;
@@ -248,9 +248,10 @@ export default function EditProyekPage() {
   };
 
   // Upload single file helper
-  const uploadFile = async (file: File): Promise<string> => {
+  const uploadFile = async (file: File, docType?: string): Promise<string> => {
     const body = new FormData();
     body.append("file", file);
+    if (docType) body.append("doc_type", docType);
 
     const res = await fetch("/api/upload", {
       method: "POST",
@@ -346,7 +347,7 @@ export default function EditProyekPage() {
         const newFile = newFiles[stateKey];
         if (newFile) {
           setUploadProgress(`Mengunggah berkas pengganti ${newFile.name}...`);
-          const path = await uploadFile(newFile);
+          const path = await uploadFile(newFile, stateKey);
           if (!path) {
             throw new Error(
               `Berkas ${newFile.name} gagal diunggah. Perubahan tidak disimpan.`

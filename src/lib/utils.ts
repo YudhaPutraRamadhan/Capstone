@@ -133,38 +133,54 @@ export const TAHUN_ANGGARAN_OPTIONS = ["2026", "2025", "2024", "2023"] as const;
 /**
  * Ekstensi berkas yang diizinkan untuk dokumen kearsipan proyek teknis DPUPKP
  */
-export const ALLOWED_FILE_EXTENSIONS = [
-  ".pdf",
-  ".xlsx",
-  ".xls",
-  ".doc",
-  ".docx",
-  ".dwg",
-  ".dxf",
-  ".zip",
-  ".rar",
-  ".7z",
-  ".png",
-  ".jpg",
-  ".jpeg",
-] as const;
+export const ALLOWED_FILE_EXTENSIONS = [".pdf", ".xlsx", ".docx", ".dwg"] as const;
+
+/**
+ * Batasan format berkas per jenis dokumen arsip.
+ * - SPK, SPMK, Berita Acara: PDF saja (dokumen resmi final & ditandatangani)
+ * - Spektek & RAB: PDF, XLSX, atau DOCX
+ * - As-Built Drawing: PDF atau DWG
+ */
+export const DOC_TYPE_ALLOWED_EXTENSIONS: Record<string, readonly string[]> = {
+  spk: [".pdf"],
+  spmk: [".pdf"],
+  ba: [".pdf"],
+  spektek: [".pdf", ".xlsx", ".docx"],
+  rab: [".pdf", ".xlsx", ".docx"],
+  asb_drawing: [".pdf", ".dwg"],
+};
+
+export function getAllowedExtensionsForDocType(
+  docType?: string | null
+): readonly string[] {
+  if (docType && DOC_TYPE_ALLOWED_EXTENSIONS[docType]) {
+    return DOC_TYPE_ALLOWED_EXTENSIONS[docType];
+  }
+  return ALLOWED_FILE_EXTENSIONS;
+}
 
 export const ACCEPTED_FILE_TYPES_ATTR = ALLOWED_FILE_EXTENSIONS.join(",");
 
 /**
  * Validasi berkas unggahan di sisi klien (ekstensi dan ukuran maksimal 100 MB)
  */
-export function validateUploadedFile(file: File | null): { valid: boolean; message: string } {
+export function validateUploadedFile(
+  file: File | null,
+  docType?: string | null
+): { valid: boolean; message: string } {
   if (!file) return { valid: false, message: "Berkas belum dipilih." };
   if (file.size === 0) return { valid: false, message: "Berkas kosong (0 byte) tidak dapat diunggah." };
 
   const ext = ("." + (file.name.split(".").pop() || "")).toLowerCase();
-  const isAllowed = ALLOWED_FILE_EXTENSIONS.some((allowed) => allowed === ext);
+  const allowed = getAllowedExtensionsForDocType(docType);
+  const isAllowed = allowed.some((a) => a === ext);
 
   if (!isAllowed) {
     return {
       valid: false,
-      message: `Format berkas "${ext}" tidak didukung. Harap unggah format dokumen: PDF, DOCX, XLSX, DWG, atau ZIP/RAR.`,
+      message: `Format berkas "${ext}" tidak didukung untuk jenis dokumen ini. Format yang diizinkan: ${allowed
+        .map((a) => a.replace(".", "").toUpperCase())
+        .join(", ")}.`,
     };
   }
 
