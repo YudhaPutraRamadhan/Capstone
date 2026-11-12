@@ -11,8 +11,8 @@ import {
   validateProjectText,
   validateNilaiProyek,
   validateUploadedFile,
+  getAllowedExtensionsForDocType,
   TAHUN_ANGGARAN_OPTIONS,
-  ACCEPTED_FILE_TYPES_ATTR,
 } from "@/lib/utils";
 import type { Division, ProjectDataWithDivision } from "@/types";
 import {
@@ -1050,7 +1050,7 @@ export default function EditProyekPage() {
                         <input
                           type="file"
                           className="hidden"
-                          accept={ACCEPTED_FILE_TYPES_ATTR}
+                          accept={getAllowedExtensionsForDocType(field.key).join(",")}
                           onChange={(e) => {
                             const file = e.target.files?.[0] || null;
                             handleNewFileChange(field.key, file);
