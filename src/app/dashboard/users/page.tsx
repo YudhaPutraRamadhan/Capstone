@@ -21,12 +21,14 @@ import {
   ArrowLeft,
   ShieldAlert,
   Trash2,
+  Building2,
 } from "lucide-react";
 
 interface UserItem {
   id: number;
   name: string;
   username: string;
+  identity_type?: string | null;
   role_id: number;
   role_name?: string;
   division_id: number | null;
@@ -45,6 +47,13 @@ export default function UsersManagementPage() {
 
   const [users, setUsers] = useState<UserItem[]>([]);
   const [divisions, setDivisions] = useState<Division[]>([]);
+
+  // Division management modal state
+  const [isDivisionModalOpen, setIsDivisionModalOpen] = useState(false);
+  const [divisionForm, setDivisionForm] = useState({ division_name: "", type: "", code: "" });
+  const [editingDivision, setEditingDivision] = useState<Division | null>(null);
+  const [divisionModalError, setDivisionModalError] = useState<string | null>(null);
+  const [divisionSubmitting, setDivisionSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -65,6 +74,7 @@ export default function UsersManagementPage() {
     password: "",
     role_id: 2,
     division_id: "",
+    identity_type: "NIP",
   });
 
   // Edit form data
@@ -74,6 +84,7 @@ export default function UsersManagementPage() {
     password: "",
     role_id: 2,
     division_id: "",
+    identity_type: "NIP",
   });
 
   // Fetch users and divisions
@@ -140,6 +151,7 @@ export default function UsersManagementPage() {
       username: userItem.username,
       password: "", // Leave blank if not changing
       role_id: userItem.role_id,
+      identity_type: userItem.identity_type || "NIP",
       division_id: userItem.division_id ? String(userItem.division_id) : "",
     });
     setModalError(null);
@@ -180,6 +192,7 @@ export default function UsersManagementPage() {
         username: addForm.username.trim().toLowerCase(),
         password: addForm.password.trim(),
         role_id: Number(addForm.role_id),
+        identity_type: addForm.identity_type,
         division_id:
           addForm.role_id === 1 ? null : addForm.division_id ? Number(addForm.division_id) : null,
       };
@@ -202,6 +215,7 @@ export default function UsersManagementPage() {
         password: "",
         role_id: 2,
         division_id: "",
+        identity_type: "NIP",
       });
       setSuccessMessage("Pengguna baru berhasil ditambahkan!");
       setTimeout(() => setSuccessMessage(null), 4000);
@@ -252,6 +266,7 @@ export default function UsersManagementPage() {
         id: number;
         name: string;
         username: string;
+        identity_type: string;
         role_id: number;
         division_id: number | null;
         password?: string;
@@ -259,6 +274,7 @@ export default function UsersManagementPage() {
         id: selectedUser.id,
         name: editForm.name.trim(),
         username: editForm.username.trim().toLowerCase(),
+        identity_type: editForm.identity_type,
         role_id: Number(editForm.role_id),
         division_id:
           editForm.role_id === 1
@@ -334,6 +350,95 @@ export default function UsersManagementPage() {
     }
   };
 
+  // --- Division management handlers ---
+  const refreshDivisions = async () => {
+    try {
+      const divRes = await fetch("/api/divisions");
+      if (divRes.ok) {
+        const divData = await divRes.json();
+        const divList: Division[] = Array.isArray(divData)
+          ? divData
+          : divData.divisions || [];
+        setDivisions(divList);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const openAddDivision = () => {
+    setEditingDivision(null);
+    setDivisionForm({ division_name: "", type: "", code: "" });
+    setDivisionModalError(null);
+    setIsDivisionModalOpen(true);
+  };
+
+  const openEditDivision = (div: Division) => {
+    setEditingDivision(div);
+    setDivisionForm({
+      division_name: div.division_name,
+      type: div.type,
+      code: div.code,
+    });
+    setDivisionModalError(null);
+    setIsDivisionModalOpen(true);
+  };
+
+  const handleDivisionSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDivisionModalError(null);
+    setDivisionSubmitting(true);
+    try {
+      const url = editingDivision
+        ? `/api/divisions/${editingDivision.id}`
+        : "/api/divisions";
+      const method = editingDivision ? "PUT" : "POST";
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(divisionForm),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal menyimpan bidang/UPT.");
+      }
+      setIsDivisionModalOpen(false);
+      setEditingDivision(null);
+      setDivisionForm({ division_name: "", type: "", code: "" });
+      setSuccessMessage(
+        editingDivision
+          ? "Bidang/UPT berhasil diperbarui."
+          : "Bidang/UPT berhasil ditambahkan."
+      );
+      setTimeout(() => setSuccessMessage(null), 4000);
+      await refreshDivisions();
+      await fetchData();
+    } catch (err: unknown) {
+      setDivisionModalError(
+        err instanceof Error ? err.message : "Terjadi kesalahan."
+      );
+    } finally {
+      setDivisionSubmitting(false);
+    }
+  };
+
+  const handleDeleteDivision = async (div: Division) => {
+    if (!confirm(`Hapus bidang/UPT "${div.division_name}"?`)) return;
+    try {
+      const res = await fetch(`/api/divisions/${div.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal menghapus bidang/UPT.");
+      }
+      setSuccessMessage(`Bidang/UPT "${div.division_name}" berhasil dihapus.`);
+      setTimeout(() => setSuccessMessage(null), 4000);
+      await refreshDivisions();
+      await fetchData();
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : "Terjadi kesalahan.");
+    }
+  };
+
   // RBAC check: Super Admin only.
   // Fail-closed — selama sesi belum diketahui, halaman tidak boleh
   // menampilkan antarmuka manajemen pengguna.
@@ -393,17 +498,27 @@ export default function UsersManagementPage() {
         breadcrumb="Manajemen Pengguna"
         description="Kelola daftar akun petugas, peran wewenang (RBAC), penempatan bidang dinas, dan kata sandi akun DPUPKP."
         actions={
-          <button
-            type="button"
-            onClick={() => {
-              setModalError(null);
-              setIsAddModalOpen(true);
-            }}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0457cb]"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span>Tambah Pengguna</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openAddDivision}
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-[#dee3e9] bg-white px-4 py-2 text-xs font-bold text-[#444950] transition-colors hover:bg-[#f1f4f7]"
+            >
+              <Building2 className="h-4 w-4" />
+              <span>Kelola Bidang/UPT</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setModalError(null);
+                setIsAddModalOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0457cb]"
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>Tambah Pengguna</span>
+            </button>
+          </div>
         }
       />
 
@@ -620,17 +735,51 @@ export default function UsersManagementPage() {
                 />
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Tipe Identitas <span className="text-red-500">*</span>
+                </label>
+                <div className="flex items-center gap-4 mb-2">
+                  <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="radio"
+                      name="add_identity_type"
+                      value="NIP"
+                      checked={addForm.identity_type === "NIP"}
+                      onChange={() =>
+                        setAddForm({ ...addForm, identity_type: "NIP" })
+                      }
+                    />
+                    NIP (ASN)
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="radio"
+                      name="add_identity_type"
+                      value="NIK"
+                      checked={addForm.identity_type === "NIK"}
+                      onChange={() =>
+                        setAddForm({ ...addForm, identity_type: "NIK" })
+                      }
+                    />
+                    NIK (Non-ASN)
+                  </label>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Username <span className="text-red-500">*</span>
+                    Username (NIP/NIK) <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
                     required
                     value={addForm.username}
                     onChange={(e) => setAddForm({ ...addForm, username: e.target.value })}
-                    placeholder="bidang_jalan"
+                    placeholder={
+                      addForm.identity_type === "NIK" ? "16 digit NIK" : "18 digit NIP (maks.)"
+                    }
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -762,7 +911,39 @@ export default function UsersManagementPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                  Username <span className="text-red-500">*</span>
+                  Tipe Identitas <span className="text-red-500">*</span>
+                </label>
+                <div className="flex items-center gap-4 mb-2">
+                  <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="radio"
+                      name="edit_identity_type"
+                      value="NIP"
+                      checked={editForm.identity_type === "NIP"}
+                      onChange={() =>
+                        setEditForm({ ...editForm, identity_type: "NIP" })
+                      }
+                    />
+                    NIP (ASN)
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="radio"
+                      name="edit_identity_type"
+                      value="NIK"
+                      checked={editForm.identity_type === "NIK"}
+                      onChange={() =>
+                        setEditForm({ ...editForm, identity_type: "NIK" })
+                      }
+                    />
+                    NIK (Non-ASN)
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Username (NIP/NIK) <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -944,6 +1125,140 @@ export default function UsersManagementPage() {
           </div>
         </div>
       )}
+
+      {/* Division Management Modal */}
+      {isDivisionModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden shadow-xl border border-slate-200 flex flex-col">
+            <div className="flex items-center justify-between p-5 border-b border-slate-200">
+              <h3 className="text-lg font-bold text-slate-900">Kelola Bidang / UPT</h3>
+              <button
+                type="button"
+                onClick={() => setIsDivisionModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4">
+              {divisionModalError && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                  {divisionModalError}
+                </div>
+              )}
+
+              {/* Add/Edit form */}
+              <form onSubmit={handleDivisionSubmit} className="space-y-3 border border-slate-200 rounded-xl p-4 bg-slate-50">
+                <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                  {editingDivision ? "Ubah Bidang/UPT" : "Tambah Bidang/UPT Baru"}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    placeholder="Nama Bidang/UPT"
+                    value={divisionForm.division_name}
+                    onChange={(e) =>
+                      setDivisionForm((p) => ({ ...p, division_name: e.target.value }))
+                    }
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    required
+                  />
+                  <input
+                    type="text"
+                    placeholder="Tipe (mis. bidang/upt)"
+                    value={divisionForm.type}
+                    onChange={(e) =>
+                      setDivisionForm((p) => ({ ...p, type: e.target.value }))
+                    }
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    required
+                  />
+                  <input
+                    type="text"
+                    placeholder="Kode (mis. BM)"
+                    value={divisionForm.code}
+                    onChange={(e) =>
+                      setDivisionForm((p) => ({ ...p, code: e.target.value }))
+                    }
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    required
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={divisionSubmitting}
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition disabled:opacity-50"
+                  >
+                    {divisionSubmitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Check className="w-4 h-4" />
+                    )}
+                    {editingDivision ? "Simpan Perubahan" : "Tambah"}
+                  </button>
+                  {editingDivision && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingDivision(null);
+                        setDivisionForm({ division_name: "", type: "", code: "" });
+                      }}
+                      className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Batal
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              {/* List */}
+              <div className="space-y-2">
+                {divisions.map((div) => (
+                  <div
+                    key={div.id}
+                    className="flex items-center justify-between p-3 border border-slate-200 rounded-lg"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {div.division_name}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {div.type} · Kode: {div.code}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditDivision(div)}
+                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"
+                        title="Ubah"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDivision(div)}
+                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                        title="Hapus"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {divisions.length === 0 && (
+                  <p className="text-sm text-slate-500 text-center py-4">
+                    Belum ada bidang/UPT.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

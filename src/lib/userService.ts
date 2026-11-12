@@ -12,6 +12,7 @@ export interface UserPublic {
   id: number;
   name: string;
   username: string;
+  identity_type: string;
   role_id: number;
   role_name: string;
   division_id: number | null;
@@ -24,6 +25,7 @@ export const USER_PUBLIC_SELECT = `
     u.id,
     u.name,
     u.username,
+    u.identity_type,
     u.role_id,
     r.role_name,
     u.division_id,
@@ -37,6 +39,7 @@ export const USER_PUBLIC_SELECT = `
 export interface UserUpdateInput {
   name?: unknown;
   username?: unknown;
+  identity_type?: unknown;
   password?: unknown;
   role_id?: unknown;
   division_id?: unknown;
@@ -80,9 +83,10 @@ export async function updateUser(
     id: number;
     name: string;
     username: string;
+    identity_type: string;
     role_id: number;
     division_id: number | null;
-  }>("SELECT id, name, username, role_id, division_id FROM users WHERE id = $1", [
+  }>("SELECT id, name, username, identity_type, role_id, division_id FROM users WHERE id = $1", [
     targetId,
   ]);
 
@@ -93,6 +97,10 @@ export async function updateUser(
   const newName = input.name !== undefined ? String(input.name).trim() : existing.name;
   const newUsername =
     input.username !== undefined ? String(input.username).trim() : existing.username;
+  const newIdentityType =
+    input.identity_type !== undefined
+      ? String(input.identity_type).trim().toUpperCase()
+      : (existing as { identity_type?: string }).identity_type || "NIP";
   const newRoleId =
     input.role_id !== undefined ? parseInt(String(input.role_id), 10) : existing.role_id;
 
@@ -190,12 +198,13 @@ export async function updateUser(
       UPDATE users SET
         name = $1,
         username = $2,
-        password = $3,
-        role_id = $4,
-        division_id = $5
-      WHERE id = $6
+        identity_type = $3,
+        password = $4,
+        role_id = $5,
+        division_id = $6
+      WHERE id = $7
       `,
-      [newName, newUsername, hashedPassword, newRoleId, finalDivisionId, targetId]
+      [newName, newUsername, newIdentityType, hashedPassword, newRoleId, finalDivisionId, targetId]
     );
   } else {
     await execute(
@@ -203,11 +212,12 @@ export async function updateUser(
       UPDATE users SET
         name = $1,
         username = $2,
-        role_id = $3,
-        division_id = $4
-      WHERE id = $5
+        identity_type = $3,
+        role_id = $4,
+        division_id = $5
+      WHERE id = $6
       `,
-      [newName, newUsername, newRoleId, finalDivisionId, targetId]
+      [newName, newUsername, newIdentityType, newRoleId, finalDivisionId, targetId]
     );
   }
 

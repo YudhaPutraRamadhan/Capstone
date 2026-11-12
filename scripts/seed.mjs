@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS users (
       name TEXT NOT NULL,
       username TEXT NOT NULL UNIQUE,
       password TEXT NOT NULL,
+      identity_type TEXT NOT NULL DEFAULT 'NIP',
       role_id INTEGER NOT NULL,
       division_id INTEGER,
       FOREIGN KEY (role_id) REFERENCES roles(id),
