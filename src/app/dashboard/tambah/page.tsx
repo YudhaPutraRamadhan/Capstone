@@ -342,6 +342,21 @@ export default function TambahProyekPage() {
       return;
     }
 
+    // Validasi kelengkapan berkas mandatori (SPK, SPMK, Berita Acara)
+    // untuk staf bidang. Super Admin dibebaskan untuk akomodasi arsip lama.
+    if (!isSuperAdmin) {
+      const missing: string[] = [];
+      if (!files.spk) missing.push("SPK");
+      if (!files.spmk) missing.push("SPMK");
+      if (!files.ba) missing.push("Berita Acara");
+      if (missing.length > 0) {
+        setErrorMessage(
+          `Berkas wajib belum diunggah: ${missing.join(", ")}. Harap unggah ketiga dokumen tersebut sebelum menyimpan data proyek.`
+        );
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     try {

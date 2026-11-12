@@ -313,6 +313,27 @@ export default function EditProyekPage() {
       return;
     }
 
+    // Validasi kelengkapan berkas mandatori (SPK, SPMK, Berita Acara)
+    // untuk staf bidang. Super Admin dibebaskan untuk akomodasi arsip lama.
+    if (!isSuperAdmin) {
+      const missing: string[] = [];
+      for (const key of ["spk", "spmk", "ba"] as const) {
+        const hasNew = !!newFiles[key];
+        const hasExisting = !!existingFiles[key] && !removedFiles[key];
+        if (!hasNew && !hasExisting) {
+          const label =
+            key === "spk" ? "SPK" : key === "spmk" ? "SPMK" : "Berita Acara";
+          missing.push(label);
+        }
+      }
+      if (missing.length > 0) {
+        setErrorMessage(
+          `Berkas wajib belum tersedia: ${missing.join(", ")}. Harap pastikan ketiga dokumen tersebut tersimpan sebelum memperbarui data proyek.`
+        );
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     try {
