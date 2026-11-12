@@ -21,7 +21,6 @@ import {
   ArrowLeft,
   ShieldAlert,
   Trash2,
-  Building2,
 } from "lucide-react";
 
 interface UserItem {
@@ -366,13 +365,6 @@ export default function UsersManagementPage() {
     }
   };
 
-  const openAddDivision = () => {
-    setEditingDivision(null);
-    setDivisionForm({ division_name: "", type: "", code: "" });
-    setDivisionModalError(null);
-    setIsDivisionModalOpen(true);
-  };
-
   const openEditDivision = (div: Division) => {
     setEditingDivision(div);
     setDivisionForm({
@@ -498,27 +490,17 @@ export default function UsersManagementPage() {
         breadcrumb="Manajemen Pengguna"
         description="Kelola daftar akun petugas, peran wewenang (RBAC), penempatan bidang dinas, dan kata sandi akun DPUPKP."
         actions={
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={openAddDivision}
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-[#dee3e9] bg-white px-4 py-2 text-xs font-bold text-[#444950] transition-colors hover:bg-[#f1f4f7]"
-            >
-              <Building2 className="h-4 w-4" />
-              <span>Kelola Bidang/UPT</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setModalError(null);
-                setIsAddModalOpen(true);
-              }}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0457cb]"
-            >
-              <UserPlus className="h-4 w-4" />
-              <span>Tambah Pengguna</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setModalError(null);
+              setIsAddModalOpen(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0457cb]"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>Tambah Pengguna</span>
+          </button>
         }
       />
 
