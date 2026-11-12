@@ -912,7 +912,7 @@ export default function EditProyekPage() {
                   3. Berkas Dokumen Kontrak & Teknis
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Format berkas yang didukung: PDF, DOCX, XLSX, DWG, ZIP, RAR (Maksimal 100 MB per berkas)
+                  Format berkas yang didukung: PDF, DOCX, XLSX, DWG (Maksimal 100 MB per berkas)
                 </p>
               </div>
             </div>
