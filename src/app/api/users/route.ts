@@ -57,16 +57,38 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { name, username, password, role_id, division_id } = body;
+    const { name, username, password, role_id, division_id, identity_type } = body;
 
     const nameCheck = validatePersonName("Nama lengkap", name, 3, true);
     if (!nameCheck.valid) {
       return NextResponse.json({ error: nameCheck.message }, { status: 400 });
     }
 
+    const identityType = identity_type ? String(identity_type).trim().toUpperCase() : "NIP";
+    if (!["NIP", "NIK"].includes(identityType)) {
+      return NextResponse.json({ error: "Tipe identitas tidak valid" }, { status: 400 });
+    }
+
     const usernameCheck = validateUsername(username);
     if (!usernameCheck.valid) {
       return NextResponse.json({ error: usernameCheck.message }, { status: 400 });
+    }
+
+    // Validasi panjang NIP/NIK bila username berupa angka
+    if (/^\d+$/.test(String(username).trim())) {
+      const len = String(username).trim().length;
+      if (identityType === "NIP" && len > 18) {
+        return NextResponse.json(
+          { error: "NIP maksimal 18 digit" },
+          { status: 400 }
+        );
+      }
+      if (identityType === "NIK" && len !== 16) {
+        return NextResponse.json(
+          { error: "NIK harus 16 digit" },
+          { status: 400 }
+        );
+      }
     }
 
     if (!password || typeof password !== "string" || !password.trim()) {
@@ -143,11 +165,11 @@ export async function POST(request: Request) {
 
     const insertResult = await queryOne<{ id: number }>(
       `
-      INSERT INTO users (name, username, password, role_id, division_id)
-      VALUES ($1, $2, $3, $4, $5)
+      INSERT INTO users (name, username, password, identity_type, role_id, division_id)
+      VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING id
       `,
-      [name.trim(), username.trim(), hashedPassword, roleIdNum, finalDivisionId]
+      [name.trim(), username.trim(), hashedPassword, identityType, roleIdNum, finalDivisionId]
     );
 
     const newUser = await getUserPublicById(insertResult!.id);
@@ -197,6 +219,22 @@ export async function PUT(request: Request) {
         { error: "ID pengguna tidak valid" },
         { status: 400 }
       );
+    }
+
+    if (body.identity_type !== undefined) {
+      const it = String(body.identity_type).trim().toUpperCase();
+      if (!["NIP", "NIK"].includes(it)) {
+        return NextResponse.json({ error: "Tipe identitas tidak valid" }, { status: 400 });
+      }
+      if (body.username && /^\d+$/.test(String(body.username).trim())) {
+        const len = String(body.username).trim().length;
+        if (it === "NIP" && len > 18) {
+          return NextResponse.json({ error: "NIP maksimal 18 digit" }, { status: 400 });
+        }
+        if (it === "NIK" && len !== 16) {
+          return NextResponse.json({ error: "NIK harus 16 digit" }, { status: 400 });
+        }
+      }
     }
 
     const result = await updateUser(currentUser, targetId, body);
