@@ -242,7 +242,7 @@ export default function TambahProyekPage() {
       return;
     }
 
-    const check = validateUploadedFile(file);
+    const check = validateUploadedFile(file, String(field));
     if (!check.valid) {
       setErrorMessage(check.message);
       // Jangan masukkan file yang tidak valid ke dalam state
@@ -255,9 +255,10 @@ export default function TambahProyekPage() {
   };
 
   // Upload single file helper
-  const uploadFile = async (file: File): Promise<string> => {
+  const uploadFile = async (file: File, docType?: string): Promise<string> => {
     const body = new FormData();
     body.append("file", file);
+    if (docType) body.append("doc_type", docType);
 
     const res = await fetch("/api/upload", {
       method: "POST",
@@ -367,7 +368,7 @@ export default function TambahProyekPage() {
         const file = files[stateKey];
         if (file) {
           setUploadProgress(`Mengunggah berkas ${file.name}...`);
-          const path = await uploadFile(file);
+          const path = await uploadFile(file, stateKey);
           uploadedPaths[payloadKey] = path;
         }
       }

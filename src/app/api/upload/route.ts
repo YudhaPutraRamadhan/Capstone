@@ -39,37 +39,36 @@ function getMaxUploadBytes(): number {
  *_whitelist_ ini mencegah unggahan berkas aktif (`.html`, `.svg`, `.js`)
  * yang akan disajikan pada origin aplikasi dan berpotensi menjadi stored XSS.
  */
-const ALLOWED_EXTENSIONS = new Set([
-  ".pdf",
-  ".xlsx",
-  ".xls",
-  ".doc",
-  ".docx",
-  ".dwg",
-  ".dxf",
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".zip",
-  ".rar",
-  ".7z",
-]);
+const ALLOWED_EXTENSIONS = new Set([".pdf", ".xlsx", ".docx", ".dwg"]);
+
+/**
+ * Batasan format berkas per jenis dokumen arsip.
+ * - SPK, SPMK, Berita Acara: PDF saja
+ * - Spektek & RAB: PDF, XLSX, atau DOCX
+ * - As-Built Drawing: PDF atau DWG
+ */
+const DOC_TYPE_ALLOWED_EXTENSIONS: Record<string, string[]> = {
+  spk: [".pdf"],
+  spmk: [".pdf"],
+  ba: [".pdf"],
+  spektek: [".pdf", ".xlsx", ".docx"],
+  rab: [".pdf", ".xlsx", ".docx"],
+  asb_drawing: [".pdf", ".dwg"],
+};
+
+function getAllowedExtensionsForDocType(docType: string | null): string[] {
+  if (docType && DOC_TYPE_ALLOWED_EXTENSIONS[docType]) {
+    return DOC_TYPE_ALLOWED_EXTENSIONS[docType];
+  }
+  return Array.from(ALLOWED_EXTENSIONS);
+}
 
 /** Content-Type aman untuk setiap ekstensi yang diizinkan. */
 const CONTENT_TYPES: Record<string, string> = {
   ".pdf": "application/pdf",
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  ".xls": "application/vnd.ms-excel",
-  ".doc": "application/msword",
   ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   ".dwg": "application/acad",
-  ".dxf": "application/dxf",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".zip": "application/zip",
-  ".rar": "application/vnd.rar",
-  ".7z": "application/x-7z-compressed",
 };
 
 export async function POST(request: Request) {
@@ -84,6 +83,11 @@ export async function POST(request: Request) {
 
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
+    const docTypeRaw = formData.get("doc_type");
+    const docType =
+      typeof docTypeRaw === "string" && docTypeRaw.trim() !== ""
+        ? docTypeRaw.trim().toLowerCase()
+        : null;
 
     if (!file || !(file instanceof File)) {
       return NextResponse.json(
@@ -115,13 +119,15 @@ export async function POST(request: Request) {
     const originalName = file.name;
     const extension = path.extname(originalName).toLowerCase();
 
-    if (!ALLOWED_EXTENSIONS.has(extension)) {
+    const allowedForType = getAllowedExtensionsForDocType(docType);
+    const allowedSet = new Set(allowedForType);
+
+    if (!allowedSet.has(extension)) {
       return NextResponse.json(
         {
-          error: `Format berkas "${extension || "tanpa ekstensi"}" tidak diizinkan. Format yang didukung: ${Array.from(
-            ALLOWED_EXTENSIONS
-          )
-            .join(", ")}`,
+          error: `Format berkas "${extension || "tanpa ekstensi"}" tidak diizinkan untuk jenis dokumen ini. Format yang didukung: ${allowedForType.join(
+            ", "
+          )}`,
         },
         { status: 400 }
       );
