@@ -20,6 +20,7 @@ import {
   History,
   FileSpreadsheet,
   BookOpen,
+  Building2,
 } from "lucide-react";
 import type { SessionUser } from "@/types";
 import { UserProvider } from "@/lib/UserContext";
@@ -181,6 +182,12 @@ function DashboardLayoutContent({
             href: "/dashboard/users",
             icon: Users,
             active: pathname.startsWith("/dashboard/users"),
+          },
+          {
+            name: "Kelola Bidang/UPT",
+            href: "/dashboard/bidang",
+            icon: Building2,
+            active: pathname.startsWith("/dashboard/bidang"),
           },
           {
             name: "Kotak Aspirasi",
