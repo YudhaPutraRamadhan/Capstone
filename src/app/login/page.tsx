@@ -25,7 +25,6 @@ function LoginForm() {
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [identityType, setIdentityType] = useState<"NIP" | "NIK">("NIP");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -160,42 +159,13 @@ function LoginForm() {
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-            {/* Identity Type Radio */}
-            <div>
-              <label className="block text-xs font-bold text-[#0a1317] uppercase tracking-wider mb-1.5">
-                Tipe Identitas
-              </label>
-              <div className="flex items-center gap-4 mb-3">
-                <label className="inline-flex items-center gap-2 text-xs text-[#444950]">
-                  <input
-                    type="radio"
-                    name="login_identity_type"
-                    value="NIP"
-                    checked={identityType === "NIP"}
-                    onChange={() => setIdentityType("NIP")}
-                  />
-                  NIP (ASN)
-                </label>
-                <label className="inline-flex items-center gap-2 text-xs text-[#444950]">
-                  <input
-                    type="radio"
-                    name="login_identity_type"
-                    value="NIK"
-                    checked={identityType === "NIK"}
-                    onChange={() => setIdentityType("NIK")}
-                  />
-                  NIK (Non-ASN)
-                </label>
-              </div>
-            </div>
-
             {/* Username Input */}
             <div>
               <label
                 htmlFor="username"
                 className="block text-xs font-bold text-[#0a1317] uppercase tracking-wider mb-1.5"
               >
-                Nama Pengguna (NIP/NIK)
+                Nama Pengguna (Username)
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#8595a4]">
