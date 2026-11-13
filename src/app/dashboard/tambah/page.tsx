@@ -30,7 +30,6 @@ import {
   Loader2,
   Info,
   FolderPlus,
-  Lock,
 } from "lucide-react";
 
 interface UploadedFilesState {
@@ -102,27 +101,20 @@ export default function TambahProyekPage() {
     loadDivisions();
   }, []);
 
-  // Set default division based on user role and auto-assist kode arsip prefix
+  // Set default division based on user role
   useEffect(() => {
     if (user && user.role_id !== 1 && user.division_id) {
       queueMicrotask(() => {
         setFormData((prev) => {
           if (prev.division_id === String(user.division_id)) return prev;
-          const userDiv = divisions.find((d) => d.id === user.division_id);
-          const divCode = userDiv?.code || "";
-          const defaultKode =
-            !prev.kode_arsip && divCode
-              ? `ARS-${prev.tahun}-${divCode}-`
-              : prev.kode_arsip;
           return {
             ...prev,
             division_id: String(user.division_id),
-            kode_arsip: defaultKode,
           };
         });
       });
     }
-  }, [user, divisions]);
+  }, [user]);
 
   // Active division code
   const selectedDivision = divisions.find(
@@ -130,48 +122,8 @@ export default function TambahProyekPage() {
   );
   const activeDivisionCode = selectedDivision?.code || "";
 
-  // Auto-increment ID arsip (kode arsip) ketika tahun atau divisi dipilih
-  useEffect(() => {
-    if (!formData.division_id) return;
-
-    let isMounted = true;
-    async function fetchNextKode() {
-      try {
-        const res = await fetch(
-          `/api/projects/next-kode?tahun=${formData.tahun}&division_id=${formData.division_id}`
-        );
-        if (res.ok) {
-          const data = await res.json();
-          if (data.nextKode && isMounted) {
-            setFormData((prev) => {
-              // Jika kode_arsip masih kosong atau berformat standar (belum diedit nomor khusus)
-              const isDefaultPattern =
-                !prev.kode_arsip ||
-                /^ARS-(202[3-6])-([A-Za-z0-9_-]+)-?(\d*)$/.test(prev.kode_arsip);
-              if (isDefaultPattern) {
-                return { ...prev, kode_arsip: data.nextKode };
-              }
-              return prev;
-            });
-          }
-        }
-      } catch (err) {
-        console.error("Gagal mengambil kode arsip auto-increment:", err);
-      }
-    }
-
-    fetchNextKode();
-    return () => {
-      isMounted = false;
-    };
-  }, [formData.tahun, formData.division_id]);
-
   // Real-time field validations
-  const kodeCheck = validateKodeArsip(
-    formData.kode_arsip,
-    formData.tahun,
-    activeDivisionCode || undefined
-  );
+  const kodeCheck = validateKodeArsip(formData.kode_arsip);
   const namaCheck = validateProjectText("Nama Proyek", formData.nama_proyek, 8, true, 2);
   const lokasiCheck = validateProjectText("Lokasi Pelaksanaan", formData.lokasi, 4, true, 1);
   const programCheck = validateProjectText("Program", formData.program, 6, true, 2);
@@ -195,29 +147,9 @@ export default function TambahProyekPage() {
     setFormData((prev) => {
       const next = { ...prev, [name]: value };
 
-      // Bila tahun berubah dan kode arsip masih memakai tahun sebelumnya, tawarkan auto-update tahun di kode
-      if (name === "tahun" && prev.kode_arsip.startsWith("ARS-")) {
-        const parts = prev.kode_arsip.split("-");
-        if (parts.length >= 2 && parts[1] === String(prev.tahun)) {
-          parts[1] = String(value);
-          next.kode_arsip = parts.join("-");
-        }
-      }
-
-      // Bila divisi dipilih dan kode arsip masih kosong atau template umum, otomatis pasang prefix divisi
-      if (name === "division_id") {
-        const newDiv = divisions.find((d) => String(d.id) === String(value));
-        if (newDiv) {
-          if (!prev.kode_arsip || prev.kode_arsip === `ARS-${prev.tahun}-`) {
-            next.kode_arsip = `ARS-${prev.tahun}-${newDiv.code}-`;
-          } else if (prev.kode_arsip.startsWith(`ARS-${prev.tahun}-`)) {
-            const parts = prev.kode_arsip.split("-");
-            if (parts.length >= 4) {
-              parts[2] = newDiv.code;
-              next.kode_arsip = parts.join("-");
-            }
-          }
-        }
+      // Khusus kode arsip manual: kapitalisasi otomatis, hanya huruf, angka, dan strip (-), maksimal 10 karakter
+      if (name === "kode_arsip") {
+        next.kode_arsip = value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 10);
       }
 
       return next;
@@ -481,10 +413,10 @@ export default function TambahProyekPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       <PageHeader
-        title="Tambah Arsip Proyek Baru"
+        title="Tambah Arsip Pekerjaan Baru"
         icon={FolderPlus}
         breadcrumb="Tambah Arsip Baru"
-        description="Isi formulir identitas proyek strategis dan lampirkan berkas kontrak ke repositori digital DPUPKP."
+        description="Isi formulir identitas pekerjaan dan lampirkan berkas kontrak ke repositori digital DPUPKP."
         actions={
           <Link
             href="/dashboard"
@@ -609,36 +541,66 @@ export default function TambahProyekPage() {
               )}
             </div>
 
-            {/* Kode Arsip (Terkunci / Auto-Increment) */}
+            {/* Kode Arsip (Manual Input, Number & Hyphen, Max 10) */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-[11px] font-bold text-[#5d6c7b] uppercase tracking-wider flex items-center gap-1.5">
                   <span>Kode Arsip</span>
                   <span className="text-[#e41e3f]">*</span>
-                  <Lock className="w-3.5 h-3.5 text-[#5d6c7b]" />
                 </label>
               </div>
               <input
                 type="text"
                 name="kode_arsip"
                 required
-                readOnly
                 value={formData.kode_arsip}
-                placeholder={`ARS-${formData.tahun}-${activeDivisionCode || "BM"}-001`}
-                className="w-full px-4 py-2.5 bg-[#dee3e9]/50 border border-[#dee3e9] rounded-full text-xs text-[#0a1317] font-mono uppercase font-bold cursor-not-allowed select-none focus:outline-none"
+                onChange={handleChange}
+                onBlur={() => markTouched("kode_arsip")}
+                maxLength={10}
+                placeholder="Contoh: 01-123456 atau BM-001"
+                className={`w-full px-4 py-2.5 bg-[#f1f4f7] border rounded-full text-xs text-[#0a1317] font-mono uppercase font-bold focus:bg-white focus:outline-none transition-colors ${
+                  formData.kode_arsip.trim()
+                    ? kodeCheck.valid
+                      ? "border-[#31a24c] focus:border-[#31a24c]"
+                      : "border-[#e41e3f] focus:border-[#e41e3f]"
+                    : touched.kode_arsip
+                    ? "border-[#e41e3f]"
+                    : "border-[#dee3e9] focus:border-[#0064e0]"
+                }`}
               />
-              <div className="mt-1.5 flex items-center gap-1 text-[10px] text-[#5d6c7b]">
-                <Lock className="w-3 h-3 text-[#8595a4] shrink-0" />
-                <span>Terkunci otomatis oleh sistem (Auto-Increment: nomor urut dihitung otomatis per tahun anggaran & unit kerja).</span>
+              <div className="mt-1.5 flex items-center justify-between">
+                <span className="text-[10px] text-[#5d6c7b]">
+                  Nomor surat / kode arsip manual (maks 10 karakter, huruf/angka &amp; strip -).
+                </span>
+                <span className="text-[10px] text-[#8595a4] font-mono">
+                  {formData.kode_arsip.length}/10
+                </span>
+              </div>
+              <div className="mt-1">
+                {formData.kode_arsip.trim() ? (
+                  kodeCheck.valid ? (
+                    <span className="text-[11px] text-[#31a24c] flex items-center gap-1 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> {kodeCheck.message}
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                      <AlertCircle className="w-3.5 h-3.5" /> {kodeCheck.message}
+                    </span>
+                  )
+                ) : touched.kode_arsip ? (
+                  <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
+                    <AlertCircle className="w-3.5 h-3.5" /> Kode arsip wajib diisi
+                  </span>
+                ) : null}
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
-            {/* Nama Proyek */}
+            {/* Nama Pekerjaan */}
             <div className="md:col-span-2">
               <label className="block text-[11px] font-bold text-[#5d6c7b] uppercase tracking-wider mb-2">
-                Nama Proyek Strategis <span className="text-[#e41e3f]">*</span>
+                Nama Pekerjaan <span className="text-[#e41e3f]">*</span>
               </label>
               <input
                 type="text"
@@ -662,7 +624,7 @@ export default function TambahProyekPage() {
                 {formData.nama_proyek.trim() ? (
                   namaCheck.valid ? (
                     <span className="text-[11px] text-[#31a24c] flex items-center gap-1 font-medium">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Judul proyek valid
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Judul pekerjaan valid
                     </span>
                   ) : (
                     <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
@@ -671,11 +633,11 @@ export default function TambahProyekPage() {
                   )
                 ) : touched.nama_proyek ? (
                   <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
-                    <AlertCircle className="w-3.5 h-3.5" /> Nama proyek wajib diisi
+                    <AlertCircle className="w-3.5 h-3.5" /> Nama pekerjaan wajib diisi
                   </span>
                 ) : (
                   <span className="text-[10px] text-[#8595a4] block">
-                    Gunakan nama proyek yang deskriptif dan baku sesuai kontrak fisik
+                    Gunakan nama pekerjaan yang deskriptif dan baku sesuai kontrak fisik
                   </span>
                 )}
               </div>

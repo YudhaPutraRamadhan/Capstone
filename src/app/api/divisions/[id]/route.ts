@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { queryOne, execute } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
+import {
+  validateDivisionName,
+  validateDivisionCode,
+  validateDivisionType,
+} from "@/lib/utils";
 import type { Division } from "@/types";
 
 interface RouteContext {
@@ -43,16 +48,21 @@ export async function PUT(request: Request, context: RouteContext) {
         ? String(body.division_name).trim()
         : existing.division_name;
     const type = body.type !== undefined ? String(body.type).trim() : existing.type;
-    const code = body.code !== undefined ? String(body.code).trim() : existing.code;
+    const code = body.code !== undefined ? String(body.code).trim().toUpperCase() : existing.code;
 
-    if (!division_name) {
-      return NextResponse.json({ error: "Nama bidang/UPT wajib diisi" }, { status: 400 });
+    const nameCheck = validateDivisionName(division_name);
+    if (!nameCheck.valid) {
+      return NextResponse.json({ error: nameCheck.message }, { status: 400 });
     }
-    if (!type) {
-      return NextResponse.json({ error: "Tipe bidang/UPT wajib diisi" }, { status: 400 });
+
+    const typeCheck = validateDivisionType(type);
+    if (!typeCheck.valid) {
+      return NextResponse.json({ error: typeCheck.message }, { status: 400 });
     }
-    if (!code) {
-      return NextResponse.json({ error: "Kode bidang/UPT wajib diisi" }, { status: 400 });
+
+    const codeCheck = validateDivisionCode(code);
+    if (!codeCheck.valid) {
+      return NextResponse.json({ error: codeCheck.message }, { status: 400 });
     }
 
     if (code !== existing.code) {

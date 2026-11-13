@@ -168,7 +168,7 @@ export default function LogAktivitasPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama pengguna, deskripsi aksi, atau IP address..."
+              placeholder="Cari nama pengguna atau deskripsi aksi..."
               className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] pl-10 pr-4 py-2 text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
             />
           </div>

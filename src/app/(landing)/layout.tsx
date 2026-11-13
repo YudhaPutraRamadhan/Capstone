@@ -3,21 +3,21 @@ import LandingHeader from "@/components/landing/LandingHeader";
 import LandingFooter from "@/components/landing/LandingFooter";
 
 export const metadata: Metadata = {
-  title: "Sistem Digitalisasi Arsip Proyek Strategis | DPUPKP Kota Yogyakarta",
+  title: "Sistem Digitalisasi Arsip Pekerjaan | DPUPKP Kota Yogyakarta",
   description:
-    "Portal terpadu pengarsipan, pencarian, dan pemantauan dokumen kontrak serta teknis proyek strategis Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman Kota Yogyakarta, berbasis Role-Based Access Control.",
+    "Portal terpadu pengarsipan, pencarian, dan pemantauan dokumen kontrak serta teknis pekerjaan Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman Kota Yogyakarta, berbasis Role-Based Access Control.",
   keywords: [
     "DPUPKP",
     "Kota Yogyakarta",
-    "arsip proyek strategis",
+    "arsip pekerjaan",
     "digitalisasi dokumen",
     "RBAC",
     "manajemen arsip",
   ],
   openGraph: {
-    title: "Sistem Digitalisasi Arsip Proyek Strategis | DPUPKP Kota Yogyakarta",
+    title: "Sistem Digitalisasi Arsip Pekerjaan | DPUPKP Kota Yogyakarta",
     description:
-      "Portal terpadu pengarsipan dan pemantauan dokumen proyek strategis lintas bidang dan unit kerja.",
+      "Portal terpadu pengarsipan dan pemantauan dokumen pekerjaan lintas bidang dan unit kerja.",
     type: "website",
     locale: "id_ID",
   },

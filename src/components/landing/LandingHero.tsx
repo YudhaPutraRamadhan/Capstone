@@ -37,7 +37,7 @@ export default function LandingHero() {
       <div className="mx-auto w-full max-w-4xl px-4 py-20 text-center sm:px-6 lg:px-8">
         {/* Judul utama */}
         <h1 className="text-balance text-3xl font-bold leading-[1.1] tracking-tight text-white sm:text-4xl lg:text-5xl">
-          Sistem Digitalisasi Arsip Proyek Strategis
+          Sistem Digitalisasi Arsip Pekerjaan
         </h1>
 
         {/* Sub judul instansi */}

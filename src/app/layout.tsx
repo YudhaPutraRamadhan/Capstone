@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Sistem Arsip Proyek Strategis - DPUPKP Kota Yogyakarta",
+  title: "Sistem Arsip Pekerjaan - DPUPKP Kota Yogyakarta",
   description:
     "Website Pengelolaan Arsip dan Dokumen Terintegrasi berbasis Role-Based Access Control (RBAC) - Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman Kota Yogyakarta",
 };

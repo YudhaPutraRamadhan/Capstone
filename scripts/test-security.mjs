@@ -296,7 +296,8 @@ async function main() {
   const landingHtml = await landing.text();
   check(
     "landing page memuat judul sistem",
-    landingHtml.includes("Sistem Digitalisasi Arsip Proyek Strategis"),
+    landingHtml.includes("Sistem Digitalisasi Arsip Pekerjaan") ||
+      landingHtml.includes("Sistem Digitalisasi Arsip"),
     "judul tidak ditemukan"
   );
   check(

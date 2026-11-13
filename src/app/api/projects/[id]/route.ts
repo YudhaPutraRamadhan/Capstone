@@ -119,7 +119,7 @@ export async function PUT(
       }
     }
 
-    const kodeArsip = body.kode_arsip !== undefined ? String(body.kode_arsip).trim() : existingProject.kode_arsip;
+    const kodeArsip = body.kode_arsip !== undefined ? String(body.kode_arsip).trim().toUpperCase() : existingProject.kode_arsip;
     const namaProyek = body.nama_proyek !== undefined ? String(body.nama_proyek).trim() : existingProject.nama_proyek;
     const tahunNum = body.tahun !== undefined ? parseInt(body.tahun, 10) : existingProject.tahun;
 
@@ -151,11 +151,22 @@ export async function PUT(
     const nilaiProyek = body.nilai_proyek !== undefined ? (Number(body.nilai_proyek) || 0) : existingProject.nilai_proyek;
     const deskripsiSingkat = body.deskripsi_singkat !== undefined ? String(body.deskripsi_singkat).trim() : existingProject.deskripsi_singkat;
 
-    const currentDiv = await queryOne<{ code: string }>("SELECT code FROM divisions WHERE id = $1", [finalDivisionId]);
-
-    const kodeCheck = validateKodeArsip(kodeArsip, tahunNum, currentDiv?.code);
+    const kodeCheck = validateKodeArsip(kodeArsip);
     if (!kodeCheck.valid) {
       return NextResponse.json({ error: kodeCheck.message }, { status: 400 });
+    }
+
+    if (kodeArsip !== existingProject.kode_arsip) {
+      const duplicateKode = await queryOne(
+        "SELECT id FROM project_data WHERE kode_arsip = $1 AND id != $2",
+        [kodeArsip, projectId]
+      );
+      if (duplicateKode) {
+        return NextResponse.json(
+          { error: `Kode arsip '${kodeArsip}' sudah digunakan pada arsip lain.` },
+          { status: 400 }
+        );
+      }
     }
 
     const namaCheck = validateProjectText("Nama Proyek", namaProyek, 8, true, 2);
