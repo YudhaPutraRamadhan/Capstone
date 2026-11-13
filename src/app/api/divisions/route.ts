@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
+import {
+  validateDivisionName,
+  validateDivisionCode,
+  validateDivisionType,
+} from "@/lib/utils";
 import type { Division } from "@/types";
 
 export async function GET() {
@@ -46,25 +51,21 @@ export async function POST(request: Request) {
     const body = await request.json();
     const division_name = String(body.division_name || "").trim();
     const type = String(body.type || "").trim();
-    const code = String(body.code || "").trim();
+    const code = String(body.code || "").trim().toUpperCase();
 
-    if (!division_name) {
-      return NextResponse.json(
-        { error: "Nama bidang/UPT wajib diisi" },
-        { status: 400 }
-      );
+    const nameCheck = validateDivisionName(division_name);
+    if (!nameCheck.valid) {
+      return NextResponse.json({ error: nameCheck.message }, { status: 400 });
     }
-    if (!type) {
-      return NextResponse.json(
-        { error: "Tipe bidang/UPT wajib diisi" },
-        { status: 400 }
-      );
+
+    const typeCheck = validateDivisionType(type);
+    if (!typeCheck.valid) {
+      return NextResponse.json({ error: typeCheck.message }, { status: 400 });
     }
-    if (!code) {
-      return NextResponse.json(
-        { error: "Kode bidang/UPT wajib diisi" },
-        { status: 400 }
-      );
+
+    const codeCheck = validateDivisionCode(code);
+    if (!codeCheck.valid) {
+      return NextResponse.json({ error: codeCheck.message }, { status: 400 });
     }
 
     const duplicate = await queryOne(
