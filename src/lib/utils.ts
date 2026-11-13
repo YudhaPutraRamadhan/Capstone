@@ -197,78 +197,41 @@ export function validateUploadedFile(
 }
 
 /**
- * Validasi format standar kode pengarsipan proyek:
- * Format: ARS-[TAHUN]-[KODE_BIDANG]-[NO_URUT]
- * Contoh: ARS-2026-BM-013 atau ARS-2024-SDA-002
- * Memeriksa kesesuaian Tahun Anggaran dan Kode Bidang penanggung jawab.
+ * Validasi nomor surat / kode arsip resmi:
+ * Sesuai arahan DPUPKP (Pak Budi):
+ * - Diisi secara manual (bukan auto-increment)
+ * - Menerima angka, huruf, dan simbol tanda hubung (-)
+ * - Maksimal 10 karakter (contoh: BM-001, 01-12345, SDA-01, dll)
  */
-export const KODE_ARSIP_REGEX = /^ARS-(202[3-6])-([A-Za-z0-9_-]+)-(\d{3,})$/;
+export const KODE_ARSIP_REGEX = /^[A-Z0-9\-]{1,10}$/;
 
 export function validateKodeArsip(
-  kode: string,
-  expectedYear?: number | string,
-  expectedDivisionCode?: string
+  kode: string | null | undefined
 ): { valid: boolean; message: string } {
-  const trimmed = kode.trim().toUpperCase();
+  const trimmed = (kode ?? "").trim().toUpperCase();
   if (!trimmed) {
-    return { valid: false, message: "Kode arsip wajib diisi." };
+    return { valid: false, message: "Nomor surat / kode arsip wajib diisi." };
   }
-  if (!trimmed.startsWith("ARS-")) {
-    return { valid: false, message: "Kode arsip harus diawali dengan 'ARS-' (contoh: ARS-2026-BM-013)." };
-  }
-  const parts = trimmed.split("-");
-  if (parts.length < 4) {
+  if (trimmed.length > 10) {
     return {
       valid: false,
-      message: "Format belum lengkap. Gunakan: ARS-[TAHUN]-[BIDANG]-[NOMOR], contoh: ARS-2026-BM-013.",
+      message: "Kode arsip maksimal 10 karakter.",
     };
   }
-  const tahun = parseInt(parts[1], 10);
-  if (isNaN(tahun) || tahun < 2023 || tahun > 2026) {
+  // Hanya menerima huruf, angka, dan tanda hubung (-)
+  if (!/^[A-Z0-9\-]+$/.test(trimmed)) {
     return {
       valid: false,
-      message: "Tahun pada kode arsip harus antara 2023 hingga 2026 (contoh: ARS-2026-...).",
+      message: "Kode arsip hanya boleh memuat huruf, angka, dan tanda hubung (-). Simbol lain tidak diizinkan.",
     };
   }
-  if (expectedYear && String(tahun) !== String(expectedYear)) {
+  // Harus memuat minimal karakter alfanumerik (tidak boleh hanya tanda hubung '-')
+  if (!/[A-Z0-9]/.test(trimmed)) {
     return {
       valid: false,
-      message: `Tahun pada kode arsip (${tahun}) harus sama dengan Tahun Anggaran yang dipilih (${expectedYear}).`,
+      message: "Kode arsip harus memuat angka atau huruf yang valid.",
     };
   }
-
-  // Cek bagian kode bidang dan nomor urut
-  const lastPart = parts[parts.length - 1];
-  const divisionPart = parts.slice(2, parts.length - 1).join("-");
-
-  if (!/^\d{3,}$/.test(lastPart)) {
-    return {
-      valid: false,
-      message: "Nomor urut di akhir harus berupa angka minimal 3 digit (contoh: 001, 013).",
-    };
-  }
-
-  if (expectedDivisionCode) {
-    const normExpected = expectedDivisionCode.toUpperCase().replace(/^UPT-/, "");
-    const normPart = divisionPart.toUpperCase().replace(/^UPT-/, "");
-    if (
-      divisionPart.toUpperCase() !== expectedDivisionCode.toUpperCase() &&
-      normPart !== normExpected
-    ) {
-      return {
-        valid: false,
-        message: `Kode bidang pada arsip (${divisionPart}) tidak sesuai unit kerja Anda (${expectedDivisionCode}). Gunakan format: ARS-${tahun}-${expectedDivisionCode}-${lastPart}`,
-      };
-    }
-  }
-
-  if (!KODE_ARSIP_REGEX.test(trimmed)) {
-    return {
-      valid: false,
-      message: "Format tidak sesuai standar ARS-[TAHUN]-[BIDANG]-[NOMOR] (contoh: ARS-2026-BM-013).",
-    };
-  }
-
   return { valid: true, message: "Format kode arsip sesuai standar resmi." };
 }
 
@@ -674,4 +637,110 @@ export function validateUsername(value: string | null | undefined): { valid: boo
     };
   }
   return { valid: true, message: "Username valid." };
+}
+
+/**
+ * Pilihan tipe resmi organisasi di lingkungan DPUPKP Kota Yogyakarta
+ */
+export const DIVISION_TYPES = ["Bidang", "UPT", "Sekretariat"] as const;
+export type DivisionType = (typeof DIVISION_TYPES)[number];
+
+/**
+ * Otomatis kapitalisasi huruf awal setiap kata
+ * Contoh: "bina marga" -> "Bina Marga"
+ */
+export function capitalizeWords(str: string): string {
+  if (!str) return "";
+  return str.replace(/\b([a-z])/g, (_, char) => char.toUpperCase());
+}
+
+/**
+ * Otomatis membuat kode bidang dari nama bidang:
+ * Mengambil huruf awal setiap kata utama (Title Case / Acronym), maksimal 10 karakter uppercase.
+ * Contoh: "Bina Marga" -> "BM", "Sumber Daya Air" -> "SDA", "Pengawasan Bangunan" -> "PB"
+ */
+export function generateDivisionCode(name: string): string {
+  if (!name.trim()) return "";
+  const stopWords = new Set(["dan", "di", "ke", "dari", "yang", "untuk", "pada", "oleh", "dgn", "dengan", "kota", "dpupkp"]);
+  const words = name
+    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 0 && !stopWords.has(w.toLowerCase()));
+
+  if (words.length === 0) return "";
+  if (words.length === 1) {
+    return words[0].slice(0, 4).toUpperCase();
+  }
+  return words.map((w) => w[0].toUpperCase()).join("").slice(0, 10);
+}
+
+/**
+ * Validasi nama bidang / UPT:
+ * - Tidak boleh kosong
+ * - Panjang 3 - 100 karakter
+ * - Tidak boleh murni angka (contoh: 12233)
+ * - Tidak boleh simbol aneh (contoh: !@#)
+ * - Harus memuat setidaknya 2 huruf
+ */
+export function validateDivisionName(name: string | null | undefined): { valid: boolean; message: string } {
+  const trimmed = (name ?? "").trim();
+  if (!trimmed) {
+    return { valid: false, message: "Nama bidang/UPT wajib diisi." };
+  }
+  if (trimmed.length < 3) {
+    return { valid: false, message: "Nama bidang/UPT minimal 3 karakter." };
+  }
+  if (trimmed.length > 100) {
+    return { valid: false, message: "Nama bidang/UPT maksimal 100 karakter." };
+  }
+  if (/^\d+$/.test(trimmed)) {
+    return { valid: false, message: "Nama bidang/UPT tidak boleh hanya angka." };
+  }
+  const letterCount = (trimmed.match(/[a-zA-Z]/g) || []).length;
+  if (letterCount < 2) {
+    return { valid: false, message: "Nama bidang/UPT harus memuat huruf alfabet yang jelas." };
+  }
+  if (!/^[a-zA-Z0-9\s.,&()/-]+$/.test(trimmed)) {
+    return { valid: false, message: "Nama bidang/UPT memuat karakter simbol yang tidak diizinkan." };
+  }
+  return { valid: true, message: "Nama bidang/UPT valid." };
+}
+
+/**
+ * Validasi kode bidang / UPT:
+ * - Tidak boleh kosong
+ * - Panjang 2 - 10 karakter
+ * - Huruf kapital, angka, dan tanda hubung (-) saja
+ * - Harus memuat huruf (tidak boleh murni angka atau simbol)
+ */
+export function validateDivisionCode(code: string | null | undefined): { valid: boolean; message: string } {
+  const trimmed = (code ?? "").trim().toUpperCase();
+  if (!trimmed) {
+    return { valid: false, message: "Kode bidang/UPT wajib diisi." };
+  }
+  if (trimmed.length < 2 || trimmed.length > 10) {
+    return { valid: false, message: "Kode bidang/UPT harus antara 2 sampai 10 karakter." };
+  }
+  if (!/^[A-Z0-9-]+$/.test(trimmed)) {
+    return { valid: false, message: "Kode bidang/UPT hanya boleh memuat huruf kapital, angka, dan tanda hubung (-)." };
+  }
+  if (!/[A-Z]/.test(trimmed)) {
+    return { valid: false, message: "Kode bidang/UPT harus memuat minimal 1 huruf kapital." };
+  }
+  return { valid: true, message: "Kode bidang/UPT valid." };
+}
+
+/**
+ * Validasi tipe divisi (Bidang, UPT, Sekretariat)
+ */
+export function validateDivisionType(type: string | null | undefined): { valid: boolean; message: string } {
+  const trimmed = (type ?? "").trim();
+  if (!trimmed) {
+    return { valid: false, message: "Tipe organisasi wajib dipilih (Bidang, UPT, atau Sekretariat)." };
+  }
+  const match = DIVISION_TYPES.find((t) => t.toLowerCase() === trimmed.toLowerCase());
+  if (!match) {
+    return { valid: false, message: "Tipe harus salah satu dari: Bidang, UPT, atau Sekretariat." };
+  }
+  return { valid: true, message: "Tipe valid." };
 }
