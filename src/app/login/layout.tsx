@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Masuk | Sistem Arsip Proyek Strategis - DPUPKP Kota Yogyakarta",
+  title: "Masuk | Sistem Arsip Pekerjaan - DPUPKP Kota Yogyakarta",
   description:
-    "Halaman Masuk Sistem Pengelolaan Arsip Proyek Strategis Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman Kota Yogyakarta",
+    "Halaman Masuk Sistem Pengelolaan Arsip Pekerjaan Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman Kota Yogyakarta",
 };
 
 export default function LoginLayout({

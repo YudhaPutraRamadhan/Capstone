@@ -158,8 +158,8 @@ export async function GET(
         <td><strong>${escapedName}</strong></td>
       </tr>
       <tr>
-        <td class="label">Klasifikasi Proyek</td>
-        <td>${project ? project.nama_proyek : "Arsip Proyek Strategis Kota"}</td>
+        <td class="label">Klasifikasi Pekerjaan</td>
+        <td>${project ? project.nama_proyek : "Arsip Pekerjaan Kota"}</td>
       </tr>
       <tr>
         <td class="label">Unit Kerja Pemilik</td>

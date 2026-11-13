@@ -17,7 +17,7 @@ export default function PanduanPenggunaPage() {
   return (
     <div className="space-y-8 max-w-5xl mx-auto pb-12">
       <PageHeader
-        title="Panduan Penggunaan Sistem Arsip Proyek Strategis"
+        title="Panduan Penggunaan Sistem Arsip Pekerjaan"
         icon={HelpCircle}
         breadcrumb="Bantuan & Panduan"
       />
@@ -166,10 +166,10 @@ export default function PanduanPenggunaPage() {
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              2. 6 Jenis Dokumen Arsip Proyek
+              2. 6 Jenis Dokumen Arsip Pekerjaan
             </h2>
             <p className="text-xs text-slate-500">
-              Setiap arsip proyek strategis di DPUPKP mencakup 6 dokumen wajib untuk memenuhi status &quot;Lengkap&quot;
+              Setiap arsip pekerjaan di DPUPKP mencakup 6 dokumen wajib untuk memenuhi status &quot;Lengkap&quot;
             </p>
           </div>
         </div>

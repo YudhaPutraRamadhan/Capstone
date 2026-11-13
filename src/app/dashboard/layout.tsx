@@ -469,7 +469,7 @@ function DashboardLayoutContent({
               {/* Title Header */}
               <div>
                 <h1 className="text-sm font-bold leading-tight text-[#0a1317] sm:text-base">
-                  Sistem Arsip Proyek Strategis
+                  Sistem Arsip Pekerjaan
                 </h1>
               </div>
             </div>
