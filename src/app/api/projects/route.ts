@@ -207,7 +207,7 @@ export async function GET(request: Request) {
       if (isXlsxExport) {
         const ExcelJS = (await import("exceljs")).default;
         const workbook = new ExcelJS.Workbook();
-        workbook.creator = "Sistem Arsip Proyek Strategis — DPUPKP Kota Yogyakarta";
+        workbook.creator = "Sistem Arsip Pekerjaan — DPUPKP Kota Yogyakarta";
         workbook.created = new Date();
 
         const sheet = workbook.addWorksheet(
@@ -434,37 +434,24 @@ export async function POST(request: Request) {
       );
     }
 
-    // Auto-increment / Fallback Kode Arsip jika belum terisi lengkap
-    let finalKodeArsip = kode_arsip ? String(kode_arsip).trim().toUpperCase() : "";
-    if (
-      !finalKodeArsip ||
-      finalKodeArsip === "AUTO" ||
-      finalKodeArsip === `ARS-${tahunNum}-${divCheck.code.toUpperCase()}-`
-    ) {
-      const prefix = `ARS-${tahunNum}-${divCheck.code.toUpperCase()}-%`;
-      const existingRows = await query<{ kode_arsip: string }>(
-        "SELECT kode_arsip FROM project_data WHERE tahun = $1 AND division_id = $2 AND kode_arsip LIKE $3",
-        [tahunNum, finalDivisionId, prefix]
-      );
-      let maxSeq = 0;
-      for (const row of existingRows) {
-        const parts = row.kode_arsip.trim().split("-");
-        if (parts.length >= 4) {
-          const lastPart = parts[parts.length - 1];
-          const seq = parseInt(lastPart, 10);
-          if (!isNaN(seq) && seq > maxSeq) {
-            maxSeq = seq;
-          }
-        }
-      }
-      finalKodeArsip = `ARS-${tahunNum}-${divCheck.code.toUpperCase()}-${String(maxSeq + 1).padStart(3, "0")}`;
-    }
-
-    // Validasi Kode Arsip sesuai tahun dan kode bidang divisi
-    const kodeCheck = validateKodeArsip(finalKodeArsip, tahunNum, divCheck.code);
+    // Validasi Kode Arsip resmi (manual input, max 10 karakter, alfanumerik & strip)
+    const finalKodeArsip = String(kode_arsip || "").trim().toUpperCase();
+    const kodeCheck = validateKodeArsip(finalKodeArsip);
     if (!kodeCheck.valid) {
       return NextResponse.json(
         { error: kodeCheck.message },
+        { status: 400 }
+      );
+    }
+
+    // Pastikan kode arsip unik
+    const duplicateKode = await queryOne(
+      "SELECT id FROM project_data WHERE kode_arsip = $1",
+      [finalKodeArsip]
+    );
+    if (duplicateKode) {
+      return NextResponse.json(
+        { error: `Kode arsip '${finalKodeArsip}' sudah terdaftar dalam sistem.` },
         { status: 400 }
       );
     }
@@ -558,7 +545,7 @@ export async function POST(request: Request) {
       RETURNING id
       `,
       [
-        kode_arsip.trim(),
+        finalKodeArsip,
         tahunNum,
         finalDivisionId,
         program?.trim() || "",
