@@ -74,12 +74,6 @@ function LoginForm() {
     }
   };
 
-  const handleQuickFill = (u: string, p: string) => {
-    setUsername(u);
-    setPassword(p);
-    setError(null);
-  };
-
   return (
     <div className="min-h-screen w-full flex flex-col justify-between bg-[#f8fafc] text-[#1c1e21]">
       {/* Top Hairline */}
@@ -165,7 +159,7 @@ function LoginForm() {
                 htmlFor="username"
                 className="block text-xs font-bold text-[#0a1317] uppercase tracking-wider mb-1.5"
               >
-                Nama Pengguna (Username)
+                USERNAME ATAU NIP/NIK
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#8595a4]">
@@ -191,7 +185,7 @@ function LoginForm() {
                 htmlFor="password"
                 className="block text-xs font-bold text-[#0a1317] uppercase tracking-wider mb-1.5"
               >
-                Kata Sandi
+                PASSWORD
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#8595a4]">
@@ -238,31 +232,6 @@ function LoginForm() {
               )}
             </button>
           </form>
-
-          {/* Quick Fill Testing Credentials */}
-          <div className="mt-6 pt-5 border-t border-[#dee3e9]">
-            <p className="text-[11px] font-bold text-[#8595a4] uppercase tracking-wider mb-2.5 text-center">
-              Akses Cepat Pengujian:
-            </p>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <button
-                type="button"
-                onClick={() => handleQuickFill("superadmin", "admin123")}
-                className="py-2 px-2.5 rounded-xl border border-[#dee3e9] bg-[#f8fafc] hover:bg-[#f1f4f7] text-left transition-colors cursor-pointer"
-              >
-                <div className="font-bold text-[#0a1317]">Super Admin</div>
-                <div className="text-[10px] text-[#5d6c7b] font-mono">superadmin / admin123</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickFill("bidang_binamarga", "user123")}
-                className="py-2 px-2.5 rounded-xl border border-[#dee3e9] bg-[#f8fafc] hover:bg-[#f1f4f7] text-left transition-colors cursor-pointer"
-              >
-                <div className="font-bold text-[#0a1317]">Staff Bina Marga</div>
-                <div className="text-[10px] text-[#5d6c7b] font-mono">bidang_binamarga / user123</div>
-              </button>
-            </div>
-          </div>
 
           {/* Security Compliance Footer */}
           <div className="mt-6 flex items-center justify-center gap-1.5 text-[11px] text-[#8595a4]">
