@@ -45,7 +45,7 @@ export default function LandingFooter() {
               </div>
             </div>
             <p className="mt-5 max-w-sm text-xs leading-relaxed text-white">
-              Sistem Digitalisasi Arsip Proyek Strategis — portal terpadu
+              Sistem Digitalisasi Arsip Pekerjaan — portal terpadu
               pengarsipan, pencarian, dan pemantauan dokumen kontrak serta teknis
               lintas bidang dan unit kerja.
             </p>

@@ -37,7 +37,7 @@ export default function LandingHeader() {
               DPUPKP Kota Yogyakarta
             </span>
             <span className="hidden text-[10px] font-medium uppercase tracking-[0.15em] text-[#8595a4] sm:block">
-              Sistem Arsip Proyek Strategis
+              Sistem Arsip Pekerjaan
             </span>
           </span>
         </Link>

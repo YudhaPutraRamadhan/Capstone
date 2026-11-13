@@ -74,7 +74,7 @@ export default function NotFound() {
             </p>
             <ul className="text-[11px] text-[#5d6c7b] space-y-1 list-disc list-inside">
               <li>Pastikan nomor berkas / kode arsip yang Anda masukkan sudah sesuai format.</li>
-              <li>Jika mencari proyek strategis, gunakan fitur filter pada halaman beranda atau dashboard.</li>
+              <li>Jika mencari arsip pekerjaan, gunakan fitur filter pada halaman beranda atau dashboard.</li>
               <li>Jika berkas terkunci (🔒), hubungi Super Admin atau Bidang yang berwenang.</li>
             </ul>
           </div>

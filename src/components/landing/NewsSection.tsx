@@ -22,7 +22,7 @@ export default function NewsSection() {
           <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-[#dee3e9] bg-[#f1f4f7]">
             <SmartImage
               src={ASSETS.berita}
-              alt="Kegiatan primi di lapangan proyek strategis DPUPKP Kota Yogyakarta"
+              alt="Kegiatan pembangunan di lapangan DPUPKP Kota Yogyakarta"
               fallback={ASSETS.placeholder}
               fill
               sizes="(min-width: 1024px) 50vw, 100vw"

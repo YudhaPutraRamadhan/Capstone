@@ -589,9 +589,9 @@ function DashboardPageContent() {
             <div>
               <h3 className="text-sm font-bold text-[#0a1317] flex items-center gap-2">
                 <FileCheck className="h-4 w-4 text-[#0064e0]" />
-                <span>{viewMode === "trash" ? "Kotak Sampah / Arsip Terhapus" : "Daftar Arsip & Dokumen Proyek Strategis"}</span>
+                <span>{viewMode === "trash" ? "Kotak Sampah / Arsip Terhapus" : "Daftar Arsip & Dokumen Pekerjaan"}</span>
                 <span className="rounded-full bg-[#f1f4f7] px-2.5 py-0.5 text-xs font-bold text-[#5d6c7b] border border-[#dee3e9]">
-                  {totalCount} Proyek
+                  {totalCount} Pekerjaan
                 </span>
               </h3>
               <p className="text-xs text-[#5d6c7b] mt-0.5">
