@@ -11,7 +11,6 @@ import {
   Eye,
   EyeOff,
   AlertCircle,
-  ShieldCheck,
   Loader2,
   Clock,
   FolderArchive,
@@ -232,12 +231,6 @@ function LoginForm() {
               )}
             </button>
           </form>
-
-          {/* Security Compliance Footer */}
-          <div className="mt-6 flex items-center justify-center gap-1.5 text-[11px] text-[#8595a4]">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#16a34a]" />
-            <span>Terproteksi Enkripsi Sesi & Audit Trail Resmi</span>
-          </div>
 
         </div>
       </div>
