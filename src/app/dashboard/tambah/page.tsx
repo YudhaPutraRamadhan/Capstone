@@ -490,7 +490,7 @@ export default function TambahProyekPage() {
                 >
                   {TAHUN_ANGGARAN_OPTIONS.map((th) => (
                     <option key={th} value={th}>
-                      Tahun {th} {th === "2026" ? "(Tahun Berjalan)" : ""}
+                      Tahun {th} {Number(th) === new Date().getFullYear() ? "(Tahun Berjalan)" : ""}
                     </option>
                   ))}
                 </select>

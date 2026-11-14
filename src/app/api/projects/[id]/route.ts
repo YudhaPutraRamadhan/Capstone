@@ -137,7 +137,7 @@ export async function PUT(
       );
     }
 
-    if (isNaN(tahunNum) || tahunNum < 1900 || tahunNum > 2100) {
+    if (isNaN(tahunNum) || tahunNum < 2000 || tahunNum > 2030) {
       return NextResponse.json(
         { error: "Tahun proyek tidak valid" },
         { status: 400 }
