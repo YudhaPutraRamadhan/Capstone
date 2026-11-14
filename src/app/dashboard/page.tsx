@@ -28,6 +28,8 @@ import {
   Lock,
   Globe,
   LayoutDashboard,
+  ArrowUp,
+  ArrowDown,
   } from "lucide-react";
 import type {
   ProjectDataWithDivision,
@@ -68,6 +70,8 @@ function DashboardPageContent() {
   const [selectedTahun, setSelectedTahun] = useState("");
   const [selectedDivision, setSelectedDivision] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
+  const [sortBy, setSortBy] = useState<"recent" | "tahun" | "nilai" | "status">("recent");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -133,6 +137,16 @@ function DashboardPageContent() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
+  const toggleSort = (key: "recent" | "tahun" | "nilai" | "status") => {
+    if (sortBy === key) {
+      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortBy(key);
+      setSortDir("desc");
+    }
+    setCurrentPage(1);
+  };
+
   // Fetch Projects List with applied filters
   const fetchProjects = useCallback(async () => {
     try {
@@ -149,6 +163,8 @@ function DashboardPageContent() {
       if (viewMode === "trash") {
         params.set("trash", "true");
       }
+      params.set("sort", sortBy);
+      params.set("order", sortDir);
 
       const res = await fetch(`/api/projects?${params.toString()}`, {
         headers: { "Cache-Control": "no-cache" },
@@ -172,7 +188,7 @@ function DashboardPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, selectedTahun, selectedDivision, selectedStatus, currentPage, pageSize, viewMode]);
+  }, [debouncedSearch, selectedTahun, selectedDivision, selectedStatus, sortBy, sortDir, currentPage, pageSize, viewMode]);
 
   // Initial load
   useEffect(() => {
@@ -225,6 +241,8 @@ function DashboardPageContent() {
     if (selectedDivision && selectedDivision !== "all") params.set("division_id", selectedDivision);
     if (selectedStatus && selectedStatus !== "all") params.set("status", selectedStatus);
     if (viewMode === "trash") params.set("trash", "true");
+    params.set("sort", sortBy);
+    params.set("order", sortDir);
     params.set("format", format);
 
     const exportUrl = `/api/projects?${params.toString()}`;
@@ -787,6 +805,47 @@ function DashboardPageContent() {
               </select>
             </div>
           </div>
+
+          {/* Sort Controls */}
+          <div className="flex flex-wrap items-center gap-2 border-t border-[#dee3e9] px-5 py-3">
+            <span className="text-xs font-bold text-[#5d6c7b] uppercase tracking-wider">
+              Urutkan:
+            </span>
+            <select
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as "recent" | "tahun" | "nilai" | "status");
+                setCurrentPage(1);
+              }}
+              className="rounded-full border border-[#dee3e9] bg-[#f1f4f7] px-4 py-2 text-xs font-medium text-[#1c1e21] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+            >
+              <option value="recent">Terbaru Ditambahkan</option>
+              <option value="tahun">Tahun Anggaran</option>
+              <option value="nilai">Nilai Proyek</option>
+              <option value="status">Status Berkas</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+                setCurrentPage(1);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-4 py-2 text-xs font-bold text-[#444950] transition-colors hover:bg-[#f1f4f7]"
+              title={sortDir === "asc" ? "Ascending" : "Descending"}
+            >
+              {sortDir === "asc" ? (
+                <>
+                  <ArrowUp className="h-3.5 w-3.5" />
+                  <span>Naik</span>
+                </>
+              ) : (
+                <>
+                  <ArrowDown className="h-3.5 w-3.5" />
+                  <span>Turun</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Table Content */}
@@ -842,17 +901,29 @@ function DashboardPageContent() {
                   <th scope="col" className="min-w-[170px] px-3.5 py-3.5">
                     Bidang
                   </th>
-                  <th scope="col" className="w-16 px-3 py-3.5 text-center whitespace-nowrap">
-                    Tahun
+                  <th
+                    scope="col"
+                    className="w-16 px-3 py-3.5 text-center whitespace-nowrap cursor-pointer select-none hover:text-[#0a1317]"
+                    onClick={() => toggleSort("tahun")}
+                  >
+                    Tahun {sortBy === "tahun" ? (sortDir === "asc" ? "↑" : "↓") : ""}
                   </th>
                   <th scope="col" className="min-w-[180px] px-3.5 py-3.5">
                     Lokasi
                   </th>
-                  <th scope="col" className="px-3.5 py-3.5 text-right whitespace-nowrap">
-                    Nilai Proyek
+                  <th
+                    scope="col"
+                    className="px-3.5 py-3.5 text-right whitespace-nowrap cursor-pointer select-none hover:text-[#0a1317]"
+                    onClick={() => toggleSort("nilai")}
+                  >
+                    Nilai Proyek {sortBy === "nilai" ? (sortDir === "asc" ? "↑" : "↓") : ""}
                   </th>
-                  <th scope="col" className="px-3.5 py-3.5 text-center whitespace-nowrap">
-                    Status Berkas
+                  <th
+                    scope="col"
+                    className="px-3.5 py-3.5 text-center whitespace-nowrap cursor-pointer select-none hover:text-[#0a1317]"
+                    onClick={() => toggleSort("status")}
+                  >
+                    Status Berkas {sortBy === "status" ? (sortDir === "asc" ? "↑" : "↓") : ""}
                   </th>
                   <th scope="col" className="w-32 min-w-[120px] px-3.5 py-3.5 text-center whitespace-nowrap">
                     Aksi

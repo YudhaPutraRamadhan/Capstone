@@ -36,6 +36,31 @@ export async function GET(request: Request) {
     const status = searchParams.get("status")?.toLowerCase();
     const isTrash = searchParams.get("trash") === "true";
 
+    // Parameter pengurutan (sorting)
+    const sortParam = (searchParams.get("sort") || "recent").toLowerCase();
+    const orderParam = (searchParams.get("order") || "desc").toLowerCase();
+    const orderDir = orderParam === "asc" ? "ASC" : "DESC";
+
+    const DOC_COUNT_EXPR = `(
+      CASE WHEN p.file_spk IS NOT NULL AND p.file_spk != '' THEN 1 ELSE 0 END +
+      CASE WHEN p.file_spmk IS NOT NULL AND p.file_spmk != '' THEN 1 ELSE 0 END +
+      CASE WHEN p.file_ba IS NOT NULL AND p.file_ba != '' THEN 1 ELSE 0 END +
+      CASE WHEN p.file_spektek IS NOT NULL AND p.file_spektek != '' THEN 1 ELSE 0 END +
+      CASE WHEN p.file_rab IS NOT NULL AND p.file_rab != '' THEN 1 ELSE 0 END +
+      CASE WHEN p.file_asb_drawing IS NOT NULL AND p.file_asb_drawing != '' THEN 1 ELSE 0 END
+    )`;
+
+    let orderByClause = "ORDER BY p.id DESC";
+    if (sortParam === "tahun") {
+      orderByClause = `ORDER BY p.tahun ${orderDir}, p.id DESC`;
+    } else if (sortParam === "nilai" || sortParam === "nilai_proyek") {
+      orderByClause = `ORDER BY p.nilai_proyek ${orderDir}, p.id DESC`;
+    } else if (sortParam === "status" || sortParam === "berkas") {
+      orderByClause = `ORDER BY ${DOC_COUNT_EXPR} ${orderDir}, p.id DESC`;
+    } else if (sortParam === "recent" || sortParam === "terbaru") {
+      orderByClause = `ORDER BY p.id ${orderDir}`;
+    }
+
     // Parameter paginasi (opsional)
     const pageParam = parseInt(searchParams.get("page") ?? "", 10);
     const limitParam = parseInt(searchParams.get("limit") ?? "", 10);
@@ -121,7 +146,7 @@ export async function GET(request: Request) {
         COALESCE(u.name, 'Sistem') AS uploader_name,
         del_u.name AS deleted_by_name
       ${baseQuery}
-      ORDER BY p.id DESC
+      ${orderByClause}
     `;
 
     // Ekspor laporan (CSV atau Excel) — Internal Pegawai / Reporting Pimpinan
