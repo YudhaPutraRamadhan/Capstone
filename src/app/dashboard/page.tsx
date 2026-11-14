@@ -594,11 +594,11 @@ function DashboardPageContent() {
                   {totalCount} Pekerjaan
                 </span>
               </h3>
-              <p className="text-xs text-[#5d6c7b] mt-0.5">
-                {viewMode === "trash"
-                  ? "Arsip yang dihapus diamankan dengan soft delete dan dapat dipulihkan sewaktu-waktu oleh Super Admin."
-                  : "Kelengkapan 6 dokumen wajib: SPK, SPMK, BA/BAST, SPEKTEK, RAB, dan As-Built Drawing"}
-              </p>
+              {viewMode === "trash" && (
+                <p className="text-xs text-[#5d6c7b] mt-0.5">
+                  Arsip yang dihapus diamankan dengan soft delete dan dapat dipulihkan sewaktu-waktu oleh Super Admin.
+                </p>
+              )}
             </div>
 
             {/* Action buttons */}
