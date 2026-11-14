@@ -906,7 +906,14 @@ function DashboardPageContent() {
                     className="w-16 px-3 py-3.5 text-center whitespace-nowrap cursor-pointer select-none hover:text-[#0a1317]"
                     onClick={() => toggleSort("tahun")}
                   >
-                    Tahun {sortBy === "tahun" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                    Tahun{" "}
+                    {sortBy === "tahun" ? (
+                      sortDir === "asc" ? (
+                        <ArrowUp className="inline h-3 w-3" />
+                      ) : (
+                        <ArrowDown className="inline h-3 w-3" />
+                      )
+                    ) : null}
                   </th>
                   <th scope="col" className="min-w-[180px] px-3.5 py-3.5">
                     Lokasi
@@ -916,14 +923,28 @@ function DashboardPageContent() {
                     className="px-3.5 py-3.5 text-right whitespace-nowrap cursor-pointer select-none hover:text-[#0a1317]"
                     onClick={() => toggleSort("nilai")}
                   >
-                    Nilai Proyek {sortBy === "nilai" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                    Nilai Proyek{" "}
+                    {sortBy === "nilai" ? (
+                      sortDir === "asc" ? (
+                        <ArrowUp className="inline h-3 w-3" />
+                      ) : (
+                        <ArrowDown className="inline h-3 w-3" />
+                      )
+                    ) : null}
                   </th>
                   <th
                     scope="col"
                     className="px-3.5 py-3.5 text-center whitespace-nowrap cursor-pointer select-none hover:text-[#0a1317]"
                     onClick={() => toggleSort("status")}
                   >
-                    Status Berkas {sortBy === "status" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                    Status Berkas{" "}
+                    {sortBy === "status" ? (
+                      sortDir === "asc" ? (
+                        <ArrowUp className="inline h-3 w-3" />
+                      ) : (
+                        <ArrowDown className="inline h-3 w-3" />
+                      )
+                    ) : null}
                   </th>
                   <th scope="col" className="w-32 min-w-[120px] px-3.5 py-3.5 text-center whitespace-nowrap">
                     Aksi
