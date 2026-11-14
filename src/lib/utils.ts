@@ -126,9 +126,13 @@ export function truncate(text: string, maxLength: number): string {
 }
 
 /**
- * Pilihan tahun anggaran resmi yang diarsipkan DPUPKP (2023 - 2026)
+ * Pilihan tahun anggaran yang dapat diarsipkan DPUPKP (2000 - 2030),
+ * diurutkan dari tahun terbaru ke terlama.
  */
-export const TAHUN_ANGGARAN_OPTIONS = ["2026", "2025", "2024", "2023"] as const;
+export const TAHUN_ANGGARAN_OPTIONS = Array.from(
+  { length: 2030 - 2000 + 1 },
+  (_, i) => String(2030 - i)
+);
 
 /**
  * Ekstensi berkas yang diizinkan untuk dokumen kearsipan proyek teknis DPUPKP
