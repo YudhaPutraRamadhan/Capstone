@@ -724,7 +724,7 @@ function DashboardPageContent() {
           </div>
 
           {/* Filter Controls Bar (Search Pill & Pill Selects) */}
-          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="mt-4 grid grid-cols-1 gap-2.5 px-5 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search input (search-pill token from DESIGN.md) */}
             <div className="relative lg:col-span-4">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8595a4]" />
@@ -808,7 +808,7 @@ function DashboardPageContent() {
           </div>
 
           {/* Sort Controls */}
-          <div className="flex flex-wrap items-center gap-2 border-t border-[#dee3e9] px-5 py-3">
+          <div className="mx-5 mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-[#dee3e9] bg-[#f8fafc] px-4 py-2.5">
             <span className="text-xs font-bold text-[#5d6c7b] uppercase tracking-wider">
               Urutkan:
             </span>
@@ -850,7 +850,7 @@ function DashboardPageContent() {
         </div>
 
         {/* Table Content */}
-        <div className="table-container min-h-[350px] overflow-x-auto">
+        <div className="table-container mt-4 min-h-[350px] overflow-x-auto">
           {loading ? (
             <div className="flex h-64 flex-col items-center justify-center gap-3">
               <Loader2 className="h-6 w-6 animate-spin text-[#0064e0]" />
