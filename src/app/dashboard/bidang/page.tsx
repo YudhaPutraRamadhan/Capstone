@@ -23,7 +23,6 @@ import {
   ShieldAlert,
   AlertTriangle,
   X,
-  Sparkles,
 } from "lucide-react";
 
 export default function DivisionsManagementPage() {
@@ -371,15 +370,10 @@ export default function DivisionsManagementPage() {
 
             {/* Kode Bidang */}
             <div>
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="mb-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
                   Kode Bidang / UPT <span className="text-red-500">*</span>
                 </label>
-                {isAutoCode && !editingDivision && (
-                  <span className="text-[10px] text-blue-600 font-medium inline-flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" /> Auto
-                  </span>
-                )}
               </div>
               <input
                 type="text"
