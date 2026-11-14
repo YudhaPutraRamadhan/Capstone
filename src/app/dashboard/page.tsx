@@ -30,6 +30,7 @@ import {
   LayoutDashboard,
   ArrowUp,
   ArrowDown,
+  ArrowUpDown,
   } from "lucide-react";
 import type {
   ProjectDataWithDivision,
@@ -909,11 +910,13 @@ function DashboardPageContent() {
                     Tahun{" "}
                     {sortBy === "tahun" ? (
                       sortDir === "asc" ? (
-                        <ArrowUp className="inline h-3 w-3" />
+                        <ArrowUp className="inline h-3 w-3 text-[#0064e0]" />
                       ) : (
-                        <ArrowDown className="inline h-3 w-3" />
+                        <ArrowDown className="inline h-3 w-3 text-[#0064e0]" />
                       )
-                    ) : null}
+                    ) : (
+                      <ArrowUpDown className="inline h-3 w-3 text-[#ced0d4]" />
+                    )}
                   </th>
                   <th scope="col" className="min-w-[180px] px-3.5 py-3.5">
                     Lokasi
@@ -926,11 +929,13 @@ function DashboardPageContent() {
                     Nilai Proyek{" "}
                     {sortBy === "nilai" ? (
                       sortDir === "asc" ? (
-                        <ArrowUp className="inline h-3 w-3" />
+                        <ArrowUp className="inline h-3 w-3 text-[#0064e0]" />
                       ) : (
-                        <ArrowDown className="inline h-3 w-3" />
+                        <ArrowDown className="inline h-3 w-3 text-[#0064e0]" />
                       )
-                    ) : null}
+                    ) : (
+                      <ArrowUpDown className="inline h-3 w-3 text-[#ced0d4]" />
+                    )}
                   </th>
                   <th
                     scope="col"
@@ -940,11 +945,13 @@ function DashboardPageContent() {
                     Status Berkas{" "}
                     {sortBy === "status" ? (
                       sortDir === "asc" ? (
-                        <ArrowUp className="inline h-3 w-3" />
+                        <ArrowUp className="inline h-3 w-3 text-[#0064e0]" />
                       ) : (
-                        <ArrowDown className="inline h-3 w-3" />
+                        <ArrowDown className="inline h-3 w-3 text-[#0064e0]" />
                       )
-                    ) : null}
+                    ) : (
+                      <ArrowUpDown className="inline h-3 w-3 text-[#ced0d4]" />
+                    )}
                   </th>
                   <th scope="col" className="w-32 min-w-[120px] px-3.5 py-3.5 text-center whitespace-nowrap">
                     Aksi
