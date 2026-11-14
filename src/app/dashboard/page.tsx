@@ -808,7 +808,7 @@ function DashboardPageContent() {
           </div>
 
           {/* Sort Controls */}
-          <div className="mx-5 mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-[#dee3e9] bg-[#f8fafc] px-4 py-2.5">
+          <div className="mx-5 mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-[#f8fafc] px-4 py-2.5">
             <span className="text-xs font-bold text-[#5d6c7b] uppercase tracking-wider">
               Urutkan:
             </span>
