@@ -6,6 +6,8 @@
  * Cara pakai: node scripts/test-security.mjs
  */
 
+import { loginFixture } from "./test-auth-helpers.mjs";
+
 const BASE = process.env.BASE_URL || "http://localhost:3000";
 
 let passed = 0;
@@ -43,11 +45,7 @@ async function main() {
     `status=${badLogin.status}`
   );
 
-  const goodLogin = await fetch(`${BASE}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: "superadmin", password: "admin123" }),
-  });
+  const goodLogin = await loginFixture(BASE);
   const adminCookie = cookieFrom(goodLogin);
   check(
     "login Super Admin berhasil (200)",
@@ -59,8 +57,7 @@ async function main() {
   const rawToken = adminCookie?.split("=")[1] ?? "";
   check(
     "token sesi bertanda tangan (memuat pemisah '.')",
-    rawToken.includes("."),
-    rawToken.slice(0, 40)
+    rawToken.includes(".")
   );
 
   const meRes = await fetch(`${BASE}/api/auth/me`, {
@@ -135,11 +132,7 @@ async function main() {
     "ditemukan hash bcrypt"
   );
 
-  const userLogin = await fetch(`${BASE}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: "bidang_binamarga", password: "user123" }),
-  });
+  const userLogin = await loginFixture(BASE, "bidang_binamarga");
   const userCookie = cookieFrom(userLogin);
   check("login User Biasa berhasil (200)", userLogin.status === 200);
 

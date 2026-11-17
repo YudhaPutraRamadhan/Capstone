@@ -138,6 +138,7 @@ export const TAHUN_ANGGARAN_OPTIONS = Array.from(
  * Ekstensi berkas yang diizinkan untuk dokumen kearsipan proyek teknis DPUPKP
  */
 export const ALLOWED_FILE_EXTENSIONS = [".pdf", ".xlsx", ".docx", ".dwg"] as const;
+export const MAX_ARCHIVE_UPLOAD_BYTES = 1024 ** 3;
 
 /**
  * Batasan format berkas per jenis dokumen arsip.
@@ -157,7 +158,7 @@ export const DOC_TYPE_ALLOWED_EXTENSIONS: Record<string, readonly string[]> = {
 export function getAllowedExtensionsForDocType(
   docType?: string | null
 ): readonly string[] {
-  if (docType && DOC_TYPE_ALLOWED_EXTENSIONS[docType]) {
+  if (docType && Object.hasOwn(DOC_TYPE_ALLOWED_EXTENSIONS, docType)) {
     return DOC_TYPE_ALLOWED_EXTENSIONS[docType];
   }
   return ALLOWED_FILE_EXTENSIONS;
@@ -166,7 +167,7 @@ export function getAllowedExtensionsForDocType(
 export const ACCEPTED_FILE_TYPES_ATTR = ALLOWED_FILE_EXTENSIONS.join(",");
 
 /**
- * Validasi berkas unggahan di sisi klien (ekstensi dan ukuran maksimal 100 MB)
+ * Validasi format dan berkas kosong di sisi klien. Server menerapkan batas ukuran.
  */
 export function validateUploadedFile(
   file: File | null,
@@ -174,6 +175,9 @@ export function validateUploadedFile(
 ): { valid: boolean; message: string } {
   if (!file) return { valid: false, message: "Berkas belum dipilih." };
   if (file.size === 0) return { valid: false, message: "Berkas kosong (0 byte) tidak dapat diunggah." };
+  if (file.size > MAX_ARCHIVE_UPLOAD_BYTES) {
+    return { valid: false, message: "Ukuran berkas melebihi batas 1 GiB." };
+  }
 
   const ext = ("." + (file.name.split(".").pop() || "")).toLowerCase();
   const allowed = getAllowedExtensionsForDocType(docType);
@@ -188,16 +192,7 @@ export function validateUploadedFile(
     };
   }
 
-  // Maksimum 100 MB per dokumen proyek
-  const maxBytes = 100 * 1024 * 1024;
-  if (file.size > maxBytes) {
-    return {
-      valid: false,
-      message: `Ukuran berkas "${file.name}" (${(file.size / (1024 * 1024)).toFixed(1)} MB) melebihi batas 100 MB.`,
-    };
-  }
-
-  return { valid: true, message: "Format dan ukuran berkas valid." };
+  return { valid: true, message: "Format berkas valid." };
 }
 
 /**

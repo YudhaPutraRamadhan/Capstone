@@ -1,44 +1,60 @@
 /**
  * Skrip inisialisasi basis data khusus untuk lingkungan pengujian otomatis (CI/CD).
- * Menjalankan skema PostgreSQL Supabase dan mengisi 15 proyek contoh agar
+ * Mengisi akun dan 15 proyek contoh pada skema PostgreSQL yang sudah dimigrasikan agar
  * seluruh uji integrasi keamanan dan paginasi (npm test) lulus 100%.
  */
 
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
 import pg from "pg";
-import { PROJECTS } from "./seed-data.mjs";
+import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
+import { PROJECTS, USERS } from "./seed-data.mjs";
+
+if (process.argv[2] === "--generate-passwords") {
+  const passwords = Object.fromEntries(USERS.map(({ username }) => [username, randomBytes(24).toString("base64url")]));
+  console.log(JSON.stringify(passwords));
+  process.exit(0);
+}
 
 const { Client } = pg;
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const schemaFile = path.join(__dirname, "supabase-schema.sql");
-
 const databaseUrl =
-  process.env.DATABASE_URL ||
-  "postgresql://postgres:postgrespassword@localhost:5432/dpupkp_test";
+  process.env.MIGRATION_DATABASE_URL;
+if (!databaseUrl || !/^\/dpupkp_(test|demo)$/.test(new URL(databaseUrl).pathname)) {
+  throw new Error("Seed demo hanya untuk MIGRATION_DATABASE_URL yang menunjuk dpupkp_test atau dpupkp_demo.");
+}
 
-const isLocalhost =
-  databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1");
+let passwords;
+try {
+  passwords = JSON.parse(process.env.SEED_PASSWORDS_JSON ?? "");
+} catch {
+  throw new Error("Tetapkan SEED_PASSWORDS_JSON dengan kata sandi sementara untuk tiap akun fixture.");
+}
+const configuredPasswords = USERS.map(({ username }) => passwords?.[username]);
+if (
+  configuredPasswords.some((password) => typeof password !== "string" || password.trim().length < 12 || bcrypt.truncates(password)) ||
+  new Set(configuredPasswords).size !== USERS.length
+) {
+  throw new Error("Gunakan kata sandi sementara yang unik untuk setiap akun fixture (minimal 12 karakter dan maksimal 72 byte).");
+}
 
 async function seedCI() {
-  console.log(`\n=== Inisialisasi Database CI PostgreSQL @ ${databaseUrl} ===`);
+  console.log("\n=== Inisialisasi database PostgreSQL demo/CI ===");
 
-  const client = new Client({
-    connectionString: databaseUrl,
-    ssl: isLocalhost ? false : { rejectUnauthorized: false },
-  });
+  const client = new Client({ connectionString: databaseUrl });
 
   try {
     await client.connect();
     console.log("[OK] Terhubung ke database PostgreSQL CI.");
 
-    // 1. Eksekusi skema master
-    const sql = fs.readFileSync(schemaFile, "utf8");
-    await client.query(sql);
-    console.log("[OK] Skema master (tabel, role, divisi, akun pengguna) berhasil dibangun.");
+    await client.query("BEGIN");
+    for (const user of USERS) {
+      const passwordHash = await bcrypt.hash(passwords[user.username], 10);
+      await client.query(
+        `INSERT INTO users (id, name, username, password, role_id, division_id, must_change_password)
+         VALUES ($1, $2, $3, $4, $5, $6, TRUE) ON CONFLICT (id) DO NOTHING`,
+        [user.id, user.name, user.username, passwordHash, user.role_id, user.division_id],
+      );
+    }
 
-    // 2. Data 12 Proyek Uji Paginasi & Keamanan
     for (const p of PROJECTS) {
       await client.query(
         `INSERT INTO project_data (
@@ -74,12 +90,17 @@ async function seedCI() {
       );
     }
 
-    await client.query("SELECT setval('project_data_id_seq', (SELECT MAX(id) FROM project_data));");
+    await client.query(`
+      SELECT setval('users_id_seq', GREATEST((SELECT max(id) FROM users), (SELECT last_value FROM users_id_seq)));
+      SELECT setval('project_data_id_seq', GREATEST((SELECT max(id) FROM project_data), (SELECT last_value FROM project_data_id_seq)));
+    `);
+    await client.query("COMMIT");
     console.log(`[OK] 15 data proyek pengujian berhasil diisikan ke project_data.`);
     console.log("[SUKSES] Database CI siap digunakan untuk pengujian otomatis!\n");
   } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
     console.error("[ERROR] Gagal inisialisasi database CI:", err);
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
     await client.end();
   }

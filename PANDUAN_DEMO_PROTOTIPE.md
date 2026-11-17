@@ -10,10 +10,16 @@
 Buka terminal di folder proyek (PowerShell / Command Prompt), lalu jalankan perintah berikut:
 
 ### Persiapan Awal (sekali saja):
-```bash
+```powershell
 npm install          # pasang dependensi
-npm run db:seed      # bangun basis data + 10 akun + 12 arsip contoh
+npm run db:migrate   # gunakan MIGRATION_DATABASE_URL dan role sesuai panduan kantor
+$env:SEED_PASSWORDS_JSON = node scripts/seed-ci.mjs --generate-passwords
+npm run db:seed      # fixture untuk database dpupkp_demo atau dpupkp_test
 ```
+
+Salin `.env.example` menjadi `.env.local` dan isi `SESSION_SECRET` dengan nilai acak minimal 32 karakter untuk menjalankan aplikasi. Simpan kata sandi fixture di penyimpanan lokal yang terbatas agar dapat dipakai saat demo.
+
+Untuk demo tanpa daemon ClamAV, gunakan `CLAMAV_MODE=off` hanya di lingkungan demo yang terisolasi.
 
 ### Mode Development (Direkomendasikan saat Demo):
 ```bash
@@ -28,28 +34,28 @@ npm run start
 ```
 Buka browser ke alamat: **`http://localhost:3000`**
 
-> **Catatan:** untuk mode produksi, salin `.env.example` menjadi `.env.local` lalu isi `SESSION_SECRET` dengan nilai acak minimal 32 karakter sebelum menjalankan `npm run build`.
+Untuk demo mode produksi lewat jaringan, buka aplikasi melalui Nginx HTTPS sesuai [panduan kantor](DEPLOYMENT_KANTOR.md).
 
 ---
 
 ## 2. Daftar Akun Pengguna untuk Demonstrasi
 
-Basis data lokal SQLite (`data/dpupkp.sqlite`) dapat dibangun dengan `npm run db:seed` dan telah diisi lengkap dengan **10 akun pengguna** sesuai spesifikasi DPUPKP Kota Yogyakarta. Seluruh kata sandi disimpan sebagai *hash bcrypt* (bukan teks biasa) sebagai penerapan prinsip keamanan data.
+Database PostgreSQL demo diisi dengan `npm run db:seed` dan telah diisi lengkap dengan **10 akun pengguna** sesuai spesifikasi DPUPKP Kota Yogyakarta. Seluruh kata sandi disimpan sebagai *hash bcrypt* (bukan teks biasa) sebagai penerapan prinsip keamanan data.
 
-| No | Tipe Peran (*Role*) | Unit Kerja / Bidang | Username | Password |
-| :-: | :--- | :--- | :--- | :--- |
-| **1** | **Super Admin** | Pengelola Pusat DPUPKP | `superadmin` | `admin123` |
-| **2** | **User Biasa** | Bidang Bina Marga (Jalan & Jembatan) | `bidang_binamarga` | `user123` |
-| **3** | **User Biasa** | Bidang Sumber Daya Air & Drainase | `bidang_sda` | `user123` |
-| **4** | **User Biasa** | Bidang Perumahan & Kawasan Permukiman | `bidang_pkp` | `user123` |
-| **5** | **User Biasa** | Bidang Penataan Bangunan & Gedung Daerah | `bidang_penataanbangunan` | `user123` |
-| **6** | **User Biasa** | Bidang Pengawasan & Regulasi Jasa Konstruksi | `bidang_pengawasan` | `user123` |
-| **7** | **User Biasa** | UPT Pengelolaan Air Limbah (PAL) | `upt_pal` | `user123` |
-| **8** | **User Biasa** | UPT Penerangan Jalan Umum (PJU) | `upt_pju` | `user123` |
-| **9** | **User Biasa** | UPT Rusunawa Bener | `upt_rusunawa` | `user123` |
-| **10** | **User Biasa** | Sekretariat DPUPKP | `sekretariat` | `user123` |
+| No | Tipe Peran (*Role*) | Unit Kerja / Bidang | Username |
+| :-: | :--- | :--- | :--- |
+| **1** | **Super Admin** | Pengelola Pusat DPUPKP | `superadmin` |
+| **2** | **User Biasa** | Bidang Bina Marga (Jalan & Jembatan) | `bidang_binamarga` |
+| **3** | **User Biasa** | Bidang Sumber Daya Air & Drainase | `bidang_sda` |
+| **4** | **User Biasa** | Bidang Perumahan & Kawasan Permukiman | `bidang_pkp` |
+| **5** | **User Biasa** | Bidang Penataan Bangunan & Gedung Daerah | `bidang_penataanbangunan` |
+| **6** | **User Biasa** | Bidang Pengawasan & Regulasi Jasa Konstruksi | `bidang_pengawasan` |
+| **7** | **User Biasa** | UPT Pengelolaan Air Limbah (PAL) | `upt_pal` |
+| **8** | **User Biasa** | UPT Penerangan Jalan Umum (PJU) | `upt_pju` |
+| **9** | **User Biasa** | UPT Rusunawa Bener | `upt_rusunawa` |
+| **10** | **User Biasa** | Sekretariat DPUPKP | `sekretariat` |
 
-> **Tips Saat Demo:** Di halaman Login telah disediakan tombol **"Quick Fill (Demo)"** di bawah form login sehingga Anda bisa langsung mengklik tombol **"Super Admin"** atau **"User Biasa"** tanpa perlu mengetik manual di depan audiens.
+Pada login pertama, masukkan kata sandi sementara yang sesuai dari `SEED_PASSWORDS_JSON`, lalu buat kata sandi pribadi sebelum masuk dashboard. Perintah seed ulang mempertahankan kata sandi akun yang sudah ada.
 
 ---
 
@@ -68,7 +74,7 @@ Berikut adalah urutan presentasi yang terstruktur dan memikat:
 > **Pesan kunci untuk presentasi:** "Dulu seluruh arsip tersebar di Google Sites dan Google Drive. Sekarang terpusat dalam satu basis data dengan hak akses yang berbeda untuk setiap unit kerja."
 
 ### Skenario A: Demonstrasi Peran Super Admin (Pak Budi / Pengelola Pusat)
-1. **Login:** Klik tombol *Quick Fill Super Admin*, lalu klik **Masuk ke Sistem**.
+1. Masuk dengan akun `superadmin`.
 2. **Dashboard Eksekutif:**
    - Tunjukkan **4 Kartu Ringkasan Statistik** di bagian atas: *Total Arsip*, *Arsip Bidang Saya (Semua Bidang)*, *File Terbaru (30 Hari)*, dan *Dokumen Belum Lengkap*.
    - Jelaskan bahwa hanya Super Admin yang memiliki hak melihat ringkasan statistik menyeluruh ini.
@@ -95,7 +101,7 @@ Berikut adalah urutan presentasi yang terstruktur dan memikat:
 ---
 
 ### Skenario B: Demonstrasi Peran User Biasa (Sesuai Catatan Revisi Mitra)
-1. **Logout & Login Ulang:** Logout dari Super Admin, lalu klik tombol *Quick Fill User Biasa (Bina Marga)* dan klik **Masuk ke Sistem**.
+1. Keluar dari akun Super Admin, lalu masuk dengan akun `bidang_binamarga`.
 2. **Perbedaan Tampilan Dashboard (Sesuai Revisi):**
    - **TIDAK ADA kartu statistik ataupun diagram** (sesuai instruksi revisi: statistik hanya untuk Super Admin).
    - Sebagai gantinya, langsung muncul **Banner Identitas Bidang & Tabel Data Arsip Seluruh Bidang**.
@@ -110,15 +116,15 @@ Berikut adalah urutan presentasi yang terstruktur dan memikat:
 
 ---
 
-### Skenario C: Demonstrasi Tambah Dokumen Baru (*No Size Limit*)
+### Skenario C: Demonstrasi Tambah Dokumen Baru
 1. Klik **Tambah Arsip Baru**.
 2. Isi data formulir:
    - Kode Arsip: contoh `ARS-2026-BM-013`
    - Tahun: `2026`
    - Program, Kegiatan, Sub Kegiatan, Lokasi, Nilai Proyek (misal: Rp 1.500.000.000)
    - Nama Proyek: contoh `Peningkatan Jalan Malioboro Zona Selatan`
-3. Unggah lampiran berkas (format PDF, DWG, XLSX, DOCX, dan format arsip lainnya yang relevan; tanpa batas ukuran praktis — bawaan 2 GB dan dapat dikonfigurasi).
-4. Klik **Simpan Arsip Proyek**. Data akan langsung tersimpan ke basis data SQLite dan muncul di tabel utama!
+3. Unggah lampiran berkas (format PDF, DWG, XLSX, DOCX, dan batas 1 GiB per berkas, dapat diturunkan melalui konfigurasi).
+4. Klik **Simpan Arsip Proyek**. Data akan langsung tersimpan ke basis data PostgreSQL dan muncul di tabel utama!
 
 ---
 
@@ -141,4 +147,4 @@ Berikut adalah urutan presentasi yang terstruktur dan memikat:
    - Dokumen arsip hanya dapat diunduh oleh pengguna yang telah login.
    - Pembatasan laju login mencegah serangan *brute force*.
 5. **Teknologi Modern & Ringan:**
-   - Menggunakan Next.js 16 (App Router), TypeScript, Tailwind CSS v4, Lucide Icons, dan SQLite lokal portable yang tidak memerlukan instalasi server database rumit saat demonstrasi offline.
+   - Menggunakan Next.js 16 (App Router), TypeScript, Tailwind CSS v4, Lucide Icons, dan PostgreSQL lokal untuk demonstrasi offline.

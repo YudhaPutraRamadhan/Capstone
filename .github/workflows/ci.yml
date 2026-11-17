@@ -27,8 +27,10 @@ jobs:
           --health-retries 5
 
     env:
-      DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/dpupkp_test
-      SESSION_SECRET: test-ci-secret-key-for-dpupkp-secure-32chars
+      MIGRATION_DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/dpupkp_test?sslmode=disable
+      DATABASE_URL: postgresql://dpupkp_app:app-ci-password@localhost:5432/dpupkp_test?sslmode=disable
+      ENABLE_DEMO_DOCUMENTS: "true"
+      CLAMAV_MODE: "off"
 
     steps:
       - name: Checkout
@@ -44,7 +46,17 @@ jobs:
         run: npm ci
 
       - name: Prepare database
-        run: node scripts/seed-ci.mjs
+        run: |
+          SESSION_SECRET=$(node -p "require('node:crypto').randomBytes(48).toString('base64url')")
+          SEED_PASSWORDS_JSON=$(node scripts/seed-ci.mjs --generate-passwords)
+          echo "::add-mask::$SESSION_SECRET"
+          echo "::add-mask::$SEED_PASSWORDS_JSON"
+          echo "SESSION_SECRET=$SESSION_SECRET" >> "$GITHUB_ENV"
+          echo "SEED_PASSWORDS_JSON=$SEED_PASSWORDS_JSON" >> "$GITHUB_ENV"
+          echo "UPLOAD_DIR=$RUNNER_TEMP/dpupkp-test-uploads" >> "$GITHUB_ENV"
+          psql "$MIGRATION_DATABASE_URL" --set=ON_ERROR_STOP=1 --command "CREATE ROLE dpupkp_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'app-ci-password'"
+          npm run db:migrate
+          SEED_PASSWORDS_JSON="$SEED_PASSWORDS_JSON" npm run db:seed
 
       - name: Lint
         run: npm run lint
@@ -53,18 +65,21 @@ jobs:
         run: npm run build
 
       - name: Start application
+        env:
+          HOSTNAME: 127.0.0.1
         run: |
-          npm run start &
+          node .next/standalone/server.js &
           SERVER_PID=$!
           echo "SERVER_PID=$SERVER_PID" >> $GITHUB_ENV
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000 || true)
             if [ "$code" = "200" ]; then
               echo "Server siap (HTTP 200)"
-              break
+              exit 0
             fi
             sleep 1
           done
+          exit 1
 
       - name: Run integration tests
         run: npm test

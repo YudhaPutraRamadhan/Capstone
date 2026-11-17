@@ -1,24 +1,18 @@
-const BASE = "http://localhost:3000";
+import { cookieFrom, loginFixture } from "./test-auth-helpers.mjs";
+
+const BASE = process.env.BASE_URL || "http://localhost:3000";
 
 async function run() {
   console.log("=== PENGUJIAN 3 FITUR PEROMBAKAN LENGKAP ===");
 
   // 1. Login Super Admin
-  const adminLogin = await fetch(`${BASE}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: "superadmin", password: "admin123" }),
-  });
-  const adminCookie = (adminLogin.headers.get("set-cookie") || "").split(";")[0];
+  const adminLogin = await loginFixture(BASE);
+  const adminCookie = cookieFrom(adminLogin);
   console.log("[PASS] Super Admin Login:", adminLogin.status === 200 ? "OK" : "FAILED");
 
   // 2. Login User Biasa (Bidang Bina Marga - division_id: 1)
-  const bmLogin = await fetch(`${BASE}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: "bidang_binamarga", password: "user123" }),
-  });
-  const bmCookie = (bmLogin.headers.get("set-cookie") || "").split(";")[0];
+  const bmLogin = await loginFixture(BASE, "bidang_binamarga");
+  const bmCookie = cookieFrom(bmLogin);
   console.log("[PASS] User Biasa (Bina Marga) Login:", bmLogin.status === 200 ? "OK" : "FAILED");
 
   // -------------------------------------------------------------

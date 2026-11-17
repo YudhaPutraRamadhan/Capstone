@@ -18,18 +18,8 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
  */
 const PUBLIC_EXACT = new Set(["/", "/login", "/register", "/arsip"]);
 
-/** Prefix path yang juga bebas diakses (endpoint login). */
-const PUBLIC_PREFIX = ["/api/auth/login", "/api/auth/register", "/api/public/"];
-
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-
-  const isPublicPath =
-    PUBLIC_EXACT.has(pathname) ||
-    PUBLIC_PREFIX.some((prefix) => pathname.startsWith(prefix));
-
-  // Route API memeriksa sesi sendiri di dalam handler masing-masing.
-  const isApiPath = pathname.startsWith("/api/");
 
   // Aset statis bawaan Next.js.
   const isStaticPath =
@@ -43,7 +33,7 @@ export function proxy(request: NextRequest) {
   const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME);
   const session = verifySessionToken(sessionCookie?.value);
 
-  if (!session && !isPublicPath && !isApiPath) {
+  if (!session && !PUBLIC_EXACT.has(pathname)) {
     const redirectUrl = new URL("/login", request.url);
     if (sessionCookie?.value) {
       redirectUrl.searchParams.set("expired", "1");
@@ -51,8 +41,8 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  if (session && pathname === "/login") {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+  if (session?.must_change_password && pathname !== "/ganti-password" && !PUBLIC_EXACT.has(pathname)) {
+    return NextResponse.redirect(new URL("/ganti-password", request.url));
   }
 
   return NextResponse.next();
@@ -71,6 +61,8 @@ export const config = {
    * bergantung pada Proxy.
    */
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)",
+    "/dashboard/:path*",
+    // API handlers check their own sessions. Skipping Proxy keeps upload bodies unbuffered.
+    "/((?!api(?:/|$)|_next/static|_next/image|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)",
   ],
 };

@@ -1,7 +1,7 @@
 # Dokumen Test Case — Sistem Digitalisasi Arsip Proyek Strategis DPUPKP Kota Yogyakarta
 
 > [!NOTE]
-> Dokumen ini memuat **4 kategori pengujian**: Unit Testing, Functional Testing, Usability Testing, dan Security Testing. Seluruh test case disesuaikan dengan spesifikasi dan fitur aplikasi web arsip DPUPKP berbasis Next.js 16 + TypeScript + SQLite/PostgreSQL dengan RBAC (Super Admin & User Biasa).
+> Dokumen ini memuat **4 kategori pengujian**: Unit Testing, Functional Testing, Usability Testing, dan Security Testing. Seluruh test case disesuaikan dengan spesifikasi dan fitur aplikasi web arsip DPUPKP berbasis Next.js 16 + TypeScript + PostgreSQL dengan RBAC (Super Admin & User Biasa).
 
 ---
 
@@ -13,15 +13,15 @@ Unit Testing menguji **fungsi atau modul individual** secara terisolasi untuk me
 
 | ID | Komponen yang Diuji | Skenario Pengujian | Input | Output yang Diharapkan | Status |
 |:---:|:---|:---|:---|:---|:---:|
-| UT-01 | `hashPassword()` | Hash kata sandi teks biasa dengan bcrypt | `"admin123"` | String hash bcrypt (diawali `$2b$10$`), panjang 60 karakter | ☐ |
-| UT-02 | `verifyPassword()` | Verifikasi kata sandi benar terhadap hash | `"admin123"` + hash dari UT-01 | `true` | ☐ |
+| UT-01 | `hashPassword()` | Hash kata sandi teks biasa dengan bcrypt | `"kata-sandi-uji"` | String hash bcrypt (diawali `$2b$10$`), panjang 60 karakter | ☐ |
+| UT-02 | `verifyPassword()` | Verifikasi kata sandi benar terhadap hash | `"kata-sandi-uji"` + hash dari UT-01 | `true` | ☐ |
 | UT-03 | `verifyPassword()` | Verifikasi kata sandi salah terhadap hash | `"salah123"` + hash dari UT-01 | `false` | ☐ |
 | UT-04 | `verifyPassword()` | Input kosong (empty string) | `""`, `""` | `false` (tidak melempar error) | ☐ |
-| UT-05 | `verifyPassword()` | Input `null`/`undefined` sebagai hash | `"admin123"`, `undefined` | `false` (tidak melempar error) | ☐ |
+| UT-05 | `verifyPassword()` | Input `null`/`undefined` sebagai hash | `"kata-sandi-uji"`, `undefined` | `false` (tidak melempar error) | ☐ |
 | UT-06 | `isHashedPassword()` | Deteksi string yang sudah di-hash bcrypt | `"$2b$10$abc..."` | `true` | ☐ |
-| UT-07 | `isHashedPassword()` | Deteksi string plaintext (belum di-hash) | `"admin123"` | `false` | ☐ |
-| UT-08 | `signSession()` | Membuat token sesi bertanda tangan HMAC-SHA256 | Objek `SessionUser` valid | Token format `<base64url>.<base64url>`, memuat pemisah `.` | ☐ |
-| UT-09 | `verifySessionToken()` | Verifikasi token sesi yang sah | Token dari `signSession()` | Objek `SessionUser` lengkap (id, name, username, role_id, dll.) | ☐ |
+| UT-07 | `isHashedPassword()` | Deteksi string plaintext (belum di-hash) | `"kata-sandi-uji"` | `false` | ☐ |
+| UT-08 | `signSession()` | Membuat token sesi bertanda tangan HMAC-SHA256 | ID pengguna, versi kata sandi, dan status wajib ganti kata sandi | Token format `<base64url>.<base64url>`, memuat pemisah `.` | ☐ |
+| UT-09 | `verifySessionToken()` | Verifikasi token sesi yang sah | Token dari `signSession()` | ID pengguna, versi kata sandi, dan status wajib ganti kata sandi | ☐ |
 | UT-10 | `verifySessionToken()` | Tolak token dengan tanda tangan dipalsukan | `<payload>.AAAAAAA` | `null` | ☐ |
 | UT-11 | `verifySessionToken()` | Tolak token yang sudah kedaluwarsa | Token dengan `exp` < `Date.now()` | `null` | ☐ |
 | UT-12 | `verifySessionToken()` | Tolak token tanpa pemisah (`.`) | `"invalidtokenstring"` | `null` | ☐ |
@@ -72,12 +72,12 @@ Functional Testing menguji **fungsionalitas end-to-end** sistem untuk memverifik
 
 | ID | Fitur yang Diuji | Skenario Pengujian | Langkah Pengujian | Hasil yang Diharapkan | Status |
 |:---:|:---|:---|:---|:---|:---:|
-| FT-01 | Login Super Admin | Login dengan kredensial Super Admin yang benar | 1. Buka halaman `/login` 2. Masukkan username `superadmin` dan password `admin123` 3. Klik tombol "Masuk" | Login berhasil (200), cookie sesi `dpupkp_session` diterbitkan, redirect ke `/dashboard` dengan hak akses penuh | ☐ |
-| FT-02 | Login User Biasa | Login dengan kredensial User Biasa yang benar | 1. Buka halaman `/login` 2. Masukkan username `bidang_binamarga` dan password `user123` 3. Klik tombol "Masuk" | Login berhasil (200), cookie sesi diterbitkan, redirect ke `/dashboard` dengan hak akses terbatas pada divisi Bina Marga | ☐ |
+| FT-01 | Login Super Admin | Login dengan kredensial Super Admin yang benar | 1. Buka halaman `/login` 2. Masukkan username `superadmin` dan kata sandi akun 3. Klik tombol "Masuk" | Login pertama mengarah ke `/ganti-password`. Setelah diganti, dashboard tersedia dengan hak akses penuh | ☐ |
+| FT-02 | Login User Biasa | Login dengan kredensial User Biasa yang benar | 1. Buka halaman `/login` 2. Masukkan username `bidang_binamarga` dan kata sandi akun 3. Klik tombol "Masuk" | Login pertama mengarah ke `/ganti-password`. Setelah diganti, dashboard tersedia sesuai hak divisi Bina Marga | ☐ |
 | FT-03 | Login gagal (password salah) | Login dengan password yang salah | 1. Buka halaman `/login` 2. Masukkan username `superadmin` dan password `salah` 3. Klik tombol "Masuk" | Login ditolak (401), pesan error "Username atau password salah" | ☐ |
-| FT-04 | Login gagal (username tidak ada) | Login dengan username yang tidak terdaftar | 1. Masukkan username `tidakada` dan password `admin123` 2. Klik tombol "Masuk" | Login ditolak (401), pesan error "Username atau password salah" | ☐ |
+| FT-04 | Login gagal (username tidak ada) | Login dengan username yang tidak terdaftar | 1. Masukkan username `tidakada` dan kata sandi akun 2. Klik tombol "Masuk" | Login ditolak (401), pesan error "Username atau password salah" | ☐ |
 | FT-05 | Login gagal (field kosong) | Login tanpa mengisi username/password | 1. Klik tombol "Masuk" tanpa mengisi field apapun | Ditolak (400), pesan error "Username dan password wajib diisi" | ☐ |
-| FT-06 | Login alias `admin` → `superadmin` | Login dengan alias username | 1. Masukkan username `admin` dan password `admin123` 2. Klik "Masuk" | Login berhasil karena alias `admin` dimapping ke `superadmin` | ☐ |
+| FT-06 | Login alias `admin` → `superadmin` | Login dengan alias username | 1. Masukkan username `admin` dan kata sandi akun 2. Klik "Masuk" | Login berhasil karena alias `admin` dimapping ke `superadmin` | ☐ |
 
 ### 2.2 Fitur Logout
 
@@ -162,7 +162,7 @@ Functional Testing menguji **fungsionalitas end-to-end** sistem untuk memverifik
 | FT-43 | Lihat daftar pengguna (User Biasa) | User Biasa mengakses kelola pengguna | 1. Login User Biasa 2. GET `/api/users` | Ditolak (403), pesan "Fitur ini hanya untuk Super Admin" | ☐ |
 | FT-44 | Tambah pengguna baru | Super Admin menambah akun pengguna | 1. POST `/api/users` dengan data lengkap (name, username, password, role_id, division_id) | Pengguna baru berhasil ditambahkan (201), password tersimpan sebagai hash bcrypt | ☐ |
 | FT-45 | Tambah pengguna username duplikat | Super Admin menambah akun dengan username yang sudah ada | 1. POST `/api/users` dengan `username` yang sudah terdaftar | Ditolak (400), pesan "Username sudah digunakan" | ☐ |
-| FT-46 | Validasi password minimal 6 karakter | Password terlalu pendek | 1. POST `/api/users` dengan `password: "123"` | Ditolak (400), pesan "Password minimal 6 karakter" | ☐ |
+| FT-46 | Validasi kata sandi sementara minimal 12 karakter | Password terlalu pendek | 1. POST `/api/users` dengan `password: "123"` | Ditolak (400), pesan batas panjang kata sandi | ☐ |
 | FT-47 | User Biasa wajib punya divisi | Tambah User Biasa tanpa divisi | 1. POST dengan `role_id=2`, `division_id=null` | Ditolak (400), pesan "User Biasa wajib diasosiasikan dengan salah satu Divisi" | ☐ |
 
 ### 2.11 Fitur Landing Page Publik
@@ -322,5 +322,5 @@ Security Testing menguji **keamanan sistem** untuk memastikan perlindungan data,
 > **Prasyarat Lingkungan Pengujian:**
 > 1. Server aplikasi berjalan di `http://localhost:3000` (via `npm run dev`)
 > 2. Database telah di-seed dengan `npm run db:seed` (10 akun + 12 arsip contoh)
-> 3. Kredensial pengujian: Super Admin (`superadmin` / `admin123`), User Biasa Bidang BM (`bidang_binamarga` / `user123`)
-> 4. Untuk Security Testing otomatis, jalankan `npm test` yang sudah mencakup 48 pengujian integrasi bawaan
+> 3. Gunakan kata sandi sementara per akun dari `SEED_PASSWORDS_JSON` dan ganti saat login pertama.
+> 4. Jalankan `npm test` untuk pengujian integrasi, termasuk pembatasan sesi login pertama dan pencabutan sesi setelah reset.

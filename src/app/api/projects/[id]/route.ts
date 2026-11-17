@@ -1,12 +1,20 @@
 import { logActivity } from "@/lib/audit";
 import { NextResponse } from "next/server";
-import { queryOne, execute } from "@/lib/db";
+import { queryOne, execute, getPgPool } from "@/lib/db";
+import { processAttachmentCleanup } from "@/lib/archive-cleanup.mjs";
+import { getUploadDirectory } from "@/lib/upload-storage";
 import { getSession, canEditProject, canDeleteProject, isSuperAdmin } from "@/lib/auth";
 import type { ProjectData, ProjectDataWithDivision } from "@/types";
 import { validateKodeArsip, validateProjectText, validateNilaiProyek } from "@/lib/utils";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
+}
+
+async function cleanRetiredAttachments() {
+  await processAttachmentCleanup(getPgPool(), getUploadDirectory()).catch((error) => {
+    console.error("Antrean pembersihan lampiran akan dicoba kembali:", error);
+  });
 }
 
 export async function GET(
@@ -257,6 +265,7 @@ export async function PUT(
       ]
     );
 
+    await cleanRetiredAttachments();
     const updatedProject = await queryOne<ProjectDataWithDivision>(
       `
       SELECT 
@@ -290,6 +299,9 @@ export async function PUT(
       project: updatedProject,
     });
   } catch (error) {
+    if ((error as { code?: string }).code === "P0002") {
+      return NextResponse.json({ error: "Lampiran telah dihapus. Unggah kembali berkas tersebut." }, { status: 409 });
+    }
     console.error("Update project error:", error);
     return NextResponse.json(
       { error: "Terjadi kesalahan pada server saat memperbarui data proyek" },
@@ -351,6 +363,7 @@ export async function DELETE(
 
     if (isPermanent) {
       await execute("DELETE FROM project_data WHERE id = $1", [projectId]);
+      await cleanRetiredAttachments();
       await logActivity({
         userId: user.id,
         userName: user.name,

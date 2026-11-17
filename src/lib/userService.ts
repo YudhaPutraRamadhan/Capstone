@@ -3,7 +3,7 @@
  */
 
 import { query, queryOne, execute } from "@/lib/db";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, newPasswordError } from "@/lib/password";
 import type { SessionUser } from "@/types";
 
 export const ALLOCATED_USER_LIMIT = 10;
@@ -187,11 +187,11 @@ export async function updateUser(
   const rawPassword = input.password !== undefined ? String(input.password).trim() : "";
   const wantsPasswordChange = rawPassword.length > 0;
 
-  if (wantsPasswordChange && rawPassword.length < 6) {
-    return { ok: false, error: "Password minimal 6 karakter", status: 400 };
-  }
-
   if (wantsPasswordChange) {
+    const passwordError = newPasswordError(rawPassword);
+    if (passwordError) {
+      return { ok: false, error: passwordError, status: 400 };
+    }
     const hashedPassword = await hashPassword(rawPassword);
     await execute(
       `
@@ -200,6 +200,8 @@ export async function updateUser(
         username = $2,
         identity_type = $3,
         password = $4,
+        must_change_password = TRUE,
+        password_version = password_version + 1,
         role_id = $5,
         division_id = $6
       WHERE id = $7

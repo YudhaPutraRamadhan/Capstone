@@ -1,23 +1,43 @@
 import { cookies } from "next/headers";
 import type { SessionUser } from "@/types";
+import { queryOne } from "@/lib/db";
 import {
   SESSION_COOKIE_NAME,
-  SESSION_TTL_SECONDS,
+  sessionTtlSeconds,
   signSession,
   verifySessionToken,
+  type SessionState,
 } from "@/lib/session";
 
-/**
- * Membaca sesi aktif dari cookie yang sudah diverifikasi tanda tangannya.
- *
- * Mengembalikan `null` apabila cookie tidak ada, tanda tangannya tidak
- * cocok, atau sudah kedaluwarsa.
- */
+export async function readSessionCookie(): Promise<SessionState | null> {
+  return verifySessionToken((await cookies()).get(SESSION_COOKIE_NAME)?.value);
+}
+
+export async function getPasswordChangeAccount() {
+  const session = await readSessionCookie();
+  if (!session?.must_change_password) return null;
+
+  return queryOne<SessionState & { username: string; password: string }>(
+    `SELECT id, username, password, password_version, must_change_password
+       FROM users
+      WHERE id = $1 AND password_version = $2 AND must_change_password`,
+    [session.id, session.password_version],
+  );
+}
+
 export async function getSession(): Promise<SessionUser | null> {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME);
-  if (!sessionCookie) return null;
-  return verifySessionToken(sessionCookie.value);
+  const session = await readSessionCookie();
+  if (!session || session.must_change_password) return null;
+
+  return queryOne<SessionUser>(
+    `SELECT u.id, u.name, u.username, u.role_id, r.role_name, u.division_id,
+            d.division_name, d.code AS division_code
+       FROM users u
+       JOIN roles r ON r.id = u.role_id
+       LEFT JOIN divisions d ON d.id = u.division_id
+      WHERE u.id = $1 AND u.password_version = $2 AND NOT u.must_change_password`,
+    [session.id, session.password_version],
+  );
 }
 
 /**
@@ -27,33 +47,25 @@ export async function getSession(): Promise<SessionUser | null> {
  * pihak klien (sebelumnya payload JSON dapat dimodifikasi bebas, termasuk
  * men escalate `role_id` menjadi Super Admin).
  */
-export function createSessionCookie(user: SessionUser): string {
-  const value = signSession(user);
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  return [
-    `${SESSION_COOKIE_NAME}=${value}`,
-    "Path=/",
-    "HttpOnly",
-    "SameSite=Lax",
-    secure,
-    `Max-Age=${SESSION_TTL_SECONDS}`,
-  ]
-    .filter(Boolean)
-    .join("; ");
+export function createSessionCookie(session: SessionState): string {
+  return serializeSessionCookie(signSession(session), sessionTtlSeconds(session));
 }
 
 /**
  * Membuat header `Set-Cookie` yang mengosongkan sesi.
  */
 export function clearSessionCookie(): string {
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return serializeSessionCookie("", 0);
+}
+
+function serializeSessionCookie(value: string, maxAge: number): string {
   return [
-    `${SESSION_COOKIE_NAME}=`,
+    `${SESSION_COOKIE_NAME}=${value}`,
     "Path=/",
     "HttpOnly",
     "SameSite=Lax",
-    secure,
-    "Max-Age=0",
+    process.env.NODE_ENV === "production" ? "Secure" : "",
+    `Max-Age=${maxAge}`,
   ]
     .filter(Boolean)
     .join("; ");

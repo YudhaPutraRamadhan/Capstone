@@ -174,8 +174,8 @@ export default function UsersManagementPage() {
       return;
     }
 
-    if (!addForm.password.trim() || addForm.password.trim().length < 6) {
-      setModalError("Password minimal 6 karakter.");
+    if (addForm.password.trim().length < 12 || new TextEncoder().encode(addForm.password.trim()).length > 72) {
+      setModalError("Kata sandi sementara harus berisi minimal 12 karakter dan maksimal 72 byte.");
       return;
     }
 
@@ -249,8 +249,9 @@ export default function UsersManagementPage() {
       return;
     }
 
-    if (editForm.password.trim() && editForm.password.trim().length < 6) {
-      setModalError("Password baru minimal 6 karakter.");
+    const temporaryPassword = editForm.password.trim();
+    if (temporaryPassword && (temporaryPassword.length < 12 || new TextEncoder().encode(temporaryPassword).length > 72)) {
+      setModalError("Kata sandi sementara harus berisi minimal 12 karakter dan maksimal 72 byte.");
       return;
     }
 
@@ -284,8 +285,8 @@ export default function UsersManagementPage() {
       };
 
       // Only include password if explicitly entered
-      if (editForm.password.trim()) {
-        payload.password = editForm.password.trim();
+      if (temporaryPassword) {
+        payload.password = temporaryPassword;
       }
 
       const res = await fetch(`/api/users/${selectedUser.id}`, {
@@ -297,6 +298,11 @@ export default function UsersManagementPage() {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Gagal memperbarui data pengguna.");
+      }
+
+      if (temporaryPassword && selectedUser.id === user?.id) {
+        window.location.replace("/login");
+        return;
       }
 
       setIsEditModalOpen(false);
@@ -768,7 +774,7 @@ export default function UsersManagementPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Kata Sandi <span className="text-red-500">*</span>
+                    Kata Sandi Sementara <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="password"
@@ -777,7 +783,7 @@ export default function UsersManagementPage() {
                     autoComplete="new-password"
                     value={addForm.password}
                     onChange={(e) => setAddForm({ ...addForm, password: e.target.value })}
-                    placeholder="Minimal 6 karakter"
+                    placeholder="Minimal 12 karakter"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -938,7 +944,7 @@ export default function UsersManagementPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                  Kata Sandi Baru (Opsional)
+                  Kata Sandi Sementara (Opsional)
                 </label>
                 <div className="relative">
                   <input
@@ -953,7 +959,7 @@ export default function UsersManagementPage() {
                   <Key className="w-4 h-4 text-slate-400 absolute right-3 top-2.5 pointer-events-none" />
                 </div>
                 <span className="text-[11px] text-slate-500 mt-1 block">
-                  Ketik kata sandi baru untuk mereset kata sandi akun ini.
+                  Pengguna harus mengganti kata sandi sementara saat masuk berikutnya.
                 </span>
               </div>
 

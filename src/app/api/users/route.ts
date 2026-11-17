@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, newPasswordError } from "@/lib/password";
 import { validatePersonName, validateUsername } from "@/lib/utils";
 import {
   ALLOCATED_USER_LIMIT,
@@ -98,11 +98,9 @@ export async function POST(request: Request) {
       );
     }
 
-    if (password.trim().length < 6) {
-      return NextResponse.json(
-        { error: "Password minimal 6 karakter" },
-        { status: 400 }
-      );
+    const passwordError = newPasswordError(password.trim());
+    if (passwordError) {
+      return NextResponse.json({ error: passwordError }, { status: 400 });
     }
 
     const roleIdNum = parseInt(role_id, 10);
@@ -165,8 +163,8 @@ export async function POST(request: Request) {
 
     const insertResult = await queryOne<{ id: number }>(
       `
-      INSERT INTO users (name, username, password, identity_type, role_id, division_id)
-      VALUES ($1, $2, $3, $4, $5, $6)
+      INSERT INTO users (name, username, password, identity_type, role_id, division_id, must_change_password)
+      VALUES ($1, $2, $3, $4, $5, $6, TRUE)
       RETURNING id
       `,
       [name.trim(), username.trim(), hashedPassword, identityType, roleIdNum, finalDivisionId]

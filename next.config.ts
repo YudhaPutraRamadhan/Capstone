@@ -1,8 +1,17 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_SERVER } from "next/constants";
+import { requireSessionSecret } from "./src/lib/sessionSecret.cjs";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  serverExternalPackages: ["better-sqlite3", "pg"],
+  // Menghasilkan deployment mandiri (server.js + dependensi minimal)
+  // sehingga server internal tidak perlu `npm install` saat menjalankan aplikasi.
+  output: "standalone",
+  serverExternalPackages: ["pg"],
+  outputFileTracingExcludes: { "/*": ["./data/**/*"] },
+  // Worker threads avoid failures when spawning the CSS loader on Windows.
+  ...(process.platform === "win32" && {
+    experimental: { turbopackPluginRuntimeStrategy: "workerThreads" },
+  }),
   turbopack: {
     rules: {
       "*.css": {
@@ -13,4 +22,9 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_DEVELOPMENT_SERVER || phase === PHASE_PRODUCTION_SERVER) {
+    requireSessionSecret();
+  }
+  return nextConfig;
+}

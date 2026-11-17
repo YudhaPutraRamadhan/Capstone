@@ -2,11 +2,7 @@
  * Data awal (seed) untuk basis data Sistem Arsip Proyek Strategis DPUPKP
  * Kota Yogyakarta.
  *
- * Akun pengguna di bawah memakai kata sandi awal yang SEKALI jalan di-hash
- * oleh `scripts/seed.mjs` dengan bcrypt saat basis data dibangun.
- *
- * PERINGATAN: ganti seluruh kata sandi di bawah sebelum digunakan pada
- * lingkungan produksi.
+ * Kata sandi sementara dipasok ke seed demo/CI melalui environment.
  */
 
 export const ROLES = [
@@ -464,10 +460,3 @@ export const PROJECTS = [
     "uploaded_by": 8
   }
 ];
-
-
-/** Kata sandi awal untuk seluruh akun User Biasa. */
-export const DEFAULT_USER_PASSWORD = "user123";
-
-/** Kata sandi awal untuk akun Super Admin. */
-export const DEFAULT_ADMIN_PASSWORD = "admin123";

@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+
+export function postJson(base, path, payload, cookie, method = "POST") {
+  const headers = { "Content-Type": "application/json" };
+  if (cookie) headers.Cookie = cookie;
+  return fetch(`${base}${path}`, { method, headers, body: JSON.stringify(payload) });
+}
+
+export function cookieFrom(response) {
+  const cookie = response.headers.getSetCookie().find((value) => value.startsWith("dpupkp_session="));
+  assert.ok(cookie, "Expected a session cookie");
+  return cookie.split(";")[0];
+}
+
+export async function loginFixture(base, username = "superadmin") {
+  assert.ok(process.env.SEED_PASSWORDS_JSON, "Set SEED_PASSWORDS_JSON to the demo/CI fixture passwords.");
+  const temporary = JSON.parse(process.env.SEED_PASSWORDS_JSON)[username];
+  assert.ok(temporary, `Fixture password missing for ${username}`);
+
+  const password = createHmac("sha256", temporary).update("dpupkp-test-personal-password").digest("base64url");
+  const firstLogin = await postJson(base, "/api/auth/login", { username, password: temporary });
+  if (firstLogin.status === 401) {
+    const login = await postJson(base, "/api/auth/login", { username, password });
+    assert.equal(login.status, 200);
+    assert.equal((await login.clone().json()).mustChangePassword, false);
+    return login;
+  }
+
+  assert.equal(firstLogin.status, 200);
+  assert.equal((await firstLogin.json()).mustChangePassword, true, "Seed account must begin with a temporary password");
+  const changed = await postJson(base, "/api/auth/change-password", {
+    currentPassword: temporary,
+    newPassword: password,
+  }, cookieFrom(firstLogin));
+  assert.equal(changed.status, 200);
+
+  const login = await postJson(base, "/api/auth/login", { username, password });
+  assert.equal(login.status, 200);
+  assert.equal((await login.clone().json()).mustChangePassword, false);
+  return login;
+}

@@ -5,6 +5,8 @@
  * Cara pakai: node scripts/test-pagination.mjs
  */
 
+import { loginFixture } from "./test-auth-helpers.mjs";
+
 const BASE = process.env.BASE_URL || "http://localhost:3000";
 
 let passed = 0;
@@ -23,11 +25,7 @@ function check(label, condition, detail = "") {
 async function main() {
   console.log(`\n=== Uji paginasi @ ${BASE} ===\n`);
 
-  const login = await fetch(`${BASE}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: "superadmin", password: "admin123" }),
-  });
+  const login = await loginFixture(BASE);
   const cookie = (login.headers.getSetCookie?.() ?? [])
     .find((c) => c.startsWith("dpupkp_session="))
     ?.split(";")[0];
