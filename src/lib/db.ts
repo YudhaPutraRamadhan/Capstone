@@ -3,7 +3,7 @@ import { Pool, QueryResult, QueryResultRow } from "pg";
 let pool: Pool | null = null;
 
 /**
- * Mengembalikan instance Connection Pool PostgreSQL (Supabase).
+ * Mengembalikan instance Connection Pool PostgreSQL.
  *
  * Menggunakan singleton berbasis globalThis agar tidak membuka koneksi
  * berulang kali saat proses Hot Module Replacement (HMR) pada mode development.
@@ -13,7 +13,7 @@ export function getPgPool(): Pool {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) {
       throw new Error(
-        "DATABASE_URL belum disetel di .env.local. Silakan masukkan connection string Supabase Anda."
+        "DATABASE_URL belum disetel. Masukkan connection string PostgreSQL."
       );
     }
 
@@ -21,12 +21,13 @@ export function getPgPool(): Pool {
     if (globalObj._pgPool) {
       pool = globalObj._pgPool;
     } else {
+      const url = new URL(connectionString);
+      const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+      const explicitTls = ["sslmode", "ssl", "sslcert", "sslkey", "sslrootcert"]
+        .some((key) => url.searchParams.has(key));
       pool = new Pool({
         connectionString,
-        ssl:
-          connectionString.includes("localhost") || connectionString.includes("127.0.0.1")
-            ? false
-            : { rejectUnauthorized: false },
+        ssl: explicitTls ? undefined : !loopback,
         max: 10,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 10000,

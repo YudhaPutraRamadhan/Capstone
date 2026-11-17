@@ -624,6 +624,8 @@ npm run dev          # mode pengembangan — http://localhost:3000
 
 Untuk deployment, salin isi `.next/standalone` ke server dengan OS dan arsitektur yang sama dengan mesin build. Atur `DATABASE_URL`, `SESSION_SECRET`, dan `UPLOAD_DIR` lewat environment server, lalu jalankan `node server.js` dari direktori paket. Gunakan path absolut `UPLOAD_DIR` yang persisten dan berada di luar direktori build serta `public/`. Aplikasi tetap memerlukan akses ke PostgreSQL saat berjalan. Jika server tidak memiliki akses internet, gunakan PostgreSQL yang dapat dijangkau melalui jaringan internal.
 
+Lihat [panduan deployment kantor](DEPLOYMENT_KANTOR.md) untuk migrasi PostgreSQL, pengaturan proxy untuk berkas besar, serta backup dan pemulihan.
+
 **Skrip pendukung yang tersedia:**
 
 | Perintah | Fungsi |

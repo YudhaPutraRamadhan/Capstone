@@ -1,70 +1,18 @@
+import busboy from "busboy";
+import { randomUUID } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { mkdir, rename, stat, unlink } from "node:fs/promises";
+import path from "node:path";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream } from "node:stream/web";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { getUploadDirectory } from "@/lib/upload-storage";
-import path from "path";
-import fs from "fs";
-import { Readable } from "stream";
-import { pipeline } from "stream/promises";
-import { createWriteStream } from "fs";
+import { getUploadDirectory, getMaxUploadBytes } from "@/lib/upload-storage";
+import { ALLOWED_FILE_EXTENSIONS, getAllowedExtensionsForDocType } from "@/lib/utils";
 
-/**
- * Folder penyimpanan berkas unggahan.
- *
- * Berkas SENGAJA disimpan di luar folder `public/`. Folder `public/`
- * disajikan Next.js sebagai aset statis secara langsung (melewati Route
- * Handler), sehingga berkas di dalamnya tidak dapat diberi pemeriksaan
- * autentikasi maupun penyajian `Content-Type` yang aman.
- */
-const UPLOAD_DIR = getUploadDirectory();
-
-/**
- * Batas ukuran unggahan dalam byte.
- *
- * Default 2 GB — cukup besar untuk dokumen infrastruktur (RAB, as-built
- * drawing DWG) namun tetap mencegah penyalahgunakan. Dapat disesuaikan
- * melalui environment variable `MAX_UPLOAD_BYTES`.
- */
-const DEFAULT_MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
-
-function getMaxUploadBytes(): number {
-  const configured = Number(process.env.MAX_UPLOAD_BYTES);
-  if (Number.isFinite(configured) && configured > 0) {
-    return configured;
-  }
-  return DEFAULT_MAX_UPLOAD_BYTES;
-}
-
-/**
- * Ekstensi berkas yang diizinkan.
- *
- *_whitelist_ ini mencegah unggahan berkas aktif (`.html`, `.svg`, `.js`)
- * yang akan disajikan pada origin aplikasi dan berpotensi menjadi stored XSS.
- */
-const ALLOWED_EXTENSIONS = new Set([".pdf", ".xlsx", ".docx", ".dwg"]);
-
-/**
- * Batasan format berkas per jenis dokumen arsip.
- * - SPK, SPMK, Berita Acara: PDF saja
- * - Spektek & RAB: PDF, XLSX, atau DOCX
- * - As-Built Drawing: PDF atau DWG
- */
-const DOC_TYPE_ALLOWED_EXTENSIONS: Record<string, string[]> = {
-  spk: [".pdf"],
-  spmk: [".pdf"],
-  ba: [".pdf"],
-  spektek: [".pdf", ".xlsx", ".docx"],
-  rab: [".pdf", ".xlsx", ".docx"],
-  asb_drawing: [".pdf", ".dwg"],
-};
-
-function getAllowedExtensionsForDocType(docType: string | null): string[] {
-  if (docType && DOC_TYPE_ALLOWED_EXTENSIONS[docType]) {
-    return DOC_TYPE_ALLOWED_EXTENSIONS[docType];
-  }
-  return Array.from(ALLOWED_EXTENSIONS);
-}
-
-/** Content-Type aman untuk setiap ekstensi yang diizinkan. */
+export const runtime = "nodejs";
+const MULTIPART_OVERHEAD = 64 * 1024;
 const CONTENT_TYPES: Record<string, string> = {
   ".pdf": "application/pdf",
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -72,121 +20,139 @@ const CONTENT_TYPES: Record<string, string> = {
   ".dwg": "application/acad",
 };
 
+class UploadLimitError extends Error {}
+
 export async function POST(request: Request) {
+  const directory = getUploadDirectory();
+  let temporaryPath: string | undefined;
+  let writeFinished: Promise<void> | undefined;
+  let diskError: unknown;
   try {
-    const user = await getSession();
-    if (!user) {
-      return NextResponse.json(
-        { error: "Sesi tidak ditemukan atau belum login" },
-        { status: 401 }
-      );
+    if (!(await getSession())) {
+      return NextResponse.json({ error: "Sesi tidak ditemukan atau belum login" }, { status: 401 });
     }
-
-    const formData = await request.formData();
-    const file = formData.get("file") as File | null;
-    const docTypeRaw = formData.get("doc_type");
-    const docType =
-      typeof docTypeRaw === "string" && docTypeRaw.trim() !== ""
-        ? docTypeRaw.trim().toLowerCase()
-        : null;
-
-    if (!file || !(file instanceof File)) {
-      return NextResponse.json(
-        { error: "File tidak ditemukan dalam permintaan" },
-        { status: 400 }
-      );
-    }
-
-    if (file.size === 0) {
-      return NextResponse.json(
-        { error: "Ukuran file tidak boleh kosong (0 byte)" },
-        { status: 400 }
-      );
+    const contentType = request.headers.get("content-type") ?? "";
+    if (!request.body || !/^multipart\/form-data\s*(?:;|$)/i.test(contentType)) {
+      return NextResponse.json({ error: "Kirim satu berkas menggunakan multipart/form-data." }, { status: 400 });
     }
 
     const maxBytes = getMaxUploadBytes();
-    if (file.size > maxBytes) {
-      return NextResponse.json(
-        {
-          error: `Ukuran berkas melebihi batas maksimum ${Math.floor(
-            maxBytes / (1024 * 1024 * 1024)
-          )} GB.`,
-        },
-        { status: 413 }
-      );
+    const maxRequestBytes = maxBytes + MULTIPART_OVERHEAD;
+    const limitError = new UploadLimitError(`Ukuran berkas melebihi batas maksimum ${maxBytes} byte.`);
+    if (Number(request.headers.get("content-length")) > maxRequestBytes) throw limitError;
+
+    let parser: ReturnType<typeof busboy>;
+    try {
+      parser = busboy({
+        headers: { "content-type": contentType },
+        limits: { files: 1, fields: 1, fieldSize: 64, fileSize: maxBytes + 1, parts: 3 },
+      });
+    } catch {
+      return NextResponse.json({ error: "Format multipart tidak valid." }, { status: 400 });
     }
 
-    // Validasi ekstensi berdasarkan nama berkas asli.
-    const originalName = file.name;
-    const extension = path.extname(originalName).toLowerCase();
+    await mkdir(directory, { recursive: true });
+    const id = randomUUID();
+    const stagingPath = path.join(directory, `.upload-${id}.part`);
+    let docType: string | null = null;
+    let originalName = "";
+    let extension = "";
+    let invalidParts = false;
+    let tooLarge = false;
+    parser.on("field", (name, value, info) => {
+      if (name !== "doc_type" || info.valueTruncated) invalidParts = true;
+      else docType = value.trim().toLowerCase() || null;
+    });
+    for (const event of ["partsLimit", "filesLimit", "fieldsLimit"]) {
+      parser.on(event, () => { invalidParts = true; });
+    }
+    parser.on("file", (name, file, info) => {
+      file.on("limit", () => { tooLarge = true; });
+      if (name !== "file" || !info.filename) {
+        invalidParts = true;
+        file.resume();
+        return;
+      }
+      originalName = info.filename;
+      extension = path.extname(originalName).toLowerCase();
+      if (!ALLOWED_FILE_EXTENSIONS.some((allowed) => allowed === extension)) {
+        file.resume();
+        return;
+      }
+      temporaryPath = stagingPath;
+      writeFinished = pipeline(file, createWriteStream(stagingPath, { flags: "wx", mode: 0o600 }))
+        .catch((error: unknown) => {
+          diskError = error;
+          parser.destroy(error instanceof Error ? error : new Error("Gagal menulis berkas"));
+        });
+    });
 
-    const allowedForType = getAllowedExtensionsForDocType(docType);
-    const allowedSet = new Set(allowedForType);
+    let received = 0;
+    const bodyLimit = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        received += chunk.length;
+        if (received > maxRequestBytes) callback(limitError);
+        else callback(null, chunk);
+      },
+    });
+    try {
+      await pipeline(
+        Readable.fromWeb(request.body as ReadableStream<Uint8Array>),
+        bodyLimit,
+        parser,
+        { signal: request.signal }
+      );
+    } catch (error) {
+      if (error instanceof UploadLimitError || tooLarge) throw limitError;
+      if (diskError && (diskError as NodeJS.ErrnoException).code && !request.signal.aborted) throw diskError;
+      return NextResponse.json({ error: "Unggahan tidak lengkap atau format multipart rusak." }, { status: 400 });
+    }
+    await writeFinished;
+    if (tooLarge) throw limitError;
+    if (diskError) throw diskError;
+    if (invalidParts || !originalName) {
+      return NextResponse.json({ error: "Kirim satu berkas dan maksimal satu jenis dokumen." }, { status: 400 });
+    }
 
-    if (!allowedSet.has(extension)) {
+    const allowed = getAllowedExtensionsForDocType(docType);
+    if (!temporaryPath || !allowed.includes(extension)) {
       return NextResponse.json(
-        {
-          error: `Format berkas "${extension || "tanpa ekstensi"}" tidak diizinkan untuk jenis dokumen ini. Format yang didukung: ${allowedForType.join(
-            ", "
-          )}`,
-        },
+        { error: `Format berkas tidak diizinkan untuk jenis dokumen ini. Format yang didukung: ${allowed.join(", ")}.` },
         { status: 400 }
       );
     }
-
-    await fs.promises.mkdir(UPLOAD_DIR, { recursive: true });
-
-    // Sanitize filename and prepend timestamp for uniqueness
-    const sanitizedOriginalName = originalName.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const uniqueFileName = `${Date.now()}_${sanitizedOriginalName}`;
-    const destinationPath = path.join(UPLOAD_DIR, uniqueFileName);
-
-    // Alirkan berkas ke disk, bukan dimuat penuh ke memori.
-    // Ini mencegah pemakaian RAM melonjak saat ada berkas besar yang diunggah.
-    const source = Readable.fromWeb(file.stream() as import("stream/web").ReadableStream);
-    const destination = createWriteStream(destinationPath);
-
-    let written = 0;
-    source.on("data", (chunk: Buffer) => {
-      written += chunk.length;
-      if (written > maxBytes) {
-        source.destroy(
-          new Error(`Ukuran berkas melebihi batas maksimum ${maxBytes} byte`)
-        );
-        destination.destroy();
-      }
-    });
-
-    try {
-      await pipeline(source, destination);
-    } catch (error) {
-      // Hapus berkas parsial bila unggahan gagal.
-      await fs.promises.unlink(destinationPath).catch(() => {});
-      const message = error instanceof Error ? error.message : "Unggahan gagal";
-      const isTooLarge = message.includes("melebihi batas");
-      return NextResponse.json(
-        { error: isTooLarge ? message : "Terjadi kesalahan saat menyimpan berkas" },
-        { status: isTooLarge ? 413 : 500 }
-      );
+    const { size } = await stat(/* turbopackIgnore: true */ temporaryPath);
+    if (size === 0) {
+      return NextResponse.json({ error: "Ukuran file tidak boleh kosong (0 byte)." }, { status: 400 });
     }
+    if (size > maxBytes) throw limitError;
+    const safeBase = originalName.slice(0, -extension.length).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 100);
+    const filename = `${id}_${safeBase || "dokumen"}${extension}`;
+    await rename(temporaryPath, path.join(directory, filename));
+    temporaryPath = undefined;
 
-    // URL publik yang disajikan lewat Route Handler `/docs/[filename]`.
-    const publicFilePath = `/docs/${uniqueFileName}`;
-
+    const filePath = `/docs/${filename}`;
     return NextResponse.json({
       message: "File berhasil diunggah",
-      filePath: publicFilePath,
-      file_path: publicFilePath,
-      url: publicFilePath,
+      filePath,
+      file_path: filePath,
+      url: filePath,
       fileName: originalName,
-      size: written,
-      contentType: CONTENT_TYPES[extension] ?? "application/octet-stream",
+      size,
+      contentType: CONTENT_TYPES[extension],
     });
   } catch (error) {
+    if (error instanceof UploadLimitError) {
+      return NextResponse.json({ error: error.message }, { status: 413 });
+    }
     console.error("File upload error:", error);
-    return NextResponse.json(
-      { error: "Terjadi kesalahan pada server saat mengunggah file" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Terjadi kesalahan pada server saat mengunggah file" }, { status: 500 });
+  } finally {
+    await writeFinished;
+    if (temporaryPath) {
+      await unlink(/* turbopackIgnore: true */ temporaryPath).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") console.error("Gagal membersihkan unggahan parsial:", error);
+      });
+    }
   }
 }

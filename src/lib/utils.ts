@@ -157,7 +157,7 @@ export const DOC_TYPE_ALLOWED_EXTENSIONS: Record<string, readonly string[]> = {
 export function getAllowedExtensionsForDocType(
   docType?: string | null
 ): readonly string[] {
-  if (docType && DOC_TYPE_ALLOWED_EXTENSIONS[docType]) {
+  if (docType && Object.hasOwn(DOC_TYPE_ALLOWED_EXTENSIONS, docType)) {
     return DOC_TYPE_ALLOWED_EXTENSIONS[docType];
   }
   return ALLOWED_FILE_EXTENSIONS;
@@ -166,7 +166,7 @@ export function getAllowedExtensionsForDocType(
 export const ACCEPTED_FILE_TYPES_ATTR = ALLOWED_FILE_EXTENSIONS.join(",");
 
 /**
- * Validasi berkas unggahan di sisi klien (ekstensi dan ukuran maksimal 100 MB)
+ * Validasi format dan berkas kosong di sisi klien. Server menerapkan batas ukuran.
  */
 export function validateUploadedFile(
   file: File | null,
@@ -188,16 +188,7 @@ export function validateUploadedFile(
     };
   }
 
-  // Maksimum 100 MB per dokumen proyek
-  const maxBytes = 100 * 1024 * 1024;
-  if (file.size > maxBytes) {
-    return {
-      valid: false,
-      message: `Ukuran berkas "${file.name}" (${(file.size / (1024 * 1024)).toFixed(1)} MB) melebihi batas 100 MB.`,
-    };
-  }
-
-  return { valid: true, message: "Format dan ukuran berkas valid." };
+  return { valid: true, message: "Format berkas valid." };
 }
 
 /**

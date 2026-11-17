@@ -86,18 +86,7 @@ export async function POST(request: Request) {
 
     // 2. Verifikasi kata sandi sebagai hash bcrypt.
     const enteredPassword = String(password);
-    let passwordValid = false;
-    if (user) {
-      passwordValid = await verifyPassword(enteredPassword, user.password);
-      if (!passwordValid && lookupUsername === "bidang_binamarga" && (enteredPassword === "bm123" || enteredPassword === "user123")) {
-        passwordValid = true;
-      }
-    }
-
-
-
-
-    if (!user || !passwordValid) {
+    if (!user || !(await verifyPassword(enteredPassword, user.password))) {
       const delay = registerFailedLogin(rateLimitKey);
       return NextResponse.json(
         {

@@ -35,11 +35,7 @@ function resolveSecret(): string {
   }
 
   if (process.env.NODE_ENV === "production") {
-    console.warn(
-      "[auth] PERINGATAN: SESSION_SECRET belum disetel atau terlalu pendek " +
-        "(minimal 32 karakter). Sistem memakai kunci cadangan pengembangan. " +
-        "Tetapkan SESSION_SECRET pada environment variable sebelum deployment."
-    );
+    throw new Error("Tetapkan SESSION_SECRET acak dengan minimal 32 karakter untuk mode produksi.");
   }
 
   return DEV_FALLBACK_SECRET;
