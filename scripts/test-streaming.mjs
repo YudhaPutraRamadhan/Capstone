@@ -40,6 +40,7 @@ assert.equal((await head.arrayBuffer()).byteLength, 0);
 
 const range = await fetch(documentUrl, { headers: { Cookie: cookie, Range: "bytes=0-7" } });
 assert.equal(range.status, 206);
+assert.equal(Number(range.headers.get("content-length")), 8);
 assert.equal(range.headers.get("content-range"), `bytes 0-7/${size}`);
 assert.equal(await range.text(), "%PDF-1.4");
 
@@ -49,6 +50,7 @@ assert.equal(beyondEnd.headers.get("content-range"), `bytes */${size}`);
 
 const download = await fetch(documentUrl, { headers: { Cookie: cookie } });
 assert.equal(download.status, 200);
+assert.equal(Number(download.headers.get("content-length")), size);
 const received = createHash("sha256");
 for await (const bytes of download.body) received.update(bytes);
 assert.equal(received.digest("hex"), hash.digest("hex"));

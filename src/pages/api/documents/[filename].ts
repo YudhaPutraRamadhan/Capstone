@@ -1,16 +1,15 @@
-import { NextResponse } from "next/server";
+import type { NextApiRequest, NextApiResponse } from "next";
 import { open } from "node:fs/promises";
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import path from "path";
-import { getSession } from "@/lib/auth";
+import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
+import { getSessionUser } from "@/lib/sessionUser";
+import type { SessionUser } from "@/types";
 import { queryOne } from "@/lib/db";
 import { getUploadDirectory } from "@/lib/upload-storage";
 
-interface RouteContext {
-  params: Promise<{ filename: string }>;
-}
-
-export const runtime = "nodejs";
+export const config = { api: { bodyParser: false, responseLimit: false } };
 
 /**
  * Content-Type aman untuk setiap ekstensi yang diizinkan.
@@ -36,27 +35,21 @@ function parseRange(value: string | null, size: number) {
     : { start: first, end: Math.min(last ?? size - 1, size - 1) };
 }
 
-export async function GET(
-  request: Request,
-  context: RouteContext
-) {
+async function documentResponse(request: Request, filename: string, user: SessionUser | null) {
   try {
     // 1. Dokumen arsip hanya boleh diakses oleh pengguna yang sudah login.
-    const user = await getSession();
     if (!user) {
-      return NextResponse.json(
+      return Response.json(
         { error: "Sesi tidak ditemukan atau belum login" },
         { status: 401 }
       );
     }
 
-    const { filename } = await context.params;
-
     let decoded: string;
     try {
       decoded = decodeURIComponent(filename);
     } catch {
-      return NextResponse.json(
+      return Response.json(
         { error: "Nama berkas tidak valid" },
         { status: 400 }
       );
@@ -67,7 +60,7 @@ export async function GET(
 
     if (!cleanFilename || cleanFilename !== decoded || cleanFilename === "." || cleanFilename === ".." ||
         cleanFilename.startsWith(".upload-")) {
-      return NextResponse.json(
+      return Response.json(
         { error: "Nama berkas tidak valid" },
         { status: 400 }
       );
@@ -103,7 +96,7 @@ export async function GET(
       const isOwnDivision = user.division_id === project.division_id;
 
       if (!isSuperAdminUser && !isOwnDivision) {
-        return NextResponse.json(
+        return Response.json(
           {
             error: `Akses ditolak: Dokumen proyek "${project.nama_proyek}" bersifat rahasia untuk bidang Anda. Hanya personil ${project.division_name || "divisi terkait"} atau Super Admin yang berhak mengunduh berkas fisik ini.`,
           },
@@ -117,7 +110,7 @@ export async function GET(
       "SELECT 1 FROM archive_file_cleanup WHERE lower(filename) = lower($1) AND retired_at IS NOT NULL LIMIT 1",
       [cleanFilename]
     );
-    if (retired) return NextResponse.json({ error: "Berkas tidak ditemukan." }, { status: 404 });
+    if (retired) return Response.json({ error: "Berkas tidak ditemukan." }, { status: 404 });
 
     // 3. Layani berkas jika ada di disk fisik
     const filePath = path.join(getUploadDirectory(), cleanFilename);
@@ -129,7 +122,7 @@ export async function GET(
       let streamOwnsHandle = false;
       try {
         const stats = await file.stat();
-        if (!stats.isFile()) return new NextResponse(null, { status: 404 });
+        if (!stats.isFile()) return new Response(null, { status: 404 });
 
         const { size } = stats;
         const headers = new Headers({
@@ -144,16 +137,16 @@ export async function GET(
         const range = request.headers.has("if-range") ? null : parseRange(request.headers.get("range"), size);
         if (range === "unsatisfiable") {
           headers.set("Content-Range", `bytes */${size}`);
-          return new NextResponse(null, { status: 416, headers });
+          return new Response(null, { status: 416, headers });
         }
         if (range) headers.set("Content-Range", `bytes ${range.start}-${range.end}/${size}`);
         headers.set("Content-Length", String(range ? range.end - range.start + 1 : size));
         const status = range ? 206 : 200;
-        if (request.method === "HEAD" || size === 0) return new NextResponse(null, { status, headers });
+        if (request.method === "HEAD" || size === 0) return new Response(null, { status, headers });
 
         const stream = file.createReadStream({ ...(range ?? {}), signal: request.signal });
         streamOwnsHandle = true;
-        return new NextResponse(Readable.toWeb(stream) as ReadableStream<Uint8Array>, { status, headers });
+        return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, { status, headers });
       } finally {
         if (!streamOwnsHandle) await file.close();
       }
@@ -162,7 +155,7 @@ export async function GET(
     // 4. Jika file tidak ada secara fisik (data demo bawaan),
     // tampilkan pratinjau dokumen simulasi prototipe.
     if (process.env.ENABLE_DEMO_DOCUMENTS !== "true") {
-      return NextResponse.json({ error: "Berkas tidak ditemukan di penyimpanan." }, { status: 404 });
+      return Response.json({ error: "Berkas tidak ditemukan di penyimpanan." }, { status: 404 });
     }
     const escapedName = cleanFilename.replace(
       /[&<>"']/g,
@@ -228,7 +221,7 @@ export async function GET(
 </body>
 </html>`;
 
-    return new NextResponse(request.method === "HEAD" ? null : sampleHtml, {
+    return new Response(request.method === "HEAD" ? null : sampleHtml, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "X-Content-Type-Options": "nosniff",
@@ -238,10 +231,71 @@ export async function GET(
     });
   } catch (error) {
     console.error("Error serving document:", error);
-    return NextResponse.json({ error: "Gagal mengambil dokumen" }, { status: 500 });
+    return Response.json({ error: "Gagal mengambil dokumen" }, { status: 500 });
   }
 }
 
-export async function HEAD(request: Request, context: RouteContext) {
-  return GET(request, context);
+
+// Next.js 16.4.6 drops Content-Length in App Route Handlers.
+// Use a Node API response for the archive's own uncompressed file streams.
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (req.method === "OPTIONS") {
+    res.setHeader("Allow", "GET, HEAD, OPTIONS");
+    res.status(204).end();
+    return;
+  }
+
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.setHeader("Allow", "GET, HEAD, OPTIONS");
+    res.status(405).end();
+    return;
+  }
+
+  const filename = req.query.filename;
+  if (typeof filename !== "string") {
+    res.status(400).json({ error: "Nama berkas tidak valid" });
+    return;
+  }
+
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  res.once("close", abort);
+  try {
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(req.headers)) {
+      if (Array.isArray(value)) {
+        for (const entry of value) headers.append(name, entry);
+      } else if (value !== undefined) {
+        headers.set(name, value);
+      }
+    }
+    const request = new Request("http://localhost", {
+      method: req.method,
+      headers,
+      signal: controller.signal,
+    });
+    const user = await getSessionUser(verifySessionToken(req.cookies[SESSION_COOKIE_NAME]));
+    const response = await documentResponse(request, filename, user);
+    response.headers.forEach((value, name) => res.setHeader(name, value));
+    res.statusCode = response.status;
+    if (!response.body) {
+      res.end();
+      return;
+    }
+
+    await pipeline(
+      Readable.fromWeb(response.body as import("node:stream/web").ReadableStream<Uint8Array>),
+      res,
+    );
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    console.error("Error streaming document:", error);
+    if (res.headersSent) {
+      res.destroy();
+    } else {
+      res.status(500).json({ error: "Gagal mengambil dokumen" });
+    }
+  } finally {
+    res.off("close", abort);
+  }
 }
