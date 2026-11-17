@@ -45,7 +45,13 @@ try {
   }
   assert.equal((await get("/dashboard/1.pdf", restrictedCookie)).status, 307);
   assert.equal((await get("/ganti-password", restrictedCookie)).status, 200);
-  for (const path of ["/api/auth/me", "/api/projects", "/api/users", "/docs/SPK_Malioboro_2026.pdf"]) {
+  for (const path of [
+    "/api/auth/me",
+    "/api/projects",
+    "/api/users",
+    "/docs/SPK_Malioboro_2026.pdf",
+    "/api/documents/SPK_Malioboro_2026.pdf",
+  ]) {
     assert.equal((await get(path, restrictedCookie)).status, 401, path);
   }
   assert.equal((await change("wrong", personal, restrictedCookie)).status, 400);

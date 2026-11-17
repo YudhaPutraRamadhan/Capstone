@@ -6,12 +6,18 @@ const nextConfig: NextConfig = {
   // Menghasilkan deployment mandiri (server.js + dependensi minimal)
   // sehingga server internal tidak perlu `npm install` saat menjalankan aplikasi.
   output: "standalone",
+  async rewrites() {
+    return [{ source: "/docs/:filename", destination: "/api/documents/:filename" }];
+  },
   serverExternalPackages: ["pg"],
   outputFileTracingExcludes: { "/*": ["./data/**/*"] },
-  // Worker threads avoid failures when spawning the CSS loader on Windows.
-  ...(process.platform === "win32" && {
-    experimental: { turbopackPluginRuntimeStrategy: "workerThreads" },
-  }),
+  experimental: {
+    agentUpgrade: "security",
+    // Worker threads avoid failures when spawning the CSS loader on Windows.
+    ...(process.platform === "win32" && {
+      turbopackPluginRuntimeStrategy: "workerThreads",
+    }),
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -20,7 +20,7 @@ import {
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const isExpired = searchParams.get("expired") === "1";
+  const isExpired = searchParams?.get("expired") === "1";
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
