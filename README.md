@@ -620,6 +620,10 @@ npm run dev          # mode pengembangan — http://localhost:3000
 # npm run build && npm run start   # mode produksi
 ```
 
+`npm run build` memakai font Geist dari repo dan dapat dijalankan tanpa internet setelah dependensi terpasang. Hasilnya ada di `.next/standalone`, termasuk `public/` dan `.next/static/`. Untuk menguji hasil build dari checkout, jalankan `npm run start`.
+
+Untuk deployment, salin isi `.next/standalone` ke server dengan OS dan arsitektur yang sama dengan mesin build. Atur `DATABASE_URL`, `SESSION_SECRET`, dan `UPLOAD_DIR` lewat environment server, lalu jalankan `node server.js` dari direktori paket. Gunakan path absolut `UPLOAD_DIR` yang persisten dan berada di luar direktori build serta `public/`. Aplikasi tetap memerlukan akses ke PostgreSQL saat berjalan. Jika server tidak memiliki akses internet, gunakan PostgreSQL yang dapat dijangkau melalui jaringan internal.
+
 **Skrip pendukung yang tersedia:**
 
 | Perintah | Fungsi |

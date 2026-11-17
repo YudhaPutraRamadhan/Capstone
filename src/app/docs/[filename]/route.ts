@@ -3,13 +3,14 @@ import fs from "fs";
 import path from "path";
 import { getSession } from "@/lib/auth";
 import { queryOne } from "@/lib/db";
+import { getUploadDirectory } from "@/lib/upload-storage";
 
 interface RouteContext {
   params: Promise<{ filename: string }>;
 }
 
 /** Folder penyimpanan berkas unggahan (di luar `public/`). */
-const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
+const UPLOAD_DIR = getUploadDirectory();
 
 /**
  * Content-Type aman untuk setiap ekstensi yang diizinkan.

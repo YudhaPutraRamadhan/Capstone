@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { getUploadDirectory } from "@/lib/upload-storage";
 import path from "path";
 import fs from "fs";
 import { Readable } from "stream";
@@ -14,7 +15,7 @@ import { createWriteStream } from "fs";
  * Handler), sehingga berkas di dalamnya tidak dapat diberi pemeriksaan
  * autentikasi maupun penyajian `Content-Type` yang aman.
  */
-export const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
+const UPLOAD_DIR = getUploadDirectory();
 
 /**
  * Batas ukuran unggahan dalam byte.

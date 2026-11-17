@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "build": "next build && node scripts/prepare-standalone.mjs",
+    "start": "node scripts/start-standalone.mjs",
     "lint": "eslint",
     "db:seed": "node scripts/seed.mjs --force",
     "db:seed:supabase": "node scripts/seed-supabase.mjs",
@@ -15,6 +15,7 @@
     "test": "npm run test:security && npm run test:pagination"
   },
   "dependencies": {
+    "@next/env": "16.4.2",
     "@types/better-sqlite3": "^9.6.0",
     "@types/pg": "^8.23.1",
     "bcryptjs": "^3.0.3",
