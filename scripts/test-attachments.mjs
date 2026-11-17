@@ -3,18 +3,13 @@ import { randomBytes } from "node:crypto";
 import { access } from "node:fs/promises";
 import { basename, join } from "node:path";
 import ExcelJS from "exceljs";
+import { cookieFrom, loginFixture } from "./test-auth-helpers.mjs";
 
 const base = process.env.BASE_URL || "http://localhost:3000";
 const directory = process.env.UPLOAD_DIR;
 assert.ok(directory, "Set UPLOAD_DIR to the test server's disposable upload folder");
 
-const login = await fetch(`${base}/api/auth/login`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ username: "superadmin", password: "admin123" }),
-});
-assert.equal(login.status, 200);
-const Cookie = login.headers.getSetCookie()[0].split(";")[0];
+const Cookie = cookieFrom(await loginFixture(base));
 
 function upload(bytes, filename) {
   const body = new FormData();

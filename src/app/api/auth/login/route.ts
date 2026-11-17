@@ -1,25 +1,18 @@
 import { NextResponse } from "next/server";
 import { queryOne } from "@/lib/db";
 import { createSessionCookie } from "@/lib/auth";
-import { verifyPassword } from "@/lib/password";
+import { isRetiredDemoPassword, verifyPassword } from "@/lib/password";
 import {
   getBlockRemainingMs,
   registerFailedLogin,
   resetLoginAttempts,
 } from "@/lib/rateLimit";
 import type { SessionUser } from "@/types";
+import type { SessionState } from "@/lib/session";
 import { logActivity } from "@/lib/audit";
 
-interface UserRow {
-  id: number;
-  name: string;
-  username: string;
+interface UserRow extends SessionUser, SessionState {
   password: string;
-  role_id: number;
-  role_name: string;
-  division_id: number | null;
-  division_name: string | null;
-  division_code: string | null;
 }
 
 /** Mengembalikan kunci rate limit untuk sebuah percobaan login. */
@@ -32,7 +25,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { username, password } = body;
 
-    if (!username || !password) {
+    if (typeof username !== "string" || !username.trim() || typeof password !== "string" || !password) {
       return NextResponse.json(
         { error: "Username dan password wajib diisi" },
         { status: 400 }
@@ -43,7 +36,13 @@ export async function POST(request: Request) {
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
       request.headers.get("x-real-ip") ??
       null;
-    const rateLimitKey = buildRateLimitKey(String(username), ip);
+    let lookupUsername = username.trim();
+    if (lookupUsername.toLowerCase() === "admin") {
+      lookupUsername = "superadmin";
+    } else if (lookupUsername.toLowerCase() === "bina_marga") {
+      lookupUsername = "bidang_binamarga";
+    }
+    const rateLimitKey = buildRateLimitKey(lookupUsername, ip);
 
     // 1. Cek apakah percobaan saat ini sedang diblokir.
     const blockRemaining = getBlockRemainingMs(rateLimitKey);
@@ -57,13 +56,6 @@ export async function POST(request: Request) {
       );
     }
 
-    let lookupUsername = String(username).trim();
-    if (lookupUsername.toLowerCase() === "admin") {
-      lookupUsername = "superadmin";
-    } else if (lookupUsername.toLowerCase() === "bina_marga") {
-      lookupUsername = "bidang_binamarga";
-    }
-
     const user = await queryOne<UserRow>(
       `
       SELECT
@@ -71,6 +63,8 @@ export async function POST(request: Request) {
         u.name,
         u.username,
         u.password,
+        u.password_version,
+        u.must_change_password,
         u.role_id,
         r.role_name,
         u.division_id,
@@ -85,8 +79,7 @@ export async function POST(request: Request) {
     );
 
     // 2. Verifikasi kata sandi sebagai hash bcrypt.
-    const enteredPassword = String(password);
-    if (!user || !(await verifyPassword(enteredPassword, user.password))) {
+    if (!user || isRetiredDemoPassword(password) || !(await verifyPassword(password, user.password))) {
       const delay = registerFailedLogin(rateLimitKey);
       return NextResponse.json(
         {
@@ -113,7 +106,8 @@ export async function POST(request: Request) {
 
     const response = NextResponse.json({
       message: "Login berhasil",
-      user: sessionUser,
+      mustChangePassword: user.must_change_password,
+      ...(!user.must_change_password && { user: sessionUser }),
     });
 
     await logActivity({
@@ -124,23 +118,13 @@ export async function POST(request: Request) {
       action: "LOGIN",
       entityType: "AUTH",
       entityId: user.id,
-      description: "Pengguna berhasil masuk ke sistem",
+      description: user.must_change_password
+        ? "Pengguna masuk dengan kata sandi sementara"
+        : "Pengguna berhasil masuk ke sistem",
       ipAddress: ip,
     });
 
-    await logActivity({
-      userId: user.id,
-      userName: user.name,
-      userRole: user.role_name,
-      divisionName: user.division_name,
-      action: "LOGIN",
-      entityType: "AUTH",
-      entityId: user.id,
-      description: "Pengguna berhasil masuk ke sistem",
-      ipAddress: ip,
-    });
-
-    response.headers.set("Set-Cookie", createSessionCookie(sessionUser));
+    response.headers.set("Set-Cookie", createSessionCookie(user));
 
     return response;
   } catch (error) {

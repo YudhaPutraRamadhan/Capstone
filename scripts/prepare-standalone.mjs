@@ -1,4 +1,4 @@
-import { copyFile, cp, mkdtemp, readdir, realpath, rename, rm, rmdir, unlink } from "node:fs/promises";
+import { copyFile, cp, mkdtemp, readFile, readdir, realpath, rename, rm, rmdir, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -12,6 +12,15 @@ await rm(resolve(standalone, ".env.production"), { force: true });
 await cp(resolve(root, "public"), resolve(standalone, "public"), { recursive: true });
 await cp(resolve(root, ".next/static"), resolve(standalone, ".next/static"), { recursive: true });
 await copyFile(resolve(root, "src/app/fonts/OFL.txt"), resolve(standalone, "GEIST-OFL.txt"));
+
+// Validate the runtime secret before the generated Next.js server listens.
+await copyFile(resolve(root, "src/lib/sessionSecret.cjs"), resolve(standalone, "session-secret.cjs"));
+const entry = resolve(standalone, "server.js");
+const launcher = 'require("./session-secret.cjs").requireSessionSecret();\nrequire("./next-server.js");\n';
+if (await readFile(entry, "utf8") !== launcher) {
+  await rename(entry, resolve(standalone, "next-server.js"));
+  await writeFile(entry, launcher);
+}
 
 // Windows may emit absolute junctions for external packages. Use local copies
 // so those packages still resolve after the standalone folder is moved.

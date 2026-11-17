@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_SERVER } from "next/constants";
+import { requireSessionSecret } from "./src/lib/sessionSecret.cjs";
 
 const nextConfig: NextConfig = {
   // Menghasilkan deployment mandiri (server.js + dependensi minimal)
@@ -20,4 +22,9 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_DEVELOPMENT_SERVER || phase === PHASE_PRODUCTION_SERVER) {
+    requireSessionSecret();
+  }
+  return nextConfig;
+}

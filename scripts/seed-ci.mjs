@@ -6,13 +6,34 @@
 
 import pg from "pg";
 import bcrypt from "bcryptjs";
-import { PROJECTS, USERS, DEFAULT_ADMIN_PASSWORD, DEFAULT_USER_PASSWORD } from "./seed-data.mjs";
+import { randomBytes } from "node:crypto";
+import { PROJECTS, USERS } from "./seed-data.mjs";
+
+if (process.argv[2] === "--generate-passwords") {
+  const passwords = Object.fromEntries(USERS.map(({ username }) => [username, randomBytes(24).toString("base64url")]));
+  console.log(JSON.stringify(passwords));
+  process.exit(0);
+}
 
 const { Client } = pg;
 const databaseUrl =
   process.env.MIGRATION_DATABASE_URL;
 if (!databaseUrl || !/^\/dpupkp_(test|demo)$/.test(new URL(databaseUrl).pathname)) {
   throw new Error("Seed demo hanya untuk MIGRATION_DATABASE_URL yang menunjuk dpupkp_test atau dpupkp_demo.");
+}
+
+let passwords;
+try {
+  passwords = JSON.parse(process.env.SEED_PASSWORDS_JSON ?? "");
+} catch {
+  throw new Error("Tetapkan SEED_PASSWORDS_JSON dengan kata sandi sementara untuk tiap akun fixture.");
+}
+const configuredPasswords = USERS.map(({ username }) => passwords?.[username]);
+if (
+  configuredPasswords.some((password) => typeof password !== "string" || password.trim().length < 12 || bcrypt.truncates(password)) ||
+  new Set(configuredPasswords).size !== USERS.length
+) {
+  throw new Error("Gunakan kata sandi sementara yang unik untuk setiap akun fixture (minimal 12 karakter dan maksimal 72 byte).");
 }
 
 async function seedCI() {
@@ -25,13 +46,12 @@ async function seedCI() {
     console.log("[OK] Terhubung ke database PostgreSQL CI.");
 
     await client.query("BEGIN");
-    const adminHash = await bcrypt.hash(DEFAULT_ADMIN_PASSWORD, 10);
-    const staffHash = await bcrypt.hash(DEFAULT_USER_PASSWORD, 10);
     for (const user of USERS) {
+      const passwordHash = await bcrypt.hash(passwords[user.username], 10);
       await client.query(
-        `INSERT INTO users (id, name, username, password, role_id, division_id)
-         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING`,
-        [user.id, user.name, user.username, user.role_id === 1 ? adminHash : staffHash, user.role_id, user.division_id],
+        `INSERT INTO users (id, name, username, password, role_id, division_id, must_change_password)
+         VALUES ($1, $2, $3, $4, $5, $6, TRUE) ON CONFLICT (id) DO NOTHING`,
+        [user.id, user.name, user.username, passwordHash, user.role_id, user.division_id],
       );
     }
 

@@ -613,7 +613,8 @@ cp .env.example .env.local
 #    Tetapkan MIGRATION_DATABASE_URL sebagai environment proses operator
 npm run db:migrate
 
-# 4. Opsional untuk database dpupkp_demo atau dpupkp_test
+# 4. Opsional untuk database dpupkp_demo atau dpupkp_test (shell POSIX)
+export SEED_PASSWORDS_JSON="$(node scripts/seed-ci.mjs --generate-passwords)"
 npm run db:seed
 
 # 5. Jalankan aplikasi
@@ -625,19 +626,19 @@ npm run dev          # mode pengembangan — http://localhost:3000
 
 Untuk deployment, salin isi `.next/standalone` ke server dengan OS dan arsitektur yang sama dengan mesin build. Atur `DATABASE_URL`, `SESSION_SECRET`, dan `UPLOAD_DIR` lewat environment server, lalu jalankan `node server.js` dari direktori paket. Gunakan path absolut `UPLOAD_DIR` yang persisten dan berada di luar direktori build serta `public/`. Aplikasi tetap memerlukan akses ke PostgreSQL saat berjalan. Jika server tidak memiliki akses internet, gunakan PostgreSQL yang dapat dijangkau melalui jaringan internal.
 
-Lihat [panduan deployment kantor](DEPLOYMENT_KANTOR.md) untuk migrasi PostgreSQL, pengaturan proxy untuk berkas besar, serta backup dan pemulihan.
+Lihat [panduan deployment kantor](DEPLOYMENT_KANTOR.md) untuk migrasi PostgreSQL, penyiapan akun, Nginx HTTPS dengan HSTS, serta backup dan pemulihan.
 
 **Skrip pendukung yang tersedia:**
 
 | Perintah | Fungsi |
 | :--- | :--- |
 | `npm run db:seed` | Mengisi fixture demo/CI PostgreSQL setelah migrasi. |
-| `npm run db:seed:supabase` | Seed data awal ke PostgreSQL (Supabase). |
+| `npm run db:account` | Membuat Super Admin pertama atau mereset kata sandi akun yang ada melalui database. |
 | `npm run db:migrate` | Menerapkan skema berversi dan izin role aplikasi. |
-| `npm test` | Menjalankan tes integrasi terhadap server fixture yang berjalan. Tetapkan `UPLOAD_DIR` ke folder unggahan uji pada server tersebut. |
+| `npm test` | Menjalankan tes integrasi terhadap server fixture yang berjalan. Tetapkan `SEED_PASSWORDS_JSON` yang dipakai saat seed dan `UPLOAD_DIR` server uji. |
 | `npm run lint` | Pemeriksaan kualitas kode dengan ESLint. |
 
-> **Catatan demo:** kata sandi awal untuk seluruh akun tersimpan sebagai *seed* pada `scripts/seed-data.mjs` dalam bentuk teks biasa, lalu di-*hash* saat basis data dibangun. Pada lingkungan produksi, seluruh kata sandi wajib diganti.
+> Di PowerShell, isi kata sandi fixture dengan `$env:SEED_PASSWORDS_JSON = node scripts/seed-ci.mjs --generate-passwords`. Simpan kata sandi demo di penyimpanan lokal yang terbatas agar tetap tersedia untuk login atau uji ulang. Pengguna wajib mengganti kata sandi sementara saat login pertama.
 
 ### 3.6 Halaman Landing Page (Publik)
 

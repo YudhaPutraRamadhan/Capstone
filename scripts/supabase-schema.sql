@@ -3,11 +3,8 @@
 -- Sistem Digitalisasi Pengelolaan Dokumen & Arsip Proyek Strategis (RBAC)
 -- Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman (DPUPKP) Kota Yogyakarta
 --
--- Cara penggunaan di Supabase:
--- 1. Buka Dashboard Supabase Anda (https://supabase.com/dashboard)
--- 2. Masuk ke proyek Anda -> Buka menu "SQL Editor" (ikon di sebelah kiri)
--- 3. Salin dan tempel (paste) seluruh isi berkas ini ke dalam SQL Editor
--- 4. Klik tombol "RUN" di pojok kanan bawah
+-- Referensi skema Supabase lama. Gunakan npm run db:migrate untuk instalasi aktif.
+-- Skrip ini menghapus tabel dan hanya sesuai untuk database kosong yang terisolasi.
 -- =============================================================================
 
 -- Bersihkan tabel lama jika sudah ada (urut dependensi)
@@ -184,24 +181,11 @@ INSERT INTO divisions (id, division_name, type, code) VALUES (7, 'UPT Penerangan
 INSERT INTO divisions (id, division_name, type, code) VALUES (8, 'UPT Rumah Susun Sederhana Sewa (Rusunawa)', 'UPT', 'UPT-RUSUN');
 INSERT INTO divisions (id, division_name, type, code) VALUES (9, 'Sekretariat DPUPKP Kota Yogyakarta', 'Sekretariat', 'SEKRETARIAT');
 
--- Inisialisasi Pengguna (1 Super Admin + 9 User Biasa per Divisi)
--- Kata sandi Super Admin: "admin123" | User Biasa: "user123" (disimpan ter-hash bcrypt)
-INSERT INTO users (id, name, username, password, role_id, division_id) VALUES (1, 'Budi Santoso, S.T., M.Eng (Super Admin)', 'superadmin', '$2b$10$kWqlzbayxIXjqraSy.uKR.XA.MvY7RPzSVabNCTiD.XfoOExO2EK6', 1, NULL);
-INSERT INTO users (id, name, username, password, role_id, division_id) VALUES (2, 'Ir. Hendra Wijaya (Bina Marga)', 'bidang_binamarga', '$2b$10$9Ec7GFmh5PQIW5mEfWTChulYN5pVz/CyVj/9b8MR5.s0nXV/tbVCS', 2, 1);
-INSERT INTO users (id, name, username, password, role_id, division_id) VALUES (3, 'Agus Prasetyo, S.T. (Sumber Daya Air)', 'bidang_sda', '$2b$10$9Ec7GFmh5PQIW5mEfWTChulYN5pVz/CyVj/9b8MR5.s0nXV/tbVCS', 2, 2);
-INSERT INTO users (id, name, username, password, role_id, division_id) VALUES (4, 'Dewi Lestari, S.T. (Perumahan & PKP)', 'bidang_pkp', '$2b$10$9Ec7GFmh5PQIW5mEfWTChulYN5pVz/CyVj/9b8MR5.s0nXV/tbVCS', 2, 3);
-INSERT INTO users (id, name, username, password, role_id, division_id) VALUES (5, 'Arif Rachman, S.T. (Penataan Bangunan)', 'bidang_penataanbangunan', '$2b$10$9Ec7GFmh5PQIW5mEfWTChulYN5pVz/CyVj/9b8MR5.s0nXV/tbVCS', 2, 4);
-INSERT INTO users (id, name, username, password, role_id, division_id) VALUES (6, 'Rina Maryana, S.T. (Pengawasan)', 'bidang_pengawasan', '$2b$10$9Ec7GFmh5PQIW5mEfWTChulYN5pVz/CyVj/9b8MR5.s0nXV/tbVCS', 2, 5);
-INSERT INTO users (id, name, username, password, role_id, division_id) VALUES (7, 'Bambang Kusumo (UPT Air Limbah)', 'upt_pal', '$2b$10$9Ec7GFmh5PQIW5mEfWTChulYN5pVz/CyVj/9b8MR5.s0nXV/tbVCS', 2, 6);
-INSERT INTO users (id, name, username, password, role_id, division_id) VALUES (8, 'Tri Wahyudi (UPT PJU Kota Yogya)', 'upt_pju', '$2b$10$9Ec7GFmh5PQIW5mEfWTChulYN5pVz/CyVj/9b8MR5.s0nXV/tbVCS', 2, 7);
-INSERT INTO users (id, name, username, password, role_id, division_id) VALUES (9, 'Nur Hidayat (UPT Rusunawa Bener)', 'upt_rusunawa', '$2b$10$9Ec7GFmh5PQIW5mEfWTChulYN5pVz/CyVj/9b8MR5.s0nXV/tbVCS', 2, 8);
-INSERT INTO users (id, name, username, password, role_id, division_id) VALUES (10, 'Siti Nurjanah, S.IP (Sekretariat)', 'sekretariat', '$2b$10$9Ec7GFmh5PQIW5mEfWTChulYN5pVz/CyVj/9b8MR5.s0nXV/tbVCS', 2, 9);
-
--- Data awal: project_data, feedbacks, dan site_access_logs dibiarkan kosong sesuai permintaan revisi.
+-- Akun diisi setelah migrasi melalui perintah administrasi aplikasi.
 -- Sequence ID disinkronkan dengan data yang ada.
 SELECT setval('roles_id_seq', (SELECT MAX(id) FROM roles));
 SELECT setval('divisions_id_seq', (SELECT MAX(id) FROM divisions));
-SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));
+SELECT setval('users_id_seq', 1, false);
 SELECT setval('project_data_id_seq', 1, false);
 SELECT setval('feedbacks_id_seq', 1, false);
 SELECT setval('site_access_logs_id_seq', 1, false);

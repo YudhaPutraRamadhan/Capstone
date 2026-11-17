@@ -29,7 +29,6 @@ jobs:
     env:
       MIGRATION_DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/dpupkp_test?sslmode=disable
       DATABASE_URL: postgresql://dpupkp_app:app-ci-password@localhost:5432/dpupkp_test?sslmode=disable
-      SESSION_SECRET: test-ci-secret-key-for-dpupkp-secure-32chars
       ENABLE_DEMO_DOCUMENTS: "true"
       CLAMAV_MODE: "off"
       UPLOAD_DIR: ${{ runner.temp }}/dpupkp-test-uploads
@@ -49,9 +48,15 @@ jobs:
 
       - name: Prepare database
         run: |
+          SESSION_SECRET=$(node -p "require('node:crypto').randomBytes(48).toString('base64url')")
+          SEED_PASSWORDS_JSON=$(node scripts/seed-ci.mjs --generate-passwords)
+          echo "::add-mask::$SESSION_SECRET"
+          echo "::add-mask::$SEED_PASSWORDS_JSON"
+          echo "SESSION_SECRET=$SESSION_SECRET" >> "$GITHUB_ENV"
+          echo "SEED_PASSWORDS_JSON=$SEED_PASSWORDS_JSON" >> "$GITHUB_ENV"
           psql "$MIGRATION_DATABASE_URL" --set=ON_ERROR_STOP=1 --command "CREATE ROLE dpupkp_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'app-ci-password'"
           npm run db:migrate
-          npm run db:seed
+          SEED_PASSWORDS_JSON="$SEED_PASSWORDS_JSON" npm run db:seed
 
       - name: Lint
         run: npm run lint

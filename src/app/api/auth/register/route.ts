@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { queryOne } from "@/lib/db";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, isRetiredDemoPassword } from "@/lib/password";
 import { createSessionCookie } from "@/lib/auth";
 import { logActivity } from "@/lib/audit";
 import type { SessionUser } from "@/types";
@@ -40,6 +40,9 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    if (isRetiredDemoPassword(password) || Buffer.byteLength(password) > 72) {
+      return NextResponse.json({ error: "Kata sandi tidak valid atau melebihi 72 byte." }, { status: 400 });
+    }
 
     // 2. Cek apakah username sudah dipakai
     const existing = await queryOne<{ id: number }>(
@@ -59,11 +62,17 @@ export async function POST(request: Request) {
     const cleanInstansi = typeof instansi === "string" && instansi.trim() ? instansi.trim() : "Masyarakat Umum";
 
     // 4. Masukkan ke database (role_id = 3: Pengguna Eksternal)
-    const newUser = await queryOne<{ id: number; name: string; username: string; role_id: number }>(
+    const newUser = await queryOne<{
+      id: number;
+      name: string;
+      username: string;
+      password_version: number;
+      must_change_password: boolean;
+    }>(
       `
       INSERT INTO users (name, username, password, role_id, division_id)
       VALUES ($1, $2, $3, 3, NULL)
-      RETURNING id, name, username, role_id
+      RETURNING id, name, username, password_version, must_change_password
       `,
       [name.trim(), cleanUsername, hashedPassword]
     );
@@ -110,7 +119,7 @@ export async function POST(request: Request) {
       { status: 201 }
     );
 
-    response.headers.set("Set-Cookie", createSessionCookie(sessionUser));
+    response.headers.set("Set-Cookie", createSessionCookie(newUser));
 
     return response;
   } catch (error) {

@@ -41,8 +41,8 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  if (session && pathname === "/login") {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+  if (session?.must_change_password && pathname !== "/ganti-password" && !PUBLIC_EXACT.has(pathname)) {
+    return NextResponse.redirect(new URL("/ganti-password", request.url));
   }
 
   return NextResponse.next();
@@ -61,6 +61,7 @@ export const config = {
    * bergantung pada Proxy.
    */
   matcher: [
+    "/dashboard/:path*",
     // API handlers check their own sessions. Skipping Proxy keeps upload bodies unbuffered.
     "/((?!api(?:/|$)|_next/static|_next/image|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)",
   ],

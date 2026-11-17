@@ -13,6 +13,17 @@ const SALT_ROUNDS = 10;
 /** Pola hash bcrypt ($2a$/$2b$/$2y$). */
 const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$/;
 
+export function isRetiredDemoPassword(password: string): boolean {
+  return ["admin123", "user123"].includes(password.trim());
+}
+
+export function newPasswordError(password: string): string | null {
+  if (password.trim().length < 12 || bcrypt.truncates(password) || isRetiredDemoPassword(password)) {
+    return "Kata sandi harus berisi minimal 12 karakter dan maksimal 72 byte.";
+  }
+  return null;
+}
+
 /**
  * Menghasilkan hash bcrypt dari kata sandi teks biasa.
  */

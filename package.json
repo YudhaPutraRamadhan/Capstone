@@ -13,12 +13,13 @@
     "lint": "eslint",
     "db:migrate": "node scripts/migrate-db.mjs",
     "db:seed": "node scripts/seed-ci.mjs",
-    "db:seed:supabase": "node scripts/seed-supabase.mjs",
+    "db:account": "node scripts/manage-account.mjs",
+    "test:auth": "node scripts/test-auth-onboarding.mjs",
     "test:security": "node scripts/test-security.mjs",
     "test:pagination": "node scripts/test-pagination.mjs",
     "test:streaming": "node scripts/test-streaming.mjs",
     "test:attachments": "node scripts/test-attachments.mjs",
-    "test": "npm run test:security && npm run test:pagination && npm run test:streaming && npm run test:attachments"
+    "test": "npm run test:auth && npm run test:security && npm run test:pagination && npm run test:streaming && npm run test:attachments"
   },
   "dependencies": {
     "@next/env": "16.4.2",

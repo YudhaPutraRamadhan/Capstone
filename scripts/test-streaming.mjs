@@ -1,19 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
+import { cookieFrom, loginFixture } from "./test-auth-helpers.mjs";
 
 const base = process.env.BASE_URL || "http://localhost:3000";
 const size = Number(process.env.STREAM_TEST_BYTES ?? 12 * 1024 ** 2);
 const chunk = Buffer.alloc(64 * 1024, 65);
 chunk.write("%PDF-1.4\n");
-const login = await fetch(`${base}/api/auth/login`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ username: "superadmin", password: "admin123" }),
-});
-assert.equal(login.status, 200);
-const cookie = login.headers.getSetCookie().find((value) => value.startsWith("dpupkp_session="))?.split(";")[0];
-assert.ok(cookie);
+const cookie = cookieFrom(await loginFixture(base));
 
 const boundary = "dpupkp-streaming-regression-test";
 const hash = createHash("sha256");
