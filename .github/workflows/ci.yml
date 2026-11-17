@@ -31,7 +31,6 @@ jobs:
       DATABASE_URL: postgresql://dpupkp_app:app-ci-password@localhost:5432/dpupkp_test?sslmode=disable
       ENABLE_DEMO_DOCUMENTS: "true"
       CLAMAV_MODE: "off"
-      UPLOAD_DIR: ${{ runner.temp }}/dpupkp-test-uploads
 
     steps:
       - name: Checkout
@@ -54,6 +53,7 @@ jobs:
           echo "::add-mask::$SEED_PASSWORDS_JSON"
           echo "SESSION_SECRET=$SESSION_SECRET" >> "$GITHUB_ENV"
           echo "SEED_PASSWORDS_JSON=$SEED_PASSWORDS_JSON" >> "$GITHUB_ENV"
+          echo "UPLOAD_DIR=$RUNNER_TEMP/dpupkp-test-uploads" >> "$GITHUB_ENV"
           psql "$MIGRATION_DATABASE_URL" --set=ON_ERROR_STOP=1 --command "CREATE ROLE dpupkp_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'app-ci-password'"
           npm run db:migrate
           SEED_PASSWORDS_JSON="$SEED_PASSWORDS_JSON" npm run db:seed
