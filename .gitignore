@@ -38,7 +38,7 @@ yarn-error.log*
 # Basis data SQLite dan berkas arsip merupakan data operasional yang
 # memuat kata sandi (meskipun sudah di-hash) dan dokumen internal instansi.
 # Keduanya tidak boleh masuk ke version control.
-# Gunakan `npm run db:seed` untuk membangun ulang basis data dari awal.
+# File SQLite lama tetap diabaikan agar data lama tidak masuk ke Git.
 /data/*.sqlite
 /data/*.sqlite-shm
 /data/*.sqlite-wal

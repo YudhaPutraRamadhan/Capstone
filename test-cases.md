@@ -1,7 +1,7 @@
 # Dokumen Test Case — Sistem Digitalisasi Arsip Proyek Strategis DPUPKP Kota Yogyakarta
 
 > [!NOTE]
-> Dokumen ini memuat **4 kategori pengujian**: Unit Testing, Functional Testing, Usability Testing, dan Security Testing. Seluruh test case disesuaikan dengan spesifikasi dan fitur aplikasi web arsip DPUPKP berbasis Next.js 16 + TypeScript + SQLite/PostgreSQL dengan RBAC (Super Admin & User Biasa).
+> Dokumen ini memuat **4 kategori pengujian**: Unit Testing, Functional Testing, Usability Testing, dan Security Testing. Seluruh test case disesuaikan dengan spesifikasi dan fitur aplikasi web arsip DPUPKP berbasis Next.js 16 + TypeScript + PostgreSQL dengan RBAC (Super Admin & User Biasa).
 
 ---
 

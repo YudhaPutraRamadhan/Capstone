@@ -112,6 +112,13 @@ export async function GET(
       }
     }
 
+    // A retired file is unavailable even if a storage failure delayed unlink.
+    const retired = await queryOne(
+      "SELECT 1 FROM archive_file_cleanup WHERE lower(filename) = lower($1) AND retired_at IS NOT NULL LIMIT 1",
+      [cleanFilename]
+    );
+    if (retired) return NextResponse.json({ error: "Berkas tidak ditemukan." }, { status: 404 });
+
     // 3. Layani berkas jika ada di disk fisik
     const filePath = path.join(getUploadDirectory(), cleanFilename);
     const file = await open(filePath, "r").catch((error: NodeJS.ErrnoException) => {

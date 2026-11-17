@@ -2,7 +2,8 @@
 
 ## 1. Siapkan server dan direktori data
 
-- Buat database PostgreSQL kosong khusus DPUPKP. Gunakan akun khusus aplikasi tanpa hak superuser. Buat database dengan akun tersebut sebagai pemilik agar tabel hasil restore dan akses aplikasi sesuai dengan pengaturan RLS. Batasi koneksi PostgreSQL ke mesin aplikasi dan operator backup.
+- Pasang PostgreSQL dan klien PostgreSQL pada server internal. Pada cluster baru, jalankan `psql -U postgres -d postgres -f scripts/provision-office-db.sql` sebagai administrator. Skrip meminta kata sandi untuk `dpupkp_owner` dan `dpupkp_app`. Pada cluster yang sudah memiliki role tersebut, verifikasi role dan database secara manual sebelum melanjutkan.
+- Gunakan `dpupkp_owner` pada `MIGRATION_DATABASE_URL` dan entri libpq untuk restore/backup. Gunakan `dpupkp_app` pada `DATABASE_URL` layanan. Role aplikasi tidak memiliki skema, tidak mendapat hak DDL atau TRUNCATE dan hanya mendapat izin tabel serta sequence yang dipakai. Simpan kredensial pemilik di lingkungan operator.
 - Siapkan direktori `UPLOAD_DIR` pada volume persisten di luar paket aplikasi dan di luar `public/`. Beri akun layanan hak baca/tulis. Untuk restore, siapkan direktori induk dan pilih path `UPLOAD_DIR` baru yang belum ada.
 - Buat `SESSION_SECRET` acak minimal 32 karakter. Tetapkan `ENABLE_DEMO_DOCUMENTS=false` dan ganti kata sandi seluruh akun contoh sebelum digunakan staf.
 - Gunakan URL PostgreSQL internal dengan `sslmode=verify-full` dan hostname yang cocok dengan sertifikat. Jika memakai CA privat, cantumkan `sslrootcert` dengan path absolut yang di-URL-encode. Untuk PostgreSQL di mesin yang sama, `sslmode=disable` bisa digunakan melalui loopback.
@@ -23,7 +24,7 @@ sslmode=verify-full
 host=db.kantor.internal
 port=5432
 dbname=dpupkp
-user=dpupkp_app
+user=dpupkp_owner
 sslmode=verify-full
 ```
 
@@ -33,7 +34,8 @@ Tambahkan `sslrootcert` pada entri service yang memakai CA privat. Alat backup m
 2. Dengan `PGSERVICE=dpupkp_source`, jalankan `npm run archive:backup`. Perintah menyalin delapan tabel aplikasi beserta sequence dan lampiran yang ada di disk. Simpan path paket yang dicetak oleh perintah. Folder berawalan `.partial-` menandakan backup belum selesai.
 3. Jalankan `npm run archive:verify -- "<path-absolut-paket>"`. Pindahkan paket ke lokasi tujuan dengan akses terbatas.
 4. Dengan `PGSERVICE=dpupkp_internal` dan `UPLOAD_DIR` menunjuk path baru, jalankan `npm run archive:restore -- "<path-absolut-paket>"`. Restore memerlukan database dengan skema `public` kosong. Kepemilikan dan grant cloud tidak ikut diterapkan. Tinjau policy RLS khusus jika database sumber memilikinya, terutama policy yang merujuk role milik Supabase.
-5. Cocokkan jumlah baris semua tabel, uji login dengan akun yang sudah dimigrasikan, dan buka sampel lampiran nyata dari beberapa divisi. Uji unggah dan unduh melalui alamat yang akan dipakai staf. Baru setelah itu alihkan `DATABASE_URL` dan `UPLOAD_DIR` layanan produksi. Simpan sumber lama untuk rollback sampai validasi selesai.
+5. Tetapkan `MIGRATION_DATABASE_URL` ke database internal sebagai `dpupkp_owner` dan jalankan `npm run db:migrate`. Skrip menerapkan SQL berversi dalam transaksi, mencatat checksum dan menerapkan kembali izin untuk role aplikasi. Pada instalasi baru tanpa data sumber, jalankan migrasi yang sama pada database kosong. Migrasi dasar hanya menyiapkan skema dan data referensi.
+6. Cocokkan jumlah baris tabel bisnis, uji login dengan akun yang sudah dimigrasikan, dan buka sampel lampiran nyata dari beberapa divisi. Uji unggah dan unduh melalui alamat yang akan dipakai staf. Setelah itu alihkan `DATABASE_URL` layanan ke `dpupkp_app` dan arahkan `UPLOAD_DIR` ke folder hasil restore. Simpan sumber lama untuk rollback sampai validasi selesai.
 
 Paket ini membawa tabel aplikasi dan berkas disk. Periksa secara terpisah jika instalasi sumber pernah menyimpan lampiran di layanan eksternal. Jangan gunakan skrip seed demo untuk migrasi database operasional.
 
@@ -41,10 +43,14 @@ Paket ini membawa tabel aplikasi dan berkas disk. Periksa secara terpisah jika i
 
 Jalankan `npm ci` di mesin build ketika dependensi tersedia, lalu `npm run build`. Font sudah ada di repo. Salin seluruh isi `.next/standalone` ke server dengan OS dan arsitektur yang cocok. Atur environment layanan dan jalankan `node server.js` dengan Node.js 22 dari direktori paket. `npm run start` tersedia bila menjalankan dari checkout.
 
-Atur `MAX_UPLOAD_BYTES` sesuai kapasitas server. Default aplikasi adalah 2 GiB per berkas. Jika memakai Nginx, sesuaikan `client_max_body_size` agar mencakup ukuran berkas dan overhead multipart. Gunakan HTTP/1.1 ke upstream, `proxy_request_buffering off` untuk unggahan, dan `proxy_buffering off` untuk unduhan. Uji batas ukuran dan timeout pada jaringan kantor dengan ukuran dokumen terbesar yang akan diterima. Jika transfer melampaui batas durasi HTTP server, sesuaikan batas operasional dan kapasitas jaringan sebelum membuka layanan.
+Kebijakan unggah adalah maksimal **1 GiB per berkas**. `MAX_UPLOAD_BYTES` bisa menurunkan batas tersebut. Klien memeriksa plafon 1 GiB dan server menerapkan batas efektif, termasuk untuk permintaan tanpa Content-Length. Next.js Proxy tidak menangani endpoint unggah, sehingga badan multipart dialirkan langsung ke handler. Pasang [konfigurasi lokasi Nginx](deploy/nginx/dpupkp-locations.conf) di blok HTTPS, arahkan Node ke loopback, lalu jalankan `nginx -t`. Setelan `1025m` mencakup plafon berkas dan overhead multipart. Uji durasi transfer maksimum lewat HTTPS di jaringan kantor. Node.js 22 secara bawaan memberi batas 300 detik untuk menerima permintaan, jadi uji juga laju transfer minimum yang realistis saat memilih `MAX_UPLOAD_BYTES`.
+
+Aktifkan ClamAV lokal dengan contoh [konfigurasi clamd](deploy/clamav/dpupkp.conf) dan `CLAMAV_MODE=required`. Untuk socket Unix, tetapkan `CLAMAV_SOCKET` dan beri akun layanan akses ke socket. Untuk TCP, gunakan `CLAMAV_PORT` dan bind clamd hanya ke loopback. Siapkan database signature dari sumber resmi dan proses pembaruan secara offline bila server air-gapped. Verifikasi file bersih dan fixture uji antivirus resmi sebelum membuka layanan. Unggahan gagal jika scanner mendeteksi ancaman, batas pemindaian tercapai, atau daemon tidak tersedia. DOCX/XLSX harus punya struktur paket Office yang sesuai. ZIP umum tidak didukung.
 
 ## 4. Backup rutin dan uji pemulihan
 
 Jalankan `npm run archive:backup` dari folder proyek atau gunakan `node archive-backup.mjs backup` dari folder alat administrasi terpisah. Gunakan entri service database internal dan direktori lampiran produksi. Jika operator pindah alat administrasi, salin skrip dari `scripts/archive-backup.mjs`. Jadwalkan operasi pada jendela tanpa penulisan ke database atau unggahan agar dump dan berkas berasal dari keadaan yang sama.
 
 Verifikasi snapshot dengan `archive:verify`, lalu salin ke penyimpanan berbeda dengan ACL terbatas dan enkripsi. Simpan snapshot sesuai retensi kantor. Simpan konfigurasi layanan dan `SESSION_SECRET` secara terpisah di penyimpanan secret. Secara berkala lakukan restore ke database baru dan folder lampiran baru, lalu periksa login, jumlah data, dan unduhan. Jika pemulihan database gagal, transaksi dibatalkan dan lampiran yang disalin disimpan di folder `.restore-*` untuk pemeriksaan.
+
+Pada database yang sudah dimigrasikan, backup mencakup skema `public`, termasuk ledger migrasi dan antrean pembersihan. Buat role aplikasi sebelum restore dan jalankan `db:migrate` setelah restore untuk memasang kembali grant. Lampiran yang dilepas atau dihapus permanen dibersihkan setelah transaksi database selesai, apabila tidak dipakai arsip lain. Jalankan `npm run archive:cleanup` dengan `DATABASE_URL` role aplikasi dan `UPLOAD_DIR` absolut untuk mencoba ulang pembersihan yang tertunda.

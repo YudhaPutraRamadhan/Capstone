@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { getUploadDirectory, getMaxUploadBytes } from "@/lib/upload-storage";
 import { ALLOWED_FILE_EXTENSIONS, getAllowedExtensionsForDocType } from "@/lib/utils";
+import { matchesUploadFormat, scanUpload } from "@/lib/upload-validation";
 
 export const runtime = "nodejs";
 const MULTIPART_OVERHEAD = 64 * 1024;
@@ -126,6 +127,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Ukuran file tidak boleh kosong (0 byte)." }, { status: 400 });
     }
     if (size > maxBytes) throw limitError;
+    if (!(await matchesUploadFormat(temporaryPath, extension))) {
+      return NextResponse.json({ error: "Isi berkas tidak cocok dengan format yang dipilih." }, { status: 415 });
+    }
+    const scanned = await scanUpload(temporaryPath, request.signal);
+    if (scanned === "infected") {
+      return NextResponse.json({ error: "Berkas ditolak oleh pemindai keamanan." }, { status: 422 });
+    }
+    if (scanned === "unavailable") {
+      return NextResponse.json({ error: "Pemindai belum tersedia. Coba unggah kembali nanti." }, { status: 503 });
+    }
     const safeBase = originalName.slice(0, -extension.length).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 100);
     const filename = `${id}_${safeBase || "dokumen"}${extension}`;
     await rename(temporaryPath, path.join(directory, filename));

@@ -628,6 +628,9 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error) {
+    if ((error as { code?: string }).code === "P0002") {
+      return NextResponse.json({ error: "Lampiran telah dihapus. Unggah kembali berkas tersebut." }, { status: 409 });
+    }
     console.error("Create project error:", error);
     return NextResponse.json(
       { error: "Terjadi kesalahan pada server saat menambahkan data proyek" },

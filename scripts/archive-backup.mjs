@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import {
-  copyFile, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, writeFile,
+  copyFile, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rmdir, unlink, writeFile,
 } from "node:fs/promises";
 import { isAbsolute, dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,9 +67,14 @@ async function backup() {
   const files = await listUploads(uploads, true);
   const staging = await mkdtemp(join(destination, ".partial-"));
   const dump = join(staging, dumpName);
+  const managed = pg("psql", ["--no-psqlrc", "--tuples-only", "--no-align", "--set=ON_ERROR_STOP=1",
+    "--command", "SELECT to_regclass('public.schema_migrations') IS NOT NULL;"]) === "t";
+  const selection = managed
+    ? ["--schema=public"]
+    : tables.flatMap((table) => ["--table", `public.${table}`]);
   pg("pg_dump", [
     "--format=custom", "--strict-names", "--file", dump,
-    ...tables.flatMap((table) => ["--table", `public.${table}`]),
+    ...selection,
   ]);
   pg("pg_restore", ["--list", dump]);
 
@@ -108,12 +113,12 @@ async function verify(snapshot) {
       throw new Error(`Checksum lampiran tidak cocok: ${name}`);
     }
   }
-  pg("pg_restore", ["--list", dump]);
-  return { dump, source, names };
+  const toc = pg("pg_restore", ["--list", dump]);
+  return { dump, source, names, toc };
 }
 
 async function restore(snapshot) {
-  const { dump, source, names } = await verify(snapshot);
+  const { dump, source, names, toc } = await verify(snapshot);
   const uploads = getPath("UPLOAD_DIR");
   const parent = dirname(uploads);
   await mkdir(parent, { recursive: true, mode: 0o700 });
@@ -127,15 +132,24 @@ async function restore(snapshot) {
   if (databaseState !== "0") throw new Error("Database tujuan harus baru dan skema public harus kosong.");
 
   const staging = await mkdtemp(join(parent, ".restore-"));
-  for (const name of names) await copyFile(join(source, name), join(staging, name));
-  await rename(staging, uploads);
+  const stagingUploads = join(staging, uploadsName);
+  await mkdir(stagingUploads, { mode: 0o700 });
+  for (const name of names) await copyFile(join(source, name), join(stagingUploads, name));
+  const list = join(staging, "restore.list");
+  // Template databases already contain public. Keep its objects and omit only CREATE SCHEMA.
+  const entries = toc.split(/\r?\n/).filter((line) => !/^\d+;\s+\d+\s+\d+\s+SCHEMA\s+-\s+public(?:\s|$)/.test(line));
+  await writeFile(list, entries.join("\n") + "\n", { mode: 0o600 });
+
+  await rename(stagingUploads, uploads);
   try {
     pg("pg_restore", ["--dbname", "service=" + process.env.PGSERVICE,
-      "--single-transaction", "--exit-on-error", "--no-owner", "--no-privileges", dump]);
+      "--single-transaction", "--exit-on-error", "--no-owner", "--no-privileges", "--use-list", list, dump]);
   } catch (error) {
-    await rename(uploads, staging);
+    await rename(uploads, stagingUploads);
     throw error;
   }
+  await unlink(list);
+  await rmdir(staging);
   console.log(`Pemulihan selesai (${names.length} lampiran).`);
 }
 

@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { MAX_ARCHIVE_UPLOAD_BYTES } from "@/lib/utils";
 
 export function getUploadDirectory(): string {
   // Uploads are runtime data and must not be traced into the deployment.
@@ -7,7 +8,9 @@ export function getUploadDirectory(): string {
 
 export function getMaxUploadBytes(): number {
   const configured = Number(process.env.MAX_UPLOAD_BYTES);
-  return Number.isSafeInteger(configured) && configured > 0 && configured <= Number.MAX_SAFE_INTEGER - 65536
-    ? configured
-    : 2 * 1024 ** 3;
+  if (!process.env.MAX_UPLOAD_BYTES?.trim()) return MAX_ARCHIVE_UPLOAD_BYTES;
+  if (!Number.isSafeInteger(configured) || configured <= 0) {
+    throw new Error("MAX_UPLOAD_BYTES harus berupa bilangan bulat positif.");
+  }
+  return Math.min(configured, MAX_ARCHIVE_UPLOAD_BYTES);
 }

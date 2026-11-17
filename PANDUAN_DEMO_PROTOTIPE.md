@@ -12,8 +12,11 @@ Buka terminal di folder proyek (PowerShell / Command Prompt), lalu jalankan peri
 ### Persiapan Awal (sekali saja):
 ```bash
 npm install          # pasang dependensi
-npm run db:seed      # bangun basis data + 10 akun + 12 arsip contoh
+npm run db:migrate   # gunakan MIGRATION_DATABASE_URL dan role sesuai panduan kantor
+npm run db:seed      # fixture untuk database dpupkp_demo atau dpupkp_test
 ```
+
+Untuk demo tanpa daemon ClamAV, gunakan `CLAMAV_MODE=off` hanya di lingkungan demo yang terisolasi.
 
 ### Mode Development (Direkomendasikan saat Demo):
 ```bash
@@ -34,7 +37,7 @@ Buka browser ke alamat: **`http://localhost:3000`**
 
 ## 2. Daftar Akun Pengguna untuk Demonstrasi
 
-Basis data lokal SQLite (`data/dpupkp.sqlite`) dapat dibangun dengan `npm run db:seed` dan telah diisi lengkap dengan **10 akun pengguna** sesuai spesifikasi DPUPKP Kota Yogyakarta. Seluruh kata sandi disimpan sebagai *hash bcrypt* (bukan teks biasa) sebagai penerapan prinsip keamanan data.
+Database PostgreSQL demo diisi dengan `npm run db:seed` dan telah diisi lengkap dengan **10 akun pengguna** sesuai spesifikasi DPUPKP Kota Yogyakarta. Seluruh kata sandi disimpan sebagai *hash bcrypt* (bukan teks biasa) sebagai penerapan prinsip keamanan data.
 
 | No | Tipe Peran (*Role*) | Unit Kerja / Bidang | Username | Password |
 | :-: | :--- | :--- | :--- | :--- |
@@ -110,15 +113,15 @@ Berikut adalah urutan presentasi yang terstruktur dan memikat:
 
 ---
 
-### Skenario C: Demonstrasi Tambah Dokumen Baru (*No Size Limit*)
+### Skenario C: Demonstrasi Tambah Dokumen Baru
 1. Klik **Tambah Arsip Baru**.
 2. Isi data formulir:
    - Kode Arsip: contoh `ARS-2026-BM-013`
    - Tahun: `2026`
    - Program, Kegiatan, Sub Kegiatan, Lokasi, Nilai Proyek (misal: Rp 1.500.000.000)
    - Nama Proyek: contoh `Peningkatan Jalan Malioboro Zona Selatan`
-3. Unggah lampiran berkas (format PDF, DWG, XLSX, DOCX, dan format arsip lainnya yang relevan; tanpa batas ukuran praktis — bawaan 2 GB dan dapat dikonfigurasi).
-4. Klik **Simpan Arsip Proyek**. Data akan langsung tersimpan ke basis data SQLite dan muncul di tabel utama!
+3. Unggah lampiran berkas (format PDF, DWG, XLSX, DOCX, dan batas 1 GiB per berkas, dapat diturunkan melalui konfigurasi).
+4. Klik **Simpan Arsip Proyek**. Data akan langsung tersimpan ke basis data PostgreSQL dan muncul di tabel utama!
 
 ---
 
@@ -141,4 +144,4 @@ Berikut adalah urutan presentasi yang terstruktur dan memikat:
    - Dokumen arsip hanya dapat diunduh oleh pengguna yang telah login.
    - Pembatasan laju login mencegah serangan *brute force*.
 5. **Teknologi Modern & Ringan:**
-   - Menggunakan Next.js 16 (App Router), TypeScript, Tailwind CSS v4, Lucide Icons, dan SQLite lokal portable yang tidak memerlukan instalasi server database rumit saat demonstrasi offline.
+   - Menggunakan Next.js 16 (App Router), TypeScript, Tailwind CSS v4, Lucide Icons, dan PostgreSQL lokal untuk demonstrasi offline.

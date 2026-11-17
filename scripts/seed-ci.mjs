@@ -1,44 +1,40 @@
 /**
  * Skrip inisialisasi basis data khusus untuk lingkungan pengujian otomatis (CI/CD).
- * Menjalankan skema PostgreSQL Supabase dan mengisi 15 proyek contoh agar
+ * Mengisi akun dan 15 proyek contoh pada skema PostgreSQL yang sudah dimigrasikan agar
  * seluruh uji integrasi keamanan dan paginasi (npm test) lulus 100%.
  */
 
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
 import pg from "pg";
-import { PROJECTS } from "./seed-data.mjs";
+import bcrypt from "bcryptjs";
+import { PROJECTS, USERS, DEFAULT_ADMIN_PASSWORD, DEFAULT_USER_PASSWORD } from "./seed-data.mjs";
 
 const { Client } = pg;
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const schemaFile = path.join(__dirname, "supabase-schema.sql");
-
 const databaseUrl =
-  process.env.DATABASE_URL ||
-  "postgresql://postgres:postgrespassword@localhost:5432/dpupkp_test";
-
-const isLocalhost =
-  databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1");
+  process.env.MIGRATION_DATABASE_URL;
+if (!databaseUrl || !/^\/dpupkp_(test|demo)$/.test(new URL(databaseUrl).pathname)) {
+  throw new Error("Seed demo hanya untuk MIGRATION_DATABASE_URL yang menunjuk dpupkp_test atau dpupkp_demo.");
+}
 
 async function seedCI() {
-  console.log(`\n=== Inisialisasi Database CI PostgreSQL @ ${databaseUrl} ===`);
+  console.log("\n=== Inisialisasi database PostgreSQL demo/CI ===");
 
-  const client = new Client({
-    connectionString: databaseUrl,
-    ssl: isLocalhost ? false : { rejectUnauthorized: false },
-  });
+  const client = new Client({ connectionString: databaseUrl });
 
   try {
     await client.connect();
     console.log("[OK] Terhubung ke database PostgreSQL CI.");
 
-    // 1. Eksekusi skema master
-    const sql = fs.readFileSync(schemaFile, "utf8");
-    await client.query(sql);
-    console.log("[OK] Skema master (tabel, role, divisi, akun pengguna) berhasil dibangun.");
+    await client.query("BEGIN");
+    const adminHash = await bcrypt.hash(DEFAULT_ADMIN_PASSWORD, 10);
+    const staffHash = await bcrypt.hash(DEFAULT_USER_PASSWORD, 10);
+    for (const user of USERS) {
+      await client.query(
+        `INSERT INTO users (id, name, username, password, role_id, division_id)
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING`,
+        [user.id, user.name, user.username, user.role_id === 1 ? adminHash : staffHash, user.role_id, user.division_id],
+      );
+    }
 
-    // 2. Data 12 Proyek Uji Paginasi & Keamanan
     for (const p of PROJECTS) {
       await client.query(
         `INSERT INTO project_data (
@@ -74,12 +70,17 @@ async function seedCI() {
       );
     }
 
-    await client.query("SELECT setval('project_data_id_seq', (SELECT MAX(id) FROM project_data));");
+    await client.query(`
+      SELECT setval('users_id_seq', GREATEST((SELECT max(id) FROM users), (SELECT last_value FROM users_id_seq)));
+      SELECT setval('project_data_id_seq', GREATEST((SELECT max(id) FROM project_data), (SELECT last_value FROM project_data_id_seq)));
+    `);
+    await client.query("COMMIT");
     console.log(`[OK] 15 data proyek pengujian berhasil diisikan ke project_data.`);
     console.log("[SUKSES] Database CI siap digunakan untuk pengujian otomatis!\n");
   } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
     console.error("[ERROR] Gagal inisialisasi database CI:", err);
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
     await client.end();
   }

@@ -57,7 +57,7 @@ Sistem dibatasi secara spesifik untuk pengguna dengan alokasi sebagai berikut:
 
 ### 4. Fitur, Fungsionalitas, & Spesifikasi Teknis Khusus
 * **Prioritas Pengembangan:** Mengutamakan fungsionalitas sistem yang berjalan dengan baik, stabil, dan cepat dibandingkan estetika visual yang rumit (berdasarkan arahan Pak Budi).
-* **Kapasitas Unggah Berkas (*No Size Limit*):** Kapasitas unggah berkas **tidak dibatasi** (bawaan 2 GB, dapat dikonfigurasi). Pengguna bebas mengunggah dokumen infrastruktur yang berukuran besar sekalipun.
+* **Kapasitas Unggah Berkas:** Batas maksimal 1 GiB per berkas, dengan opsi batas yang lebih rendah melalui `MAX_UPLOAD_BYTES`.
 * **Antarmuka Pengguna (UI):** Tampilan situs web tidak harus mengikuti desain lama (*Google Sites*), namun **wajib menggunakan format tabel** sebagai tata letak utama untuk memudahkan penyajian, pencarian, dan pembacaan data secara keseluruhan.
 * **Soft Delete:** Data yang dihapus tidak langsung hilang permanen, melainkan dipindahkan ke kotak sampah dengan catatan alasan, sehingga Super Admin dapat memulihkannya.
 * **Portal Publik:** Masyarakat dapat mengakses katalog arsip digital, mengisi buku tamu, dan mengirim feedback/aspirasi tanpa perlu akun internal.
@@ -72,7 +72,7 @@ Sistem dibatasi secara spesifik untuk pengguna dengan alokasi sebagai berikut:
 | **Database** | Kumpulan data arsip, dokumen, dan informasi pengguna yang terorganisir dan disimpan secara elektronik dalam sebuah sistem terpusat. |
 | **Entity Relationship Diagram (ERD)** | Diagram yang digunakan untuk merancang struktur basis data dengan memperlihatkan hubungan antar entitas di dalam sistem. |
 | **Google Sites** | Platform pembuatan situs web yang sebelumnya digunakan oleh instansi untuk manajemen dokumen, yang dinilai belum terstruktur secara optimal untuk menangani alur kerja administrasi skala besar. |
-| **No Size Limit** | Kapabilitas atau fitur pada sistem yang memungkinkan pengguna untuk mengunggah berkas dokumen infrastruktur yang umumnya berukuran sangat besar tanpa adanya batasan kapasitas maksimum. |
+| **Batas Unggah** | Ukuran maksimum berkas yang diterima server, bawaan 1 GiB. |
 | **Role-Based Access Control (RBAC)** | Metode pembatasan hak akses sistem kepada pengguna berdasarkan peran (*role*) spesifik yang dimiliki, sehingga wewenang dalam memanipulasi data dapat disesuaikan dengan bidang kerja masing-masing pengguna. |
 | **Super Admin** | Pengguna dengan tingkat kewenangan tertinggi dalam sistem yang memiliki hak akses penuh, serta merupakan satu-satunya aktor yang memiliki wewenang untuk mengeksekusi penghapusan data penting. |
 | **Unified Modeling Language (UML)** | Bahasa pemodelan visual standar yang digunakan untuk merancang dan mendokumentasikan arsitektur teknis sistem, yang diimplementasikan dalam bentuk *Use Case*, *Activity*, dan *Class Diagram*. |
@@ -87,7 +87,7 @@ Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman (DPUPKP) Kota Yogyakarta m
 Pada sistem lama yang berjalan saat ini, manajemen dokumen masih mengandalkan platform **Google Sites**. Penggunaan platform tersebut dirasa belum optimal karena:
 1. **Ketiadaan Basis Data Relasional Terpusat:** Memicu penumpukan surat masuk dan dokumen digital infrastruktur yang tersebar serta tidak terklasifikasi dengan baik.
 2. **Absennya Pembatasan Hak Akses Spesifik:** Menimbulkan kerentanan keamanan data operasional, di mana penghapusan data secara tidak sengaja sangat rentan terjadi.
-3. **Keterbatasan Unggahan & Pencarian:** Melambatnya akses pencarian data dan ketidakmampuan sistem menampung unggahan dokumen infrastruktur yang umumnya berukuran sangat besar (*no size limit*).
+3. **Keterbatasan Unggahan & Pencarian:** Melambatnya akses pencarian data dan ketidakmampuan sistem menampung unggahan dokumen infrastruktur yang umumnya berukuran sangat besar.
 
 Sebagai solusi komprehensif, dikembangkan **Website Pengelolaan Arsip dan Dokumen Terintegrasi berbasis Role-Based Access Control (RBAC)** menggunakan kerangka kerja **Next.js 16 (App Router) dengan bahasa pemrograman TypeScript**, di atas basis data **PostgreSQL** yang di-host pada layanan **Supabase**. Sistem ini memfasilitasi kolaborasi dan transparansi antar divisi dengan hak akses terstruktur kepada 10 pengguna internal (1 Super Admin dan 9 User Biasa yang mewakili 5 Bidang, 3 UPT, dan 1 Sekretariat), serta akun Pengguna Eksternal untuk masyarakat umum. Seluruh pengguna dapat melihat pekerjaan lintas bidang untuk kebutuhan transparansi pengawasan, namun hak untuk menambah dan mengubah data dibatasi hanya pada bidang masing-masing, serta wewenang menghapus (*delete*) data disentralisasi secara eksklusif pada Super Admin.
 
@@ -96,7 +96,7 @@ Dengan antarmuka interaktif berbasis tabel, pencarian dan rekapitulasi data untu
 ### 1.2 Rumusan Masalah
 1. Bagaimana merancang dan membangun Website Pengelolaan Arsip dan Dokumen Terintegrasi untuk mengatasi masalah penumpukan persuratan dan dokumen infrastruktur di Dinas Pekerjaan Umum (PU) yang sebelumnya masih menggunakan *Google Sites*?
 2. Bagaimana menerapkan sistem keamanan *Role-Based Access Control* (RBAC) yang membedakan wewenang secara spesifik antara Super Admin (akses penuh termasuk sentralisasi fitur hapus data) dan User Biasa (hak tambah/ubah terbatas pada bidangnya, namun dapat melihat seluruh bidang untuk kebutuhan transparansi)?
-3. Bagaimana mengimplementasikan fitur unggah dokumen tanpa batasan ukuran (*no size limit*) serta antarmuka berbasis tabel interaktif guna mengoptimalkan fungsionalitas pencarian dan rekapitulasi basis data secara cepat?
+3. Bagaimana mengimplementasikan fitur unggah dokumen hingga 1 GiB per berkas serta antarmuka berbasis tabel interaktif guna mengoptimalkan fungsionalitas pencarian dan rekapitulasi basis data secara cepat?
 
 ### 1.3 Batasan Masalah
 1. Sistem pengarsipan dibangun dan dikembangkan secara khusus untuk menyesuaikan alur kerja operasional dan tata kelola administrasi di DPUPKP Kota Yogyakarta.
@@ -112,7 +112,7 @@ Dengan antarmuka interaktif berbasis tabel, pencarian dan rekapitulasi data untu
 
 ### 1.5 Manfaat Capstone Project
 * **Bagi Dinas Pekerjaan Umum (PU):** Mencegah terjadinya penumpukan surat dan berkas operasional, mengamankan integritas pangkalan data dari risiko penghapusan yang tidak disengaja, serta mempercepat alur birokrasi, terutama dalam proses pelaporan, pertanggungjawaban anggaran, dan pengecekan integritas daerah.
-* **Bagi Pegawai (Pengguna Sistem):** Memfasilitasi kemudahan kolaborasi antar divisi (Bidang, UPT, dan Sekretariat) melalui sistem pemantauan pekerjaan lintas bidang yang transparan, serta membebaskan pengguna dari kendala teknis batasan ukuran berkas (*no size limit*) saat harus mengunggah lampiran dokumen infrastruktur yang krusial.
+* **Bagi Pegawai (Pengguna Sistem):** Memfasilitasi kemudahan kolaborasi antar divisi (Bidang, UPT, dan Sekretariat) melalui sistem pemantauan pekerjaan lintas bidang yang transparan, serta membebaskan pengguna dari kendala teknis batasan ukuran berkas saat harus mengunggah lampiran dokumen infrastruktur yang krusial.
 * **Bagi Masyarakat (Pengguna Eksternal):** Memungkinkan akses publik ke katalog arsip digital, pengiriman feedback/aspirasi, dan pengisian buku tamu tanpa perlu akun internal.
 
 ---
@@ -139,7 +139,7 @@ Menggunakan pendekatan **Thematic Analysis (Analisis Tematik)** yang mengelompok
 | 2 | **Fitur Role-Based Access Control (Otorisasi)** | Penentu hak akses yang berjalan otomatis setelah pengguna berhasil masuk ke sistem, membedakan kewenangan secara ketat antara Super Admin, User Biasa, dan Pengguna Eksternal. |
 | 3 | **Fitur Tampilan Dashboard** | Antarmuka utama sistem yang menyajikan seluruh rekapitulasi data arsip proyek strategis dalam format tabel datar untuk memaksimalkan fungsionalitas pembacaan data secara cepat tanpa elemen visual yang rumit. |
 | 4 | **Fitur Pencarian dan Detail Data Proyek** | Pencarian berbasis kata kunci pada kolom tabel untuk memfilter berkas proyek secara instan, serta kapabilitas membuka detail informasi data secara mendalam. Terbuka bagi seluruh tingkat pengguna demi memfasilitasi transparansi informasi lintas bidang. |
-| 5 | **Fitur Tambah/Unggah Data Proyek** | Memfasilitasi pengguna memasukkan entri proyek strategis baru, mencakup **9 atribut deskripsi terstruktur** (`Kode Arsip`, `Tahun`, `Program`, `Kegiatan`, `Sub Kegiatan`, `Lokasi`, `Nilai Proyek`, `Nama Proyek`, `Deskripsi Singkat`) dan **pengunggahan hingga 6 tipe dokumen fisik** (`SPK`, `SPMK`, `BA`, `Spektek`, `RAB`, dan `Asb Drawing`) tanpa batasan kapasitas ukuran maksimal berkas (*no size limit*). Lampiran berkas dapat diunggah bertahap sesuai progres pekerjaan proyek. Untuk User Biasa, sistem otomatis mengunci klasifikasi data di bawah divisi pengguna yang bersangkutan. |
+| 5 | **Fitur Tambah/Unggah Data Proyek** | Memfasilitasi pengguna memasukkan entri proyek strategis baru, mencakup **9 atribut deskripsi terstruktur** (`Kode Arsip`, `Tahun`, `Program`, `Kegiatan`, `Sub Kegiatan`, `Lokasi`, `Nilai Proyek`, `Nama Proyek`, `Deskripsi Singkat`) dan **pengunggahan hingga 6 tipe dokumen fisik** (`SPK`, `SPMK`, `BA`, `Spektek`, `RAB`, dan `Asb Drawing`) hingga 1 GiB per berkas. Lampiran berkas dapat diunggah bertahap sesuai progres pekerjaan proyek. Untuk User Biasa, sistem otomatis mengunci klasifikasi data di bawah divisi pengguna yang bersangkutan. |
 | 6 | **Fitur Ubah/Edit Data Proyek** | Memperbarui informasi teks deskripsi atau lampiran berkas proyek yang sudah ada di basis data. Akses edit bagi Super Admin terbuka secara global, sedangkan bagi User Biasa divalidasi oleh sistem dan hanya diizinkan pada dokumen milik divisinya sendiri. |
 | 7 | **Fitur Unduh File Dokumen** | Memberikan kapabilitas bagi semua pengguna untuk mengunduh lampiran berkas proyek strategis secara langsung berupa berkas digital melalui halaman detail proyek yang menampilkan *checklist* 6 dokumen fisik. |
 | 8 | **Fitur Hapus Data Proyek** | Menghapus rekaman data proyek strategis secara permanen dari basis data (soft delete dengan catatan alasan + opsi hapus permanen). Hak operasional fitur ini dikunci secara mutlak dan hanya ditampilkan pada antarmuka Super Admin. |
@@ -320,7 +320,7 @@ flowchart TD
 flowchart TD
     A([Mulai]) --> B[Pilih Menu 'Tambah Dokumen']
     B --> C[Isi Form Deskripsi]
-    C --> D[Pilih File untuk Diunggah - No Size Limit]
+    C --> D[Pilih File untuk Diunggah hingga 1 GiB]
     D --> E[Klik 'Simpan']
     E --> F[Sistem Mengecek Role]
     F --> G{Role == Super Admin?}
@@ -519,7 +519,7 @@ Rancangan *wireframe* halaman utama (**Sistem Arsip Proyek Strategis**) terdiri 
 
 ### 3.1 Tahapan Pelaksanaan (Metode Agile)
 Pengembangan sistem menggunakan pendekatan iteratif **Agile** melalui 5 tahapan berurutan:
-1. **Analisis Kebutuhan (*Requirement Analysis*):** Observasi dan diskusi dengan pihak DPUPKP Kota Yogyakarta untuk menyusun daftar kebutuhan sistem (RBAC, unggahan *no size limit*, dan antarmuka tabel).
+1. **Analisis Kebutuhan (*Requirement Analysis*):** Observasi dan diskusi dengan pihak DPUPKP Kota Yogyakarta untuk menyusun daftar kebutuhan sistem (RBAC, unggahan berkas besar, dan antarmuka tabel).
 2. **Perancangan Sistem (*System Design*):** Pembuatan pemodelan UML (*Use Case*, *Activity*, *Class Diagram*), perancangan basis data (ERD), *Flowchart*, serta pembuatan *Wireframe*.
 3. **Implementasi Sistem (*Development*):** Penulisan kode program untuk modul autentikasi RBAC, antarmuka tabel, dan sistem unggah dokumen secara bertahap sesuai prioritas fitur.
 4. **Pengujian Sistem (*Testing*):** Pengujian fungsionalitas setiap modul dan validasi hak akses RBAC untuk memastikan sistem bebas dari *bug*.
@@ -584,7 +584,7 @@ Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol 
 | **Penyimpanan berkas** | Dokumen disimpan di `data/uploads/` — **di luar** folder `public/`, sehingga tidak dapat disajikan sebagai aset statis tanpa pemeriksaan autentikasi. |
 | **Penyajian berkas** | Selalu sebagai lampiran (`Content-Disposition: attachment`) dengan header `X-Content-Type-Options: nosniff` dan `Content-Security-Policy: sandbox`, sehingga berkas aktif (`.html`, `.svg`, `.js`) tidak dapat dieksekusi pada *origin* aplikasi. |
 | **Allow-list format** | Unggahan dibatasi pada format dokumen yang relevan (PDF, XLSX, XLS, DOC, DOCX, DWG, DXF, PNG, JPG, JPEG, ZIP, RAR, 7Z). Format di luar daftar ditolak `400`. |
-| **Batas ukuran** | Bawaan 2 GB, dapat dikonfigurasi lewat `MAX_UPLOAD_BYTES`. Unggahan dialirkan ke disk (*streaming*) sehingga tidak membebani memori server. |
+| **Batas ukuran** | Bawaan 1 GiB per berkas, dapat diturunkan lewat `MAX_UPLOAD_BYTES`. Unggahan dialirkan ke disk (*streaming*) sehingga tidak membebani memori server. |
 | **Kebocoran kredensial** | Kolom `password` **tidak pernah** dipilih pada kueri `/api/users`, sehingga hash kata sandi tidak pernah dikirim ke peramban. |
 | **Perlindungan akun** | Pengguna tidak dapat menurunkan peran akunnya sendiri, dan sistem selalu menyisakan minimal satu akun Super Admin. |
 | **Row Level Security (RLS)** | RLS diaktifkan pada seluruh tabel PostgreSQL (Supabase) agar tabel tidak terekspos secara publik melalui PostgREST API. |
@@ -594,7 +594,7 @@ Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol 
 | Aspek | Implementasi |
 | :--- | :--- |
 | **Paginasi** | Dilakukan di sisi server (`LIMIT`/`OFFSET`) dengan penghitungan total, bukan di sisi klien, sehingga performa tetap baik pada data bertumbuh. |
-| **Basis data** | PostgreSQL di-host pada Supabase. Basis data dapat dibangun ulang melalui `npm run db:seed:supabase` (untuk Supabase) atau `npm run db:seed` (untuk SQLite lokal). |
+| **Basis data** | PostgreSQL internal menggunakan migrasi berversi. Supabase dapat dipakai sebagai sumber migrasi. |
 | **CI/CD** | GitHub Actions dengan PostgreSQL service container. Pipeline menjalankan lint, build, dan 48 pengujian integrasi. |
 | **Uji otomatis** | `npm test` menjalankan 48 pengujian integrasi yang memverifikasi penolakan cookie palsuan, ketiadaan kebocoran kata sandi, proteksi dokumen, pembatasan format unggahan, *rate limiting*, otorisasi peran, kebenaran paginasi, serta ketersediaan landing page publik tanpa melemahkan proteksi halaman dashboard. Kode juga lulus pemeriksaan `npm run lint` (0 masalah). |
 
@@ -606,14 +606,15 @@ npm install
 
 # 2. Siapkan konfigurasi lingkungan
 cp .env.example .env.local
-#    Isi DATABASE_URL dengan connection string Supabase Anda
+#    Isi DATABASE_URL dengan connection string PostgreSQL untuk dpupkp_app
 #    Isi SESSION_SECRET dengan nilai acak minimal 32 karakter
 
-# 3. Bangun skema basis data (jalankan SQL di Supabase SQL Editor)
-#    Lihat scripts/supabase-schema.sql
+# 3. Siapkan database dan role seperti pada panduan deployment kantor
+#    Tetapkan MIGRATION_DATABASE_URL sebagai environment proses operator
+npm run db:migrate
 
-# 4. Seed data awal (10 akun + 15 arsip contoh)
-npm run db:seed:supabase
+# 4. Opsional untuk database dpupkp_demo atau dpupkp_test
+npm run db:seed
 
 # 5. Jalankan aplikasi
 npm run dev          # mode pengembangan — http://localhost:3000
@@ -630,11 +631,10 @@ Lihat [panduan deployment kantor](DEPLOYMENT_KANTOR.md) untuk migrasi PostgreSQL
 
 | Perintah | Fungsi |
 | :--- | :--- |
-| `npm run db:seed` | Membangun ulang basis data SQLite beserta data awal (kata sandi di-*hash* dengan bcrypt). |
+| `npm run db:seed` | Mengisi fixture demo/CI PostgreSQL setelah migrasi. |
 | `npm run db:seed:supabase` | Seed data awal ke PostgreSQL (Supabase). |
-| `npm run db:seed:ci` | Seed data untuk CI/CD (GitHub Actions). |
-| `npm run db:migrate-passwords` | Mengubah kata sandi lama yang masih plaintext menjadi hash bcrypt. |
-| `npm test` | Menjalankan seluruh pengujian integrasi (server harus berjalan). |
+| `npm run db:migrate` | Menerapkan skema berversi dan izin role aplikasi. |
+| `npm test` | Menjalankan tes integrasi terhadap server fixture yang berjalan. Tetapkan `UPLOAD_DIR` ke folder unggahan uji pada server tersebut. |
 | `npm run lint` | Pemeriksaan kualitas kode dengan ESLint. |
 
 > **Catatan demo:** kata sandi awal untuk seluruh akun tersimpan sebagai *seed* pada `scripts/seed-data.mjs` dalam bentuk teks biasa, lalu di-*hash* saat basis data dibangun. Pada lingkungan produksi, seluruh kata sandi wajib diganti.

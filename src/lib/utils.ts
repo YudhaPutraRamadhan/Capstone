@@ -138,6 +138,7 @@ export const TAHUN_ANGGARAN_OPTIONS = Array.from(
  * Ekstensi berkas yang diizinkan untuk dokumen kearsipan proyek teknis DPUPKP
  */
 export const ALLOWED_FILE_EXTENSIONS = [".pdf", ".xlsx", ".docx", ".dwg"] as const;
+export const MAX_ARCHIVE_UPLOAD_BYTES = 1024 ** 3;
 
 /**
  * Batasan format berkas per jenis dokumen arsip.
@@ -174,6 +175,9 @@ export function validateUploadedFile(
 ): { valid: boolean; message: string } {
   if (!file) return { valid: false, message: "Berkas belum dipilih." };
   if (file.size === 0) return { valid: false, message: "Berkas kosong (0 byte) tidak dapat diunggah." };
+  if (file.size > MAX_ARCHIVE_UPLOAD_BYTES) {
+    return { valid: false, message: "Ukuran berkas melebihi batas 1 GiB." };
+  }
 
   const ext = ("." + (file.name.split(".").pop() || "")).toLowerCase();
   const allowed = getAllowedExtensionsForDocType(docType);
