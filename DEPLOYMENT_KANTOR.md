@@ -54,8 +54,56 @@ Aktifkan ClamAV lokal dengan contoh [konfigurasi clamd](deploy/clamav/dpupkp.con
 
 ## 4. Backup rutin dan uji pemulihan
 
-Jalankan `npm run archive:backup` dari folder proyek atau gunakan `node archive-backup.mjs backup` dari folder alat administrasi terpisah. Gunakan entri service database internal dan direktori lampiran produksi. Jika operator pindah alat administrasi, salin skrip dari `scripts/archive-backup.mjs`. Jadwalkan operasi pada jendela tanpa penulisan ke database atau unggahan agar dump dan berkas berasal dari keadaan yang sama.
+Backup menghasilkan satu folder snapshot berisi `database.dump` dalam format custom PostgreSQL, salinan berkas unggahan, dan manifest checksum SHA-256. Pada database yang sudah dimigrasikan, dump mencakup skema `public`, ledger migrasi, dan antrean pembersihan. Jumlah baris dicatat dari snapshot PostgreSQL yang sama dengan `pg_dump`.
 
-Verifikasi snapshot dengan `archive:verify`, lalu salin ke penyimpanan berbeda dengan ACL terbatas dan enkripsi. Simpan snapshot sesuai retensi kantor. Simpan konfigurasi layanan dan `SESSION_SECRET` secara terpisah di penyimpanan secret. Secara berkala lakukan restore ke database baru dan folder lampiran baru, lalu periksa login, jumlah data, dan unduhan. Jika pemulihan database gagal, transaksi dibatalkan dan lampiran yang disalin disimpan di folder `.restore-*` untuk pemeriksaan.
+Selama penyalinan lampiran, backup memegang advisory lock yang dipakai perubahan arsip. Penulisan arsip dan proses pensiun lampiran menunggu lock tersebut. Lampiran yang sudah dipensiunkan dikecualikan. Unggahan baru memakai nama unik dan baru dapat dirujuk arsip setelah lock dilepas. Untuk sumber lama yang belum memiliki migrasi 002, hentikan penulisan dan perubahan berkas selama backup.
 
-Pada database yang sudah dimigrasikan, backup mencakup skema `public`, termasuk ledger migrasi dan antrean pembersihan. Buat role aplikasi sebelum restore dan jalankan `db:migrate` setelah restore untuk memasang kembali grant. Lampiran yang dilepas atau dihapus permanen dibersihkan setelah transaksi database selesai, apabila tidak dipakai arsip lain. Jalankan `npm run archive:cleanup` dengan `DATABASE_URL` role aplikasi dan `UPLOAD_DIR` absolut untuk mencoba ulang pembersihan yang tertunda.
+Siapkan penyimpanan pada NAS atau disk fisik terpisah dari volume aplikasi, PostgreSQL, dan unggahan. Gunakan folder khusus dengan ACL terbatas dan enkripsi penyimpanan. Untuk NAS Windows, gunakan path UNC seperti `\\nas-kantor\backup\dpupkp` agar akun tugas dapat mengaksesnya ketika pengguna logout. Akun tugas memerlukan hak baca sumber dan konfigurasi libpq, serta hak tulis/hapus pada folder backup. Pemasang memeriksa disk fisik tujuan. Runner memeriksa identitas tujuan dan volume sumber pada setiap eksekusi.
+
+1. Salin [template konfigurasi](deploy/backup/backup.example.json) ke `C:\ProgramData\DPUPKP\backup.json`. Isi seluruh path sesuai PC kantor. Isi `BACKUP_DIR` setelah NAS/disk diketahui dan `DATABASE_VOLUME_PATH` dengan root volume data PostgreSQL. Siapkan folder tujuan dan `LOG_DIR` terlebih dahulu. `PROJECT_ROOT` menunjuk checkout yang memiliki direktori `scripts`.
+2. Siapkan `PGSERVICEFILE` dan `PGPASSFILE` yang dapat dibaca akun tugas. Entri `PGSERVICE` menggunakan koneksi langsung ke PostgreSQL internal dengan role pemilik skema. Batasi ACL file konfigurasi dan kata sandi ke akun tugas dan administrator. Simpan `SESSION_SECRET` di penyimpanan secret terpisah.
+3. Jalankan pemasang melalui PowerShell administrator. Kredensial akun Windows diminta secara lokal dan disimpan oleh Windows Task Scheduler. Jadwal awal adalah setiap hari pukul 02.00 menurut waktu Windows server. Gunakan zona waktu WIB pada server untuk jadwal kantor.
+
+```powershell
+.\deploy\backup\Install-BackupTask.ps1 -ConfigPath C:\ProgramData\DPUPKP\backup.json
+```
+
+Parameter `-At '23:00'` mengubah jam pelaksanaan. `-ExportXmlPath <path>` membuat pratinjau XML tugas tanpa memasangnya. Tugas dapat berjalan saat pengguna logout, menjalankan jadwal yang terlewat saat server kembali tersedia, menolak eksekusi tumpang tindih, dan mencoba ulang tiga kali dengan selang 15 menit jika gagal.
+
+4. Jalankan satu backup awal dan periksa hasil dari akun tugas.
+
+```powershell
+Start-ScheduledTask -TaskName DPUPKP-Archive-Backup
+Get-ScheduledTaskInfo -TaskName DPUPKP-Archive-Backup
+```
+
+Hasil sukses memiliki `LastTaskResult=0` setelah tugas selesai. Periksa log JSON harian di `LOG_DIR` untuk peristiwa `started`, `succeeded`, atau `failed`. Saat disk/NAS tidak tersedia, job gagal dan snapshot lama dipertahankan. Periksa keberhasilan backup setiap hari melalui Task Scheduler dan log ini.
+
+Retensi dijalankan setelah snapshot baru lolos pemeriksaan checksum database, lampiran, dan daftar isi dump.
+
+| Periode | Jumlah yang dipertahankan | Pemilihan |
+| --- | --- | --- |
+| Harian | 7 | Snapshot terakhir pada masing-masing dari 7 tanggal backup terbaru |
+| Mingguan | 4 | Snapshot terakhir pada masing-masing dari 4 minggu terbaru, mulai Senin |
+| Bulanan | 12 | Snapshot terakhir pada masing-masing dari 12 bulan terbaru |
+
+Periode dihitung dalam `Asia/Jakarta`. Satu snapshot dapat memenuhi beberapa periode, sehingga penyimpanannya dibagi pakai dan totalnya paling banyak 23 snapshot. Pada pemasangan baru, jumlahnya bertambah mengikuti riwayat backup. Folder parsial, folder lain, dan symlink/junction dipertahankan untuk pemeriksaan operator. Snapshot versi lama tetap dapat dipulihkan dan dikenai retensi berdasarkan waktu pada nama folder. Snapshot yang kedaluwarsa ditandai dengan prefix `.expired-` sebelum dihapus. Penghapusan yang terputus dilanjutkan setelah backup berikutnya berhasil.
+
+Untuk backup manual, tetapkan `PGSERVICE`, `PGSERVICEFILE`, `PGPASSFILE`, `PG_BIN`, `UPLOAD_DIR`, dan `BACKUP_DIR`, lalu jalankan `npm run archive:backup`. Untuk memisahkan alat administrasi, pertahankan susunan `scripts/archive-backup.mjs`, `scripts/run-scheduled-backup.mjs`, dan `scripts/lib/` pada folder alat.
+
+## 5. Uji DR dan pemulihan
+
+Lakukan uji restore saat pemasangan dan setiap bulan. Siapkan database tujuan baru dengan skema `public` kosong dan path unggahan baru yang belum ada. Gunakan koneksi libpq terpisah untuk database uji. Pada PowerShell operator, arahkan `PGSERVICE` ke service uji dan `UPLOAD_DIR` ke folder pemulihan baru, lalu jalankan perintah berikut dengan satu snapshot yang sudah selesai.
+
+```powershell
+npm run archive:verify -- "<path-absolut-snapshot>"
+npm run archive:drill -- "<path-absolut-snapshot>"
+```
+
+`archive:drill` memverifikasi checksum, menjalankan `pg_restore`, memeriksa salinan lampiran, dan membandingkan jumlah baris sumber dengan hasil restore. Keluaran `Uji DR lulus` memuat jumlah tabel, lampiran, dan waktu verifikasi. Simpan keluaran tersebut dalam catatan pemulihan instansi. Jika dump gagal dipulihkan, transaksi database dibatalkan dan lampiran disimpan di folder `.restore-*` untuk pemeriksaan. Jika pembandingan pasca-restore gagal, pertahankan target uji untuk investigasi dan ulangi pada database serta direktori baru.
+
+Buat role aplikasi sebelum restore dan jalankan `db:migrate` setelah restore untuk memasang kembali grant. Jalankan aplikasi uji dengan database dan lampiran hasil pemulihan, lalu periksa login serta unduhan beberapa berkas nyata dari setiap divisi. Catat durasi proses untuk menetapkan target waktu pemulihan kantor. Jadwal harian memberikan jarak snapshot sekitar 24 jam selama job berhasil.
+
+Untuk pengujian otomatis pada PostgreSQL sementara di loopback, siapkan role `dpupkp_app` sebagaimana provisioning database, tetapkan `BACKUP_TEST_ADMIN_URL` dan `PG_BIN`, jalankan `npm run build`, lalu `npm run test:backup`. Pengujian membuat database dengan prefix `dpupkp_dr_`, menguji retensi dan penolakan job paralel, memulihkan database/lampiran, lalu menguji login serta unduhan melalui aplikasi standalone menggunakan role turunan aplikasi berizin minimum. Database, role uji, dan direktori fixture dibersihkan setelah selesai.
+
+Lampiran yang dilepas atau dihapus permanen dibersihkan setelah transaksi database selesai, apabila tidak dipakai arsip lain. Jalankan `npm run archive:cleanup` dengan `DATABASE_URL` role aplikasi dan `UPLOAD_DIR` absolut untuk mencoba ulang pembersihan yang tertunda.
