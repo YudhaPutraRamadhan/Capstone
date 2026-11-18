@@ -1,6 +1,19 @@
-import { Pool, QueryResult, QueryResultRow } from "pg";
+import { Pool, type PoolConfig, QueryResult, QueryResultRow } from "pg";
 
 let pool: Pool | null = null;
+
+// Share the exact connection/TLS policy with the independent monitoring pool.
+export function pgConnectionOptions(): Pick<PoolConfig, "connectionString" | "ssl"> {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("DATABASE_URL belum disetel. Masukkan connection string PostgreSQL.");
+  }
+  const url = new URL(connectionString);
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const explicitTls = ["sslmode", "ssl", "sslcert", "sslkey", "sslrootcert"]
+    .some((key) => url.searchParams.has(key));
+  return { connectionString, ssl: explicitTls ? undefined : !loopback };
+}
 
 /**
  * Mengembalikan instance Connection Pool PostgreSQL.
@@ -10,24 +23,12 @@ let pool: Pool | null = null;
  */
 export function getPgPool(): Pool {
   if (!pool) {
-    const connectionString = process.env.DATABASE_URL;
-    if (!connectionString) {
-      throw new Error(
-        "DATABASE_URL belum disetel. Masukkan connection string PostgreSQL."
-      );
-    }
-
     const globalObj = globalThis as unknown as { _pgPool?: Pool };
     if (globalObj._pgPool) {
       pool = globalObj._pgPool;
     } else {
-      const url = new URL(connectionString);
-      const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-      const explicitTls = ["sslmode", "ssl", "sslcert", "sslkey", "sslrootcert"]
-        .some((key) => url.searchParams.has(key));
       pool = new Pool({
-        connectionString,
-        ssl: explicitTls ? undefined : !loopback,
+        ...pgConnectionOptions(),
         max: 10,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 10000,

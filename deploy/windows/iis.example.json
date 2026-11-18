@@ -1,0 +1,9 @@
+{
+  "SiteName": "DPUPKP-Archive",
+  "Hostname": "arsip.dpupkp.local",
+  "ListenAddress": "",
+  "AllowedSubnets": [],
+  "CertificateThumbprint": "",
+  "ProxyRoot": "C:\\inetpub\\dpupkp-proxy",
+  "BackendPort": 3000
+}

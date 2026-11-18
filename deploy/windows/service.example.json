@@ -1,0 +1,10 @@
+{
+  "ServiceName": "DPUPKP-Archive",
+  "NssmPath": "C:\\Tools\\nssm\\win64\\nssm.exe",
+  "NodePath": "C:\\Program Files\\nodejs\\node.exe",
+  "AppDirectory": "C:\\DPUPKP\\app",
+  "EnvFile": "C:\\ProgramData\\DPUPKP\\runtime.env",
+  "UploadDirectory": "C:\\ProgramData\\DPUPKP\\uploads",
+  "LogDirectory": "C:\\ProgramData\\DPUPKP\\logs\\app",
+  "Port": 3000
+}

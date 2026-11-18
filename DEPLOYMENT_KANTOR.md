@@ -44,6 +44,12 @@ Paket ini membawa tabel aplikasi dan berkas disk. Periksa secara terpisah jika i
 
 Jalankan `npm ci` di mesin build ketika dependensi tersedia, lalu `npm run build`. Font sudah ada di repo. Salin seluruh isi `.next/standalone` ke server dengan OS dan arsitektur yang cocok. Atur `HOSTNAME=127.0.0.1`, `PORT=3000`, `SESSION_SECRET`, dan environment layanan lainnya. Jalankan `node server.js` dengan Node.js 22 dari direktori paket. `npm run start` tersedia bila menjalankan dari checkout.
 
+Untuk **PC Windows kantor**, gunakan [runbook IIS + NSSM](deploy/windows/README.md), [konfigurasi layanan](deploy/windows/service.example.json), dan [konfigurasi IIS/firewall](deploy/windows/iis.example.json). Pemasang menyiapkan Node loopback dengan akun LocalService dan SID layanan, autostart/restart, IIS HTTPS, pembatasan subnet intranet, serta log. Isi IP, subnet, DNS, sertifikat dan seluruh path berdasarkan kondisi PC kantor. `-WhatIf` dan `-RenderPath` tersedia untuk peninjauan tanpa pemasangan. Jangan expose port Node langsung.
+
+Endpoint **`/api/health`** mengembalikan 200 bila aplikasi dan koneksi PostgreSQL siap, atau 503 bila DB gagal; respons tanpa cache dan tanpa informasi koneksi. Pantau melalui HTTPS reverse proxy dari mesin intranet. Runbook memuat acceptance test gangguan DB, restart proses, reboot dan transfer berkas besar.
+
+Alternatif Nginx untuk server Linux atau pengujian proxy:
+
 1. Siapkan nama DNS internal yang mengarah ke PC kantor dan sertifikat TLS untuk nama tersebut. Jika menggunakan CA internal, distribusikan sertifikat CA ke penyimpanan tepercaya perangkat staf. Beri akun layanan Nginx akses baca ke sertifikat dan kunci privat.
 2. Salin [konfigurasi HTTPS](deploy/nginx/dpupkp.conf) dan [konfigurasi lokasi](deploy/nginx/dpupkp-locations.conf) ke folder konfigurasi Nginx. Ganti `arsip.kantor.example` pada kedua blok server dan alamat redirect dengan nama DNS kantor. Sesuaikan lokasi sertifikat dan kunci. Sertakan `include dpupkp.conf;` di blok `http` konfigurasi utama.
 3. Jalankan `nginx -t`, lalu aktifkan konfigurasi. Uji dari PC staf. HTTP harus mengarah ke HTTPS. Respons HTTPS harus memuat `Strict-Transport-Security: max-age=31536000` dan login harus menerbitkan cookie dengan atribut `Secure`. Akses staf menggunakan port 443 Nginx, sementara port 3000 Node.js terikat pada loopback.
