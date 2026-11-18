@@ -4,6 +4,7 @@ import nextEnv from "@next/env";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 nextEnv.loadEnvConfig(root, false);
+process.env.HOSTNAME = process.env.HOSTNAME?.trim() || "127.0.0.1";
 
 // The generated server changes its working directory to .next/standalone.
 process.env.UPLOAD_DIR = resolve(root, process.env.UPLOAD_DIR?.trim() || "data/uploads");

@@ -596,7 +596,7 @@ Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol 
 | **Paginasi** | Dilakukan di sisi server (`LIMIT`/`OFFSET`) dengan penghitungan total, bukan di sisi klien, sehingga performa tetap baik pada data bertumbuh. |
 | **Basis data** | PostgreSQL internal menggunakan migrasi berversi. Supabase dapat dipakai sebagai sumber migrasi. |
 | **CI/CD** | GitHub Actions dengan PostgreSQL service container. Pipeline menjalankan lint, build, dan 48 pengujian integrasi. |
-| **Uji otomatis** | `npm test` menjalankan 48 pengujian integrasi yang memverifikasi penolakan cookie palsuan, ketiadaan kebocoran kata sandi, proteksi dokumen, pembatasan format unggahan, *rate limiting*, otorisasi peran, kebenaran paginasi, serta ketersediaan landing page publik tanpa melemahkan proteksi halaman dashboard. Kode juga lulus pemeriksaan `npm run lint` (0 masalah). |
+| **Uji otomatis** | `npm test` memverifikasi health aplikasi/DB dan pemulihan koneksi, onboarding kata sandi, penolakan cookie palsuan, ketiadaan kebocoran kata sandi, proteksi dokumen, streaming unggah-unduh, pembersihan lampiran, *rate limiting*, otorisasi peran, kebenaran paginasi, serta ketersediaan landing page publik tanpa melemahkan proteksi dashboard. |
 
 ### 3.5 Cara Menjalankan Proyek
 
@@ -626,7 +626,7 @@ npm run dev          # mode pengembangan — http://localhost:3000
 
 Untuk deployment, salin isi `.next/standalone` ke server dengan OS dan arsitektur yang sama dengan mesin build. Atur `DATABASE_URL`, `SESSION_SECRET`, dan `UPLOAD_DIR` lewat environment server, lalu jalankan `node server.js` dari direktori paket. Gunakan path absolut `UPLOAD_DIR` yang persisten dan berada di luar direktori build serta `public/`. Aplikasi tetap memerlukan akses ke PostgreSQL saat berjalan. Jika server tidak memiliki akses internet, gunakan PostgreSQL yang dapat dijangkau melalui jaringan internal.
 
-Lihat [panduan deployment kantor](DEPLOYMENT_KANTOR.md) untuk migrasi PostgreSQL, penyiapan akun, Nginx HTTPS dengan HSTS, serta backup dan pemulihan.
+Lihat [panduan deployment kantor](DEPLOYMENT_KANTOR.md) untuk migrasi PostgreSQL, penyiapan akun, serta backup dan pemulihan. Untuk PC Windows, tersedia [pemasangan IIS HTTPS + NSSM](deploy/windows/README.md) dengan hostname internal, firewall intranet, akun LocalService, restart dan startup saat boot. Endpoint `/api/health` memberi 200 saat app/DB siap atau 503 saat DB gagal, tanpa cache atau detail koneksi.
 
 **Skrip pendukung yang tersedia:**
 
@@ -638,7 +638,8 @@ Lihat [panduan deployment kantor](DEPLOYMENT_KANTOR.md) untuk migrasi PostgreSQL
 | `npm run archive:scheduled -- "<path-config>"` | Backup sesuai konfigurasi Windows dengan retensi 7 harian, 4 mingguan, 12 bulanan. |
 | `npm run archive:drill -- "<snapshot>"` | Memulihkan ke database dan direktori kosong serta membandingkan jumlah baris dan lampiran. |
 | `npm run test:backup` | Uji retensi dan DR pada PostgreSQL sementara melalui `BACKUP_TEST_ADMIN_URL`. |
-| `npm test` | Menjalankan tes integrasi terhadap server fixture yang berjalan. Tetapkan `SEED_PASSWORDS_JSON` yang dipakai saat seed dan `UPLOAD_DIR` server uji. |
+| `npm test` | Menjalankan tes integrasi terhadap server fixture yang berjalan. Tetapkan `SEED_PASSWORDS_JSON` yang dipakai saat seed, `DATABASE_URL` PostgreSQL fixture loopback, dan `UPLOAD_DIR` server uji. |
+| `npm run test:health` | Memeriksa endpoint monitoring, timeout DB, kegagalan konfigurasi, dan pemulihan koneksi melalui aplikasi standalone fixture. |
 | `npm run lint` | Pemeriksaan kualitas kode dengan ESLint. |
 
 > Di PowerShell, isi kata sandi fixture dengan `$env:SEED_PASSWORDS_JSON = node scripts/seed-ci.mjs --generate-passwords`. Simpan kata sandi demo di penyimpanan lokal yang terbatas agar tetap tersedia untuk login atau uji ulang. Pengguna wajib mengganti kata sandi sementara saat login pertama.
