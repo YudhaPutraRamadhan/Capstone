@@ -635,6 +635,9 @@ Lihat [panduan deployment kantor](DEPLOYMENT_KANTOR.md) untuk migrasi PostgreSQL
 | `npm run db:seed` | Mengisi fixture demo/CI PostgreSQL setelah migrasi. |
 | `npm run db:account` | Membuat Super Admin pertama atau mereset kata sandi akun yang ada melalui database. |
 | `npm run db:migrate` | Menerapkan skema berversi dan izin role aplikasi. |
+| `npm run archive:scheduled -- "<path-config>"` | Backup sesuai konfigurasi Windows dengan retensi 7 harian, 4 mingguan, 12 bulanan. |
+| `npm run archive:drill -- "<snapshot>"` | Memulihkan ke database dan direktori kosong serta membandingkan jumlah baris dan lampiran. |
+| `npm run test:backup` | Uji retensi dan DR pada PostgreSQL sementara melalui `BACKUP_TEST_ADMIN_URL`. |
 | `npm test` | Menjalankan tes integrasi terhadap server fixture yang berjalan. Tetapkan `SEED_PASSWORDS_JSON` yang dipakai saat seed dan `UPLOAD_DIR` server uji. |
 | `npm run lint` | Pemeriksaan kualitas kode dengan ESLint. |
 

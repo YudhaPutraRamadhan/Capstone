@@ -1,0 +1,14 @@
+{
+  "PROJECT_ROOT": "C:\\DPUPKP\\app",
+  "NODE_PATH": "C:\\Program Files\\nodejs\\node.exe",
+  "UPLOAD_DIR": "D:\\DPUPKP\\uploads",
+  "BACKUP_DIR": "",
+  "DATABASE_VOLUME_PATH": "C:\\",
+  "PG_BIN": "C:\\Program Files\\PostgreSQL\\17\\bin",
+  "PGSERVICE": "dpupkp_internal",
+  "PGSERVICEFILE": "C:\\ProgramData\\DPUPKP\\pg_service.conf",
+  "PGPASSFILE": "C:\\ProgramData\\DPUPKP\\pgpass.conf",
+  "LOG_DIR": "C:\\ProgramData\\DPUPKP\\backup-logs",
+  "BACKUP_TIME_ZONE": "Asia/Jakarta",
+  "DESTINATION_ID": ""
+}
