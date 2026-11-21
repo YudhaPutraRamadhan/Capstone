@@ -13,7 +13,7 @@ async function inventory(root, directory = root) {
   const files = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name); const name = relative(root, path).replaceAll("\\", "/");
-    if (entry.isSymbolicLink()) throw new Error("Paket tidak boleh memiliki symlink/junction.");
+    if (entry.isSymbolicLink()) throw new Error(`Paket tidak boleh memiliki symlink/junction: ${name}`);
     if (forbidden(entry)) throw new Error("Berkas konfigurasi secret tidak boleh masuk paket.");
     if (name === "release.json" || name === ".next/cache" || name.startsWith(".next/cache/")) continue;
     if (entry.isDirectory()) files.push(...await inventory(root, path));
