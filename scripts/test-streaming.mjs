@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
-import { cookieFrom, loginFixture } from "./test-auth-helpers.mjs";
+import { cookieFrom, loginFixture, apiFetch as fetch } from "./test-auth-helpers.mjs";
 
 const base = process.env.BASE_URL || "http://localhost:3000";
 const size = Number(process.env.STREAM_TEST_BYTES ?? 12 * 1024 ** 2);

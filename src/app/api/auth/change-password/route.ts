@@ -1,11 +1,14 @@
+import { checkMutationOrigin } from "@/lib/csrf";
 import { NextResponse } from "next/server";
 import { createSessionCookie, getPasswordChangeAccount } from "@/lib/auth";
 import { queryOne } from "@/lib/db";
 import { hashPassword, newPasswordError, verifyPassword } from "@/lib/password";
-import { getBlockRemainingMs, registerFailedLogin, resetLoginAttempts } from "@/lib/rateLimit";
+import { beginLoginAttempt, resetLoginAttempts } from "@/lib/rateLimit";
 import type { SessionState } from "@/lib/session";
 
 export async function POST(request: Request) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   try {
     const account = await getPasswordChangeAccount();
     if (!account) {
@@ -23,12 +26,14 @@ export async function POST(request: Request) {
     }
 
     const rateLimitKey = `change-password:${account.id}`;
-    if (getBlockRemainingMs(rateLimitKey) > 0) {
-      return NextResponse.json({ error: "Terlalu banyak percobaan. Silakan coba lagi nanti." }, { status: 429 });
+    const attempt = await beginLoginAttempt(rateLimitKey);
+    if (!attempt.allowed) {
+      return NextResponse.json({ error: "Terlalu banyak percobaan. Silakan coba lagi nanti." }, {
+        status: 429, headers: { "Retry-After": String(Math.ceil(attempt.retryAfterMs / 1000)) },
+      });
     }
 
     if (!(await verifyPassword(body.currentPassword, account.password))) {
-      registerFailedLogin(rateLimitKey);
       return NextResponse.json({ error: "Kata sandi sementara salah." }, { status: 400 });
     }
     if (await verifyPassword(body.newPassword, account.password)) {
@@ -46,7 +51,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Kata sandi sudah berubah. Silakan masuk kembali." }, { status: 409 });
     }
 
-    resetLoginAttempts(rateLimitKey);
+    await resetLoginAttempts(rateLimitKey, attempt.token);
     const response = NextResponse.json({ message: "Kata sandi berhasil diganti." });
     response.headers.set("Set-Cookie", createSessionCookie(updated));
     return response;

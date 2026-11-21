@@ -1,3 +1,4 @@
+import { checkMutationOrigin } from "@/lib/csrf";
 import { logActivity } from "@/lib/audit";
 import { NextResponse } from "next/server";
 import { queryOne, execute, getPgPool } from "@/lib/db";
@@ -6,6 +7,7 @@ import { getUploadDirectory } from "@/lib/upload-storage";
 import { getSession, canEditProject, canDeleteProject, isSuperAdmin } from "@/lib/auth";
 import type { ProjectData, ProjectDataWithDivision } from "@/types";
 import { validateKodeArsip, validateProjectText, validateNilaiProyek } from "@/lib/utils";
+import { ARCHIVE_CODE_CONFLICT, isArchiveCodeConflict } from "@/lib/archive-code";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -75,6 +77,8 @@ export async function PUT(
   request: Request,
   context: RouteContext
 ) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   try {
     const user = await getSession();
     if (!user) {
@@ -162,19 +166,6 @@ export async function PUT(
     const kodeCheck = validateKodeArsip(kodeArsip);
     if (!kodeCheck.valid) {
       return NextResponse.json({ error: kodeCheck.message }, { status: 400 });
-    }
-
-    if (kodeArsip !== existingProject.kode_arsip) {
-      const duplicateKode = await queryOne(
-        "SELECT id FROM project_data WHERE kode_arsip = $1 AND id != $2",
-        [kodeArsip, projectId]
-      );
-      if (duplicateKode) {
-        return NextResponse.json(
-          { error: `Kode arsip '${kodeArsip}' sudah digunakan pada arsip lain.` },
-          { status: 400 }
-        );
-      }
     }
 
     const namaCheck = validateProjectText("Nama Proyek", namaProyek, 8, true, 2);
@@ -302,6 +293,9 @@ export async function PUT(
     if ((error as { code?: string }).code === "P0002") {
       return NextResponse.json({ error: "Lampiran telah dihapus. Unggah kembali berkas tersebut." }, { status: 409 });
     }
+    if (isArchiveCodeConflict(error)) {
+      return NextResponse.json({ error: ARCHIVE_CODE_CONFLICT }, { status: 409 });
+    }
     console.error("Update project error:", error);
     return NextResponse.json(
       { error: "Terjadi kesalahan pada server saat memperbarui data proyek" },
@@ -314,6 +308,8 @@ export async function DELETE(
   request: Request,
   context: RouteContext
 ) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   try {
     const user = await getSession();
     if (!user) {

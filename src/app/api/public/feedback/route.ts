@@ -1,3 +1,4 @@
+import { checkMutationOrigin } from "@/lib/csrf";
 import { NextResponse } from "next/server";
 import { queryOne } from "@/lib/db";
 import { validatePersonName, validateContact, validateProjectText } from "@/lib/utils";
@@ -23,6 +24,8 @@ function isRateLimited(ip: string): boolean {
 }
 
 export async function POST(request: Request) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   try {
     const ip =
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??

@@ -1,3 +1,4 @@
+import { checkMutationOrigin } from "@/lib/csrf";
 import { NextResponse } from "next/server";
 import { execute, queryOne } from "@/lib/db";
 import { logActivity } from "@/lib/audit";
@@ -11,6 +12,8 @@ export async function POST(
   request: Request,
   context: RouteContext
 ) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   try {
     const user = await getSession();
     if (!user) {

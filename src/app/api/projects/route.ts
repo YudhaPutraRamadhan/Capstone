@@ -1,8 +1,10 @@
+import { checkMutationOrigin } from "@/lib/csrf";
 import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 import type { ProjectDataWithDivision } from "@/types";
 import { logActivity } from "@/lib/audit";
+import { ARCHIVE_CODE_CONFLICT, isArchiveCodeConflict } from "@/lib/archive-code";
 import {
   escapeCsvField,
   isDocumentComplete,
@@ -369,6 +371,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   try {
     const user = await getSession();
     if (!user) {
@@ -465,18 +469,6 @@ export async function POST(request: Request) {
     if (!kodeCheck.valid) {
       return NextResponse.json(
         { error: kodeCheck.message },
-        { status: 400 }
-      );
-    }
-
-    // Pastikan kode arsip unik
-    const duplicateKode = await queryOne(
-      "SELECT id FROM project_data WHERE kode_arsip = $1",
-      [finalKodeArsip]
-    );
-    if (duplicateKode) {
-      return NextResponse.json(
-        { error: `Kode arsip '${finalKodeArsip}' sudah terdaftar dalam sistem.` },
         { status: 400 }
       );
     }
@@ -630,6 +622,9 @@ export async function POST(request: Request) {
   } catch (error) {
     if ((error as { code?: string }).code === "P0002") {
       return NextResponse.json({ error: "Lampiran telah dihapus. Unggah kembali berkas tersebut." }, { status: 409 });
+    }
+    if (isArchiveCodeConflict(error)) {
+      return NextResponse.json({ error: ARCHIVE_CODE_CONFLICT }, { status: 409 });
     }
     console.error("Create project error:", error);
     return NextResponse.json(

@@ -92,7 +92,7 @@ try {
     # These documented NSSM values contain paths/settings, never runtime secrets.
     $parametersKey = "HKLM:\SYSTEM\CurrentControlSet\Services\$serviceName\Parameters"
     New-ItemProperty -LiteralPath $parametersKey -Name AppParameters -PropertyType ExpandString -Value $arguments -Force | Out-Null
-    $environment = @('NODE_ENV=production', 'HOSTNAME=127.0.0.1', "PORT=$($config.Port)", "UPLOAD_DIR=$($config.UploadDirectory)", 'ENABLE_DEMO_DOCUMENTS=false')
+    $environment = @('NODE_ENV=production', 'NEXT_TELEMETRY_DISABLED=1', 'HOSTNAME=127.0.0.1', "PORT=$($config.Port)", "UPLOAD_DIR=$($config.UploadDirectory)", "LOG_DIR=$($config.LogDirectory)")
     New-ItemProperty -LiteralPath $parametersKey -Name AppEnvironmentExtra -PropertyType MultiString -Value $environment -Force | Out-Null
     Invoke-Native $nssm @('set', $serviceName, 'AppStdout', (Join-Path $config.LogDirectory 'stdout.log'))
     Invoke-Native $nssm @('set', $serviceName, 'AppStderr', (Join-Path $config.LogDirectory 'stderr.log'))

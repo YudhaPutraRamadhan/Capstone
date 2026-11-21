@@ -1,11 +1,13 @@
 # Deployment dan pemulihan di server kantor
 
+Untuk retensi audit/buku tamu, log dan alert disk/RAM, staging, deployment dengan backup wajib serta rollback, ikuti [runbook operasional](deploy/operations/README.md). Draf retensi tetap preview sampai kebijakan/JRA disetujui. Isi `AUDIT_ARCHIVE_DIR` pada konfigurasi backup jika rotasi audit digunakan agar paket audit dingin ikut diverifikasi dan dipulihkan.
+
 ## 1. Siapkan server dan direktori data
 
 - Pasang PostgreSQL dan klien PostgreSQL pada server internal. Pada cluster baru, jalankan `psql -U postgres -d postgres -f scripts/provision-office-db.sql` sebagai administrator. Skrip meminta kata sandi untuk `dpupkp_owner` dan `dpupkp_app`. Pada cluster yang sudah memiliki role tersebut, verifikasi role dan database secara manual sebelum melanjutkan.
 - Gunakan `dpupkp_owner` pada `MIGRATION_DATABASE_URL` dan entri libpq untuk restore/backup. Gunakan `dpupkp_app` pada `DATABASE_URL` layanan. Role aplikasi tidak memiliki skema, tidak mendapat hak DDL atau TRUNCATE dan hanya mendapat izin tabel serta sequence yang dipakai. Simpan kredensial pemilik di lingkungan operator.
 - Siapkan direktori `UPLOAD_DIR` pada volume persisten di luar paket aplikasi dan di luar `public/`. Beri akun layanan hak baca/tulis. Untuk restore, siapkan direktori induk dan pilih path `UPLOAD_DIR` baru yang belum ada.
-- Buat `SESSION_SECRET` dengan `node -p "require('node:crypto').randomBytes(48).toString('base64url')"`. Tetapkan melalui environment layanan dan simpan di penyimpanan secret. Startup memerlukan nilai minimal 32 karakter. Mengganti secret mewajibkan pengguna masuk ulang. Tetapkan `ENABLE_DEMO_DOCUMENTS=false`.
+- Buat `SESSION_SECRET` dengan `node -p "require('node:crypto').randomBytes(48).toString('base64url')"`. Tetapkan melalui environment layanan dan simpan di penyimpanan secret. Startup memerlukan nilai minimal 32 karakter. Mengganti secret mewajibkan pengguna masuk ulang.
 - Gunakan URL PostgreSQL internal dengan `sslmode=verify-full` dan hostname yang cocok dengan sertifikat. Jika memakai CA privat, cantumkan `sslrootcert` dengan path absolut yang di-URL-encode. Untuk PostgreSQL di mesin yang sama, `sslmode=disable` bisa digunakan melalui loopback.
 
 ## 2. Pindahkan data dari Supabase ke PostgreSQL internal
@@ -41,6 +43,12 @@ Tambahkan `sslrootcert` pada entri service yang memakai CA privat. Alat backup m
 Paket ini membawa tabel aplikasi dan berkas disk. Periksa secara terpisah jika instalasi sumber pernah menyimpan lampiran di layanan eksternal. Jangan gunakan skrip seed demo untuk migrasi database operasional.
 
 ## 3. Build dan jalankan paket
+
+Sebelum menjalankan rilis yang memakai rate limit PostgreSQL, jalankan `npm run db:migrate` sebagai pemilik skema. Migrasi `005-archive-auth-security.sql` menambahkan tabel `auth_rate_limits` dan unique index kode arsip yang mengabaikan perbedaan huruf besar/kecil serta spasi luar. Jika kode lama bertabrakan setelah normalisasi, migrasi berhenti tanpa mengubah identitas arsip. Operator perlu memeriksa dan menyelesaikan kode duplikat bersama penanggung jawab arsip, lalu mengulang migrasi. Jangan mengubah isi migrasi yang sudah diterapkan. Data rate limit ikut dump/restore dan pemeriksaan jumlah baris backup; snapshot sebelum tabel ini ada tetap didukung.
+
+Tetapkan `APP_ORIGIN` ke origin HTTPS kanonis, misalnya `https://arsip.dpupkp.local`, tanpa path dan sesuai DNS/sertifikat sebenarnya. Seluruh POST/PUT/PATCH/DELETE, termasuk login, logout, unggahan dan formulir publik, memerlukan Origin yang sama atau Referer yang sesuai jika Origin tidak tersedia. Klien skrip perlu mengirim header tersebut. Origin `null`, lintas origin, atau request tanpa keduanya ditolak 403. Jika `APP_ORIGIN` kosong, pemeriksaan memakai Host dan protokol yang dipertahankan proxy; karena itu tetap gunakan proxy yang memvalidasi Host dan mengganti header protokol, serta bind Node ke loopback. `X-Forwarded-Host` tidak menjadi dasar izin CSRF.
+
+Header CSP halaman memakai nonce skrip per request, dengan rendering dinamis dan respons tanpa cache. Kebijakan produksi melarang skrip inline tanpa nonce serta eval; gaya inline tetap diizinkan untuk grafik/progress React. Halaman juga mengirim X-Frame-Options, Referrer-Policy dan nosniff. Konfigurasi development mengizinkan eval dan koneksi WebSocket untuk tooling Next.js. Pertahankan header CSP aplikasi pada reverse proxy; jangan menambahkan kebijakan CSP kedua yang memblokir nonce aplikasi. Endpoint dokumen mempertahankan CSP sandbox-nya.
 
 Jalankan `npm ci` di mesin build ketika dependensi tersedia, lalu `npm run build`. Font sudah ada di repo. Salin seluruh isi `.next/standalone` ke server dengan OS dan arsitektur yang cocok. Atur `HOSTNAME=127.0.0.1`, `PORT=3000`, `SESSION_SECRET`, dan environment layanan lainnya. Jalankan `node server.js` dengan Node.js 22 dari direktori paket. `npm run start` tersedia bila menjalankan dari checkout.
 

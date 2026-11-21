@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { access } from "node:fs/promises";
 import { basename, join } from "node:path";
 import ExcelJS from "exceljs";
-import { cookieFrom, loginFixture } from "./test-auth-helpers.mjs";
+import { cookieFrom, loginFixture, apiFetch as fetch } from "./test-auth-helpers.mjs";
 
 const base = process.env.BASE_URL || "http://localhost:3000";
 const directory = process.env.UPLOAD_DIR;

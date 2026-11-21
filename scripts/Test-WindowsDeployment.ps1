@@ -10,6 +10,11 @@ foreach ($script in @('Install-AppService.ps1', 'Install-IisProxy.ps1')) {
     $null = [Management.Automation.Language.Parser]::ParseFile((Join-Path $deploy $script), [ref]$tokens, [ref]$parseErrors)
     if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
 }
+foreach ($script in @('Install-OperationsTask.ps1','Invoke-Release.ps1')) {
+    $tokens = $null; $parseErrors = $null
+    $null = [Management.Automation.Language.Parser]::ParseFile((Join-Path $root "deploy\operations\$script"), [ref]$tokens, [ref]$parseErrors)
+    if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
+}
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('dpupkp-proxy-test-' + [guid]::NewGuid().ToString('N'))
 $temp = [IO.Path]::GetFullPath($temp)
 New-Item -ItemType Directory -Path $temp | Out-Null
@@ -72,6 +77,21 @@ try {
     & (Join-Path $deploy 'Install-AppService.ps1') -ConfigPath $servicePath -WhatIf
     Assert-True (-not (Get-Service -Name $service.ServiceName -ErrorAction SilentlyContinue)) 'WhatIf registered a service.'
     Assert-True (-not (Test-Path -LiteralPath $service.LogDirectory)) 'WhatIf created service logs.'
+    $opsConfig = Join-Path $temp 'ops.json'
+    '{}' | Set-Content -LiteralPath $opsConfig -Encoding UTF8
+    $envFile = Join-Path $temp 'maintenance.env'
+    'RETENTION_DATABASE_URL=fixture' | Set-Content -LiteralPath $envFile -Encoding UTF8
+    foreach ($kind in @('Retention','Monitor')) {
+        $taskXml = Join-Path $temp "$kind.xml"
+        & (Join-Path $root 'deploy\operations\Install-OperationsTask.ps1') -Kind $kind -ConfigPath $opsConfig -EnvFile $envFile -NodePath $service.NodePath -ExportXmlPath $taskXml
+        [xml]$definition = Get-Content -LiteralPath $taskXml -Raw
+        Assert-True ($definition.Task.Settings.MultipleInstancesPolicy -eq 'IgnoreNew') 'Operations job must not overlap.'
+        Assert-True ($definition.Task.Principals.Principal.RunLevel -eq 'LeastPrivilege') 'Operations job must not elevate.'
+        Assert-True (-not (Get-ScheduledTask -TaskName "DPUPKP-$kind" -ErrorAction SilentlyContinue)) 'Export unexpectedly registered a task.'
+    }
+    $beforePlan = @(Get-ChildItem -LiteralPath $temp).Count
+    & (Join-Path $root 'deploy\operations\Invoke-Release.ps1') -ReleaseDirectory (Join-Path $temp 'release') -ExpectedManifestSha256 ('a' * 64) -Environment staging -RuntimeEnvFile $service.EnvFile -MigrationEnvFile $envFile -BackupConfig $opsConfig -HealthOrigin 'https://arsip-staging.dpupkp.local' -StateDirectory (Join-Path $temp 'state') -SchemaCompatibilityReviewed -ServiceName DPUPKP-Staging-Archive -NodePath $service.NodePath -NssmPath $service.NssmPath -WhatIf
+    Assert-True (@(Get-ChildItem -LiteralPath $temp).Count -eq $beforePlan) 'Release WhatIf changed files.'
     Write-Output '[PASS] PowerShell parsing, IIS rendering, firewall range boundaries, unsafe subnet rejection, and side-effect-free WhatIf.'
 } finally {
     $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'

@@ -85,6 +85,13 @@ $profiles = Get-NetFirewallProfile -PolicyStore ActiveStore
 if ($profiles | Where-Object { -not $_.Enabled }) { throw 'Aktifkan Windows Firewall seluruh profil terlebih dahulu sesuai kebijakan kantor.' }
 if ($profiles | Where-Object { $_.AllowLocalFirewallRules -eq 'False' }) { throw 'GPO menolak rule firewall lokal; minta administrator menerapkan rule melalui kebijakan kantor.' }
 if ((Test-Path "IIS:\Sites\$($config.SiteName)") -or (Test-Path "IIS:\AppPools\$($config.SiteName)")) { throw 'Site/app pool sudah ada; pemasang tidak menimpanya.' }
+foreach ($site in @(Get-Website | Where-Object Name -Like 'DPUPKP-*')) {
+    foreach ($binding in $site.Bindings.Collection) {
+        if ($binding.bindingInformation -like "$($config.ListenAddress):80:*" -or $binding.bindingInformation -like "$($config.ListenAddress):443:*") {
+            throw 'Site DPUPKP lain memakai IP ini. Staging harus memakai IP/VM terpisah agar firewall tidak mengganggu produksi.'
+        }
+    }
+}
 if (Test-Path -LiteralPath $config.ProxyRoot) { throw 'ProxyRoot harus folder baru khusus web.config, terpisah dari aplikasi/data.' }
 $certificate = Get-Item "Cert:\LocalMachine\My\$thumbprint"
 if (-not $certificate.HasPrivateKey -or $certificate.NotAfter -le (Get-Date) -or $certificate.NotBefore -gt (Get-Date)) { throw 'Sertifikat belum valid, kedaluwarsa atau tidak memiliki private key.' }
@@ -124,6 +131,7 @@ try {
     }
     # Both IIS and its app pool are managed by Windows services on boot.
     Set-ItemProperty "IIS:\Sites\$($config.SiteName)" -Name serverAutoStart -Value $true
+    Set-ItemProperty "IIS:\Sites\$($config.SiteName)" -Name logFile.logExtFileFlags -Value 'Date,Time,Method,UriStem,HttpStatus,HttpSubStatus,Win32Status,TimeTaken'
     Set-Service -Name W3SVC -StartupType Automatic
     Start-Service -Name W3SVC
     Start-Website -Name $config.SiteName

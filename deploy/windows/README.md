@@ -4,6 +4,8 @@ Alur akses: **PC staf → DNS internal → HTTPS IIS:443 → ARR → Node 127.0.
 
 Paket ini menyiapkan pemasangan di PC kantor. Jalankan pemasang pada PC server yang sebenarnya setelah IP, subnet, DNS dan sertifikat ditentukan. Pemasang tidak dijalankan pada laptop pengembangan.
 
+Sesudah pemasangan dasar, gunakan [runbook operasional](../operations/README.md) untuk retensi, rotasi log, monitoring host dan rilis melalui staging. Rilis berikutnya memakai paket immutable serta `Invoke-Release.ps1` dengan backup pra-deploy wajib, verifikasi checksum dan smoke test.
+
 ## Prasyarat dan alamat kantor
 
 1. Gunakan Windows yang masih mendapat pembaruan keamanan dan mendukung IIS 10. Aktifkan IIS, Management Console, Request Filtering dan HTTP Logging melalui Windows Features/Server Manager. Pasang **URL Rewrite 2** dan **Application Request Routing 3** dari Microsoft. Salin installer resmi ke server untuk pemasangan offline.
@@ -14,9 +16,9 @@ Paket ini menyiapkan pemasangan di PC kantor. Jalankan pemasang pada PC server y
 
 ## 1. Pasang layanan Node dengan NSSM
 
-Salin **isi** `.next/standalone` hasil build Windows ke `C:\DPUPKP\app`. Harus ada `server.js`, `next-server.js`, `session-secret.cjs`, `node_modules`, `.next` dan `public`.
+Salin **isi** `.next/standalone` hasil build Windows ke `C:\DPUPKP\app`. Harus ada `server.js`, `next-server.js`, `session-secret.cjs`, `structured-log.cjs`, `node_modules`, `.next` dan `public`. Untuk deployment kandidat rilis, gunakan paket bermanifest pada runbook rilis.
 
-Salin [service.example.json](service.example.json) ke `C:\ProgramData\DPUPKP\service.json` dan sesuaikan semua path. Salin [runtime.env.example](runtime.env.example) ke `C:\ProgramData\DPUPKP\runtime.env`, lalu isi `DATABASE_URL` menggunakan role **dpupkp_app**, `SESSION_SECRET` acak minimal 32 karakter, dan pengaturan ClamAV. Untuk URL/nilai yang berisi `#`, gunakan tanda kutip sesuai format env Node. Jangan menaruh kredensial pemilik DB/migrasi di file runtime.
+Salin [service.example.json](service.example.json) ke `C:\ProgramData\DPUPKP\service.json` dan sesuaikan semua path. Salin [runtime.env.example](runtime.env.example) ke `C:\ProgramData\DPUPKP\runtime.env`, lalu isi `DATABASE_URL` menggunakan role **dpupkp_app**, `SESSION_SECRET` acak minimal 32 karakter, `APP_ORIGIN` sesuai origin HTTPS hostname IIS, dan pengaturan ClamAV. Untuk URL/nilai yang berisi `#`, gunakan tanda kutip sesuai format env Node. Jangan menaruh kredensial pemilik DB/migrasi di file runtime.
 
 Simpan secret hanya pada server. Batasi ACL folder konfigurasi ke administrator sebelum menulis secret. Pemasang memberikan akses baca file runtime hanya ke Administrators, SYSTEM dan SID layanan. Akun backup terpisah tetap memerlukan akses ke konfigurasi libpq miliknya.
 
@@ -31,7 +33,7 @@ Invoke-RestMethod http://127.0.0.1:3000/api/health
 
 Layanan memakai akun Windows **LocalService**, bukan administrator/LocalSystem. SID per layanan `NT SERVICE\DPUPKP-Archive` memperoleh baca/eksekusi paket serta baca secret. Hanya folder cache, log, dan upload yang diberi hak Modify. Pada folder data yang sudah ada, pemasang mempertahankan izin akun backup; operator perlu meninjau ACL data agar pengguna biasa tidak mendapat hak tulis. Jangan memberi LocalService hak ke seluruh drive. Jika sertifikat CA PostgreSQL ada dalam file, beri SID layanan hak baca file itu.
 
-NSSM memaksa `HOSTNAME=127.0.0.1`, `NODE_ENV=production`, `ENABLE_DEMO_DOCUMENTS=false`, port dan lokasi upload dari konfigurasi. `node --env-file` membaca secret tanpa menaruhnya pada command line atau registry NSSM. Startup memvalidasi `SESSION_SECRET` sebelum membuka listener. `npm run start` dari checkout juga memakai loopback secara default; layanan memakai `node server.js` paket standalone.
+NSSM memaksa `HOSTNAME=127.0.0.1`, `NODE_ENV=production`, port dan lokasi upload dari konfigurasi. `node --env-file` membaca secret tanpa menaruhnya pada command line atau registry NSSM. Startup memvalidasi `SESSION_SECRET` sebelum membuka listener. `npm run start` dari checkout juga memakai loopback secara default; layanan memakai `node server.js` paket standalone.
 
 Startup memakai **Automatic (Delayed Start)**. NSSM memulai ulang proses Node yang berhenti setelah jeda 5 detik. Windows Service Control Manager juga mencoba ulang jika wrapper layanan gagal. Gangguan DB membuat health gagal tanpa memicu restart berulang pada Node. Pemulihan DB diperiksa pada probe berikutnya.
 
@@ -42,7 +44,7 @@ C:\Tools\nssm\win64\nssm.exe set DPUPKP-Archive Start SERVICE_DELAYED_AUTO_START
 Start-Service DPUPKP-Archive
 ```
 
-Pemasang menolak menimpa layanan yang sudah ada. Untuk update aplikasi: ambil backup, hentikan layanan, salin paket rilis baru ke lokasi aplikasi, kembalikan ACL baca paket/hak Modify cache seperti instalasi awal, mulai layanan dan periksa health. Simpan paket rilis sebelumnya untuk rollback. Data upload dan runtime.env tetap berada di luar paket.
+Pemasang menolak menimpa layanan yang sudah ada. Untuk update aplikasi: ambil backup, hentikan layanan, terapkan migrasi skema dari checkout operator, salin paket rilis baru ke lokasi aplikasi, kembalikan ACL baca paket/hak Modify cache seperti instalasi awal, mulai layanan dan periksa health. Simpan paket rilis sebelumnya untuk rollback; rollback setelah perubahan skema perlu ditinjau terhadap kompatibilitas migrasi. Data upload dan runtime.env tetap berada di luar paket.
 
 ## 2. Pasang reverse proxy IIS dan firewall
 
@@ -93,6 +95,7 @@ Sebelum membuka layanan untuk staf, catat hasil berikut:
 3. Hentikan PostgreSQL **di lingkungan uji**: health berubah 503. Mulai DB kembali: health pulih 200 tanpa restart aplikasi. Jangan melakukan uji outage pada DB operasional.
 4. Hentikan proses Node anak pada lingkungan uji: NSSM membuat PID baru dan health pulih. Reboot PC uji: IIS dan Node aktif kembali tanpa login interaktif. Periksa Event Viewer dan log NSSM.
 5. Uji login, unggah dan unduh file besar dari PC staf melalui IIS, kecocokan checksum, batas ukuran, durasi dan RAM. Uji backup terjadwal menggunakan akun backup terpisah sesudah ACL layanan diterapkan.
+6. Periksa CSP/nonce, X-Frame-Options dan Referrer-Policy pada halaman HTTPS. Login/formulir/unggahan dari hostname kanonis harus berhasil; request mutasi tanpa Origin/Referer atau dengan origin lain harus ditolak 403. Jangan menambahkan CSP statis dari IIS yang menimpa nonce aplikasi. Rate limit login memakai PostgreSQL dan tidak hilang ketika layanan direstart.
 
 Uji otomatis kode health dan integrasi aplikasi: `npm run build`, jalankan aplikasi dengan PostgreSQL fixture loopback, lalu `npm test`. `test:health` mencakup DB tidak merespons, respons 503 tanpa informasi sensitif, DB pulih/terputus/pulih pada proses sama, HEAD, cookie palsu, dan larangan cache. Pratinjau konfigurasi Windows diuji dengan `powershell -NoProfile -File scripts/Test-WindowsDeployment.ps1`. Pengujian pratinjau tidak memasang layanan, rule firewall atau fitur IIS.
 

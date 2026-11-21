@@ -559,23 +559,7 @@ function DashboardPageContent() {
                 Tren Distribusi Kunjungan per Bulan (12 Bulan Berjalan):
               </span>
               <div className="grid grid-cols-6 sm:grid-cols-12 gap-2 pt-2">
-                {(stats?.tren_kunjungan_tahunan && stats.tren_kunjungan_tahunan.length > 0
-                  ? stats.tren_kunjungan_tahunan
-                  : [
-                      { month_label: "Nov 25", total_akses: 35, unique_visitors: 29 },
-                      { month_label: "Des 25", total_akses: 35, unique_visitors: 29 },
-                      { month_label: "Jan 26", total_akses: 35, unique_visitors: 29 },
-                      { month_label: "Feb 26", total_akses: 35, unique_visitors: 29 },
-                      { month_label: "Mar 26", total_akses: 35, unique_visitors: 29 },
-                      { month_label: "Apr 26", total_akses: 35, unique_visitors: 29 },
-                      { month_label: "Mei 26", total_akses: 35, unique_visitors: 29 },
-                      { month_label: "Jun 26", total_akses: 35, unique_visitors: 29 },
-                      { month_label: "Jul 26", total_akses: 35, unique_visitors: 29 },
-                      { month_label: "Agu 26", total_akses: 35, unique_visitors: 29 },
-                      { month_label: "Sep 26", total_akses: 35, unique_visitors: 29 },
-                      { month_label: "Okt 26", total_akses: 42, unique_visitors: 34 },
-                    ]
-                ).slice(-12).map((item, idx) => {
+                {(stats?.tren_kunjungan_tahunan || []).slice(-12).map((item, idx) => {
                   const maxHits = 50;
                   const pct = Math.min(100, Math.max(15, Math.round((item.total_akses / maxHits) * 100)));
                   return (
@@ -584,7 +568,7 @@ function DashboardPageContent() {
                         <div
                           className="w-full bg-[#0064e0] rounded-lg transition-all duration-500 group-hover:bg-[#0457cb]"
                           style={{ height: `${pct}%` }}
-                          title={`${item.month_label}: ${item.total_akses} kunjungan (${item.unique_visitors} unik)`}
+                          title={`${item.month_label}: ${item.total_akses} kunjungan`}
                         />
                       </div>
                       <span className="font-mono text-[10px] font-bold text-[#0a1317]">{item.total_akses}</span>

@@ -93,11 +93,11 @@ export interface DashboardStats {
   arsip_per_tahun: { tahun: number; count: number }[];
   status_dokumen: { status: string; count: number }[];
   total_kunjungan_tahunan?: number;
-  pengunjung_unik_tahunan?: number;
+  pengunjung_unik_tahunan?: number | null;
   tren_kunjungan_tahunan?: {
     month_label: string;
     total_akses: number;
-    unique_visitors: number;
+    unique_visitors: number | null;
   }[];
 }
 

@@ -37,7 +37,8 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
     const action = searchParams.get("action");
-    const limit = Math.min(parseInt(searchParams.get("limit") || "50", 10), 100);
+    const requestedLimit = Number(searchParams.get("limit") || 50);
+    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : 50;
 
     const conditions: string[] = [];
     const params: unknown[] = [];
@@ -67,7 +68,7 @@ export async function GET(request: Request) {
       SELECT *
       FROM activity_logs
       ${whereClause}
-      ORDER BY created_at DESC
+      ORDER BY created_at DESC, id DESC
       LIMIT $${paramIdx}
       `,
       [...params, limit]

@@ -1,10 +1,10 @@
+import { checkMutationOrigin } from "@/lib/csrf";
 import { NextResponse } from "next/server";
 import { queryOne } from "@/lib/db";
 import { createSessionCookie } from "@/lib/auth";
 import { isRetiredDemoPassword, verifyPassword } from "@/lib/password";
 import {
-  getBlockRemainingMs,
-  registerFailedLogin,
+  beginLoginAttempt,
   resetLoginAttempts,
 } from "@/lib/rateLimit";
 import type { SessionUser } from "@/types";
@@ -21,6 +21,8 @@ function buildRateLimitKey(username: string, ip: string | null): string {
 }
 
 export async function POST(request: Request) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   try {
     const body = await request.json();
     const { username, password } = body;
@@ -44,15 +46,15 @@ export async function POST(request: Request) {
     }
     const rateLimitKey = buildRateLimitKey(lookupUsername, ip);
 
-    // 1. Cek apakah percobaan saat ini sedang diblokir.
-    const blockRemaining = getBlockRemainingMs(rateLimitKey);
-    if (blockRemaining > 0) {
-      const seconds = Math.ceil(blockRemaining / 1000);
+    // Reserve atomically before bcrypt so concurrent attempts share the limit.
+    const attempt = await beginLoginAttempt(rateLimitKey);
+    if (!attempt.allowed) {
+      const seconds = Math.ceil(attempt.retryAfterMs / 1000);
       return NextResponse.json(
         {
           error: `Terlalu banyak percobaan login. Silakan coba lagi dalam ${seconds} detik.`,
         },
-        { status: 429 }
+        { status: 429, headers: { "Retry-After": String(seconds) } }
       );
     }
 
@@ -80,18 +82,17 @@ export async function POST(request: Request) {
 
     // 2. Verifikasi kata sandi sebagai hash bcrypt.
     if (!user || isRetiredDemoPassword(password) || !(await verifyPassword(password, user.password))) {
-      const delay = registerFailedLogin(rateLimitKey);
       return NextResponse.json(
         {
           error: "Username atau password salah",
-          ...(delay > 0 ? { retryAfterMs: delay } : {}),
+          ...(attempt.retryAfterMs > 0 ? { retryAfterMs: attempt.retryAfterMs } : {}),
         },
         { status: 401 }
       );
     }
 
     // 3. Login berhasil — bersihkan riwayat kegagalan.
-    resetLoginAttempts(rateLimitKey);
+    await resetLoginAttempts(rateLimitKey, attempt.token);
 
     const sessionUser: SessionUser = {
       id: user.id,

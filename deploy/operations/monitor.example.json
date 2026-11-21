@@ -1,0 +1,5 @@
+{
+  "HEALTH_URL": "https://arsip.dpupkp.local/api/health",
+  "LOG_DIR": "C:\\ProgramData\\DPUPKP\\logs\\monitor",
+  "DISKS": []
+}

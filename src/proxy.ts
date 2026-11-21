@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
+import { randomBytes } from "node:crypto";
+import { pageCsp } from "@/lib/security-headers";
 
 /**
  * Proxy (pengganti `middleware` pada Next.js 16).
@@ -29,6 +31,17 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const nonce = randomBytes(18).toString("base64");
+  const csp = pageCsp(nonce, process.env.NODE_ENV === "development");
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+  const withCsp = (response: NextResponse) => {
+    response.headers.set("Content-Security-Policy", csp);
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+    return response;
+  };
+
   // Verifikasi tanda tangan token, bukan hanya keberadaan cookie.
   const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME);
   const session = verifySessionToken(sessionCookie?.value);
@@ -38,14 +51,14 @@ export function proxy(request: NextRequest) {
     if (sessionCookie?.value) {
       redirectUrl.searchParams.set("expired", "1");
     }
-    return NextResponse.redirect(redirectUrl);
+    return withCsp(NextResponse.redirect(redirectUrl));
   }
 
   if (session?.must_change_password && pathname !== "/ganti-password" && !PUBLIC_EXACT.has(pathname)) {
-    return NextResponse.redirect(new URL("/ganti-password", request.url));
+    return withCsp(NextResponse.redirect(new URL("/ganti-password", request.url)));
   }
 
-  return NextResponse.next();
+  return withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
 }
 
 export const config = {

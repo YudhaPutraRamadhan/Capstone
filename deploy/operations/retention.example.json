@@ -1,0 +1,15 @@
+{
+  "MODE": "preview",
+  "APPROVAL_REFERENCE": "",
+  "PAUSED": false,
+  "AUDIT_HOT_DAYS": 180,
+  "GUEST_PII_DAYS": 90,
+  "TECHNICAL_PII_DAYS": 30,
+  "ARCHIVE_RETAIN_DAYS": 1825,
+  "PURGE_ARCHIVES": false,
+  "BATCH_SIZE": 500,
+  "MAX_BATCHES": 20,
+  "ARCHIVE_DIR": "",
+  "UPLOAD_DIR": "C:\\ProgramData\\DPUPKP\\uploads",
+  "LOG_DIR": "C:\\ProgramData\\DPUPKP\\logs\\retention"
+}

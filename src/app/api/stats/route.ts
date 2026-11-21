@@ -100,7 +100,7 @@ export async function GET() {
 
     // 7. Statistik Akses Portal 1 Tahun
     const trafficRow = await queryOne<{ total: string | number; unique_ip: string | number }>(
-      `SELECT COUNT(*) as total, COUNT(DISTINCT no_telp) as unique_ip
+      `SELECT COUNT(*) as total, NULL::bigint as unique_ip
        FROM guest_books
        WHERE created_at >= NOW() - INTERVAL '1 year'`
     );
@@ -115,7 +115,7 @@ export async function GET() {
          TO_CHAR(created_at, 'YYYY-MM') as month_key,
          TO_CHAR(created_at, 'Mon YYYY') as month_label,
          COUNT(*) as total_akses,
-         COUNT(DISTINCT no_telp) as unique_visitors
+         NULL::bigint as unique_visitors
        FROM guest_books
        WHERE created_at >= NOW() - INTERVAL '1 year'
        GROUP BY month_key, month_label
@@ -141,11 +141,11 @@ export async function GET() {
         { status: "Belum Lengkap", count: belumLengkapCount },
       ],
       total_kunjungan_tahunan: Number(trafficRow?.total || 0),
-      pengunjung_unik_tahunan: Number(trafficRow?.unique_ip || 0),
+      pengunjung_unik_tahunan: null,
       tren_kunjungan_tahunan: monthlyTraffic.map((m) => ({
         month_label: m.month_label,
         total_akses: Number(m.total_akses),
-        unique_visitors: Number(m.unique_visitors),
+        unique_visitors: null,
       })),
     };
 

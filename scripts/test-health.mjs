@@ -69,7 +69,7 @@ async function launch(databaseUrl) {
     env: {
       ...process.env, NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: String(port),
       DATABASE_URL: databaseUrl, SESSION_SECRET: randomBytes(48).toString("base64url"),
-      UPLOAD_DIR: directory, ENABLE_DEMO_DOCUMENTS: "false",
+      UPLOAD_DIR: directory,
     },
   });
   child.on("error", () => {});

@@ -7,7 +7,6 @@ import {
   Search,
   Download,
   Calendar,
-  Phone,
   MapPin,
   Clock,
   Loader2,
@@ -374,8 +373,7 @@ export default function BukuTamuDashboardPage() {
                 <tr className="border-b border-[#dee3e9] bg-[#f8fafc] text-[11px] font-extrabold uppercase tracking-wider text-[#5d6c7b]">
                   <th className="px-4 py-3.5 whitespace-nowrap">Waktu Akses</th>
                   <th className="px-4 py-3.5 whitespace-nowrap">Nama Pengunjung</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">Kontak (Telepon / WA)</th>
-                  <th className="px-4 py-3.5 min-w-[200px]">Alamat / Domisili / Instansi</th>
+                  <th className="px-4 py-3.5 min-w-[200px]">Wilayah Domisili</th>
                   <th className="px-4 py-3.5 min-w-[200px]">Keperluan Akses</th>
                 </tr>
               </thead>
@@ -395,20 +393,6 @@ export default function BukuTamuDashboardPage() {
                         </span>
                         {entry.nama}
                       </span>
-                    </td>
-
-                    {/* Kontak */}
-                    <td className="px-4 py-3.5 whitespace-nowrap font-mono">
-                      <a
-                        href={`https://wa.me/${entry.no_telp.replace(/\D/g, "")}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 font-bold text-[#0064e0] hover:underline"
-                        title="Hubungi via WhatsApp"
-                      >
-                        <Phone className="h-3 w-3" />
-                        <span>{entry.no_telp}</span>
-                      </a>
                     </td>
 
                     {/* Alamat */}

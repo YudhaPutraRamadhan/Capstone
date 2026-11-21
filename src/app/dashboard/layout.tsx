@@ -201,6 +201,8 @@ function DashboardLayoutContent({
             icon: History,
             active: pathname.startsWith("/dashboard/log-aktivitas"),
           },
+          { name: "Status Operasional", href: "/dashboard/operasional", icon: History,
+            active: pathname.startsWith("/dashboard/operasional") },
           {
             name: "Buku Tamu",
             href: "/dashboard/buku-tamu",

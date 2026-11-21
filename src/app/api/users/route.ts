@@ -1,3 +1,4 @@
+import { checkMutationOrigin } from "@/lib/csrf";
 import { NextResponse } from "next/server";
 import { queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
@@ -40,6 +41,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   try {
     const currentUser = await getSession();
     if (!currentUser) {
@@ -194,6 +197,8 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   try {
     const currentUser = await getSession();
     if (!currentUser) {

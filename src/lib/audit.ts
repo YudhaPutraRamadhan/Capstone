@@ -1,4 +1,5 @@
 import { execute } from "@/lib/db";
+import { logEvent } from "@/lib/structured-log.cjs";
 
 export interface LogActivityParams {
   userId?: number | null;
@@ -61,6 +62,6 @@ export async function logActivity(params: LogActivityParams): Promise<void> {
     await execute(text, values);
   } catch (err) {
     // Non-blocking error logging
-    console.error("[Audit Trail Error] Gagal mencatat log aktivitas:", err);
+    logEvent("error", "audit_write_failed", { errorCode: (err as { code?: string }).code || "UNKNOWN" });
   }
 }

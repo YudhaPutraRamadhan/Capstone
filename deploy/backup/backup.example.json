@@ -3,6 +3,7 @@
   "NODE_PATH": "C:\\Program Files\\nodejs\\node.exe",
   "UPLOAD_DIR": "D:\\DPUPKP\\uploads",
   "BACKUP_DIR": "",
+  "AUDIT_ARCHIVE_DIR": "",
   "DATABASE_VOLUME_PATH": "C:\\",
   "PG_BIN": "C:\\Program Files\\PostgreSQL\\17\\bin",
   "PGSERVICE": "dpupkp_internal",
