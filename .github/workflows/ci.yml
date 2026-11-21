@@ -95,7 +95,8 @@ jobs:
           echo "::add-mask::$SEED_PASSWORDS_JSON"
           echo "SESSION_SECRET=$SESSION_SECRET" >> "$GITHUB_ENV"
           echo "SEED_PASSWORDS_JSON=$SEED_PASSWORDS_JSON" >> "$GITHUB_ENV"
-          echo "UPLOAD_DIR=$RUNNER_TEMP/dpupkp-test-uploads" >> "$GITHUB_ENV"
+          export UPLOAD_DIR="$RUNNER_TEMP/dpupkp-test-uploads"
+          echo "UPLOAD_DIR=$UPLOAD_DIR" >> "$GITHUB_ENV"
           psql "$MIGRATION_DATABASE_URL" --set=ON_ERROR_STOP=1 --command "CREATE ROLE dpupkp_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'app-ci-password'"
           psql "$MIGRATION_DATABASE_URL" --set=ON_ERROR_STOP=1 --command "CREATE ROLE dpupkp_retention LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD 'retention-ci-password'"
           npm run db:migrate
