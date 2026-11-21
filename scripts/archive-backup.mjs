@@ -12,6 +12,8 @@ const tables = [
   "roles", "divisions", "users", "project_data", "feedbacks",
   "site_access_logs", "guest_books", "activity_logs",
 ];
+const optionalTables = ["schema_migrations", "archive_file_cleanup", "auth_rate_limits", "audit_archive_receipts"];
+const auditName = /^audit-\d{13}-[a-f0-9-]{36}$/;
 const dumpName = "database.dump";
 const uploadsName = "uploads";
 const safeFilename = /^[a-zA-Z0-9._-]+$/;
@@ -75,6 +77,9 @@ export async function backup({ retention = false } = {}) {
     const snapshot = await session.query("SELECT pg_export_snapshot()");
     const createdAt = new Date().toISOString();
     const countTables = managed ? [...tables, "schema_migrations", "archive_file_cleanup"] : tables;
+    for (const name of ["auth_rate_limits", "audit_archive_receipts"]) {
+      if (managed && await session.query(`SELECT to_regclass('public.${name}') IS NOT NULL`) === "t") countTables.push(name);
+    }
     const rowCounts = JSON.parse(await session.query(countsSql(countTables)));
     const retired = managed
       ? new Set(JSON.parse(await session.query("SELECT coalesce(json_agg(lower(filename)), '[]'::json) FROM public.archive_file_cleanup WHERE retired_at IS NOT NULL")))
@@ -100,7 +105,30 @@ export async function backup({ retention = false } = {}) {
       await copyFile(join(uploads, name), target);
       attachments.push({ name, sha256: await sha256(target) });
     }
-    const manifest = { version: 2, createdAt, rowCounts, dumpSha256: await sha256(dump), attachments };
+    const auditArchives = [];
+    const receipts = countTables.includes("audit_archive_receipts") ? JSON.parse(await session.query(
+      "SELECT coalesce(json_agg(json_build_object('folder', folder, 'sha256', sha256)), '[]'::json) FROM audit_archive_receipts WHERE purged_at IS NULL AND purge_started_at IS NULL")) : [];
+    if (receipts.length) {
+      const auditRoot = await realpath(getPath("AUDIT_ARCHIVE_DIR"));
+      if (isWithin(destination, auditRoot) || isWithin(auditRoot, destination)) throw new Error("Tujuan backup harus terpisah dari arsip audit sumber.");
+      for (const receipt of receipts) {
+        if (!auditName.test(receipt.folder)) throw new Error("Nama arsip audit tidak valid.");
+        const folder = join(auditRoot, receipt.folder);
+        if ((await lstat(folder)).isSymbolicLink() || dirname(await realpath(folder)) !== auditRoot) throw new Error("Path arsip audit tidak aman.");
+        const target = join(staging, "audit-archives", receipt.folder);
+        await mkdir(target, { recursive: true, mode: 0o700 });
+        const archivedFiles = [];
+        for (const name of ["audit.jsonl.gz", "manifest.json"]) {
+          const original = join(folder, name);
+          if (!(await lstat(original)).isFile() || (await lstat(original)).isSymbolicLink()) throw new Error("Berkas arsip audit tidak aman.");
+          await copyFile(original, join(target, name));
+          archivedFiles.push({ name, sha256: await sha256(join(target, name)) });
+        }
+        if (archivedFiles[0].sha256 !== receipt.sha256) throw new Error("Checksum audit berbeda dari receipt database.");
+        auditArchives.push({ folder: receipt.folder, files: archivedFiles });
+      }
+    }
+    const manifest = { version: 2, createdAt, rowCounts, dumpSha256: await sha256(dump), attachments, auditArchives };
     await writeFile(join(staging, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
     await verify(staging);
     await session.query("ROLLBACK");
@@ -132,7 +160,7 @@ export async function verify(snapshot) {
     !manifest.rowCounts || typeof manifest.rowCounts !== "object" || Array.isArray(manifest.rowCounts) ||
     tables.some((name) => !/^\d+$/.test(manifest.rowCounts[name])) ||
     Object.keys(manifest.rowCounts).some((name) =>
-      ![...tables, "schema_migrations", "archive_file_cleanup"].includes(name) ||
+      ![...tables, ...optionalTables].includes(name) ||
       !/^\d+$/.test(manifest.rowCounts[name]))
   )) throw new Error("Metadata jumlah baris backup tidak valid.");
   const source = join(snapshot, uploadsName);
@@ -145,6 +173,22 @@ export async function verify(snapshot) {
   for (const name of names) {
     if ((await sha256(join(source, name))) !== checksums.get(name)) {
       throw new Error(`Checksum lampiran tidak cocok: ${name}`);
+    }
+  }
+  if (manifest.auditArchives !== undefined && !Array.isArray(manifest.auditArchives)) throw new Error("Manifest arsip audit tidak valid.");
+  const auditArchives = manifest.auditArchives || [];
+  if (auditArchives.length) {
+    const auditRoot = join(snapshot, "audit-archives"); const info = await lstat(auditRoot);
+    if (!info.isDirectory() || info.isSymbolicLink() || (await readdir(auditRoot)).sort().join(",") !== auditArchives.map((item) => item.folder).sort().join(",")) throw new Error("Inventaris arsip audit tidak cocok.");
+  }
+  if (new Set(auditArchives.map((item) => item.folder)).size !== auditArchives.length) throw new Error("Arsip audit ganda.");
+  for (const archive of auditArchives) {
+    if (!auditName.test(archive.folder) || !Array.isArray(archive.files) || archive.files.map((file) => file.name).sort().join(",") !== "audit.jsonl.gz,manifest.json") throw new Error("Manifest arsip audit tidak aman.");
+    const folder = join(snapshot, "audit-archives", archive.folder);
+    if (!(await lstat(folder)).isDirectory() || (await lstat(folder)).isSymbolicLink() || (await readdir(folder)).sort().join(",") !== "audit.jsonl.gz,manifest.json") throw new Error("Folder arsip audit tidak cocok.");
+    for (const file of archive.files) {
+      const path = join(folder, file.name);
+      if (!(await lstat(path)).isFile() || (await lstat(path)).isSymbolicLink() || await sha256(path) !== file.sha256) throw new Error("Checksum arsip audit tidak cocok.");
     }
   }
   const toc = pg("pg_restore", ["--list", dump]);
@@ -162,6 +206,21 @@ export async function restore(snapshot) {
     throw error;
   });
   if (existing) throw new Error("Gunakan UPLOAD_DIR baru yang belum ada untuk pemulihan.");
+  let auditTarget; let auditStaging; let auditMoved = false;
+  if (manifest.auditArchives?.length) {
+    auditTarget = getPath("AUDIT_ARCHIVE_DIR");
+    if (isWithin(uploads, auditTarget) || isWithin(auditTarget, uploads) || isWithin(snapshot, auditTarget)) throw new Error("Direktori restore audit harus terpisah.");
+    await mkdir(dirname(auditTarget), { recursive: true, mode: 0o700 });
+    if (await lstat(auditTarget).catch((error) => { if (error.code === "ENOENT") return null; throw error; })) throw new Error("Gunakan AUDIT_ARCHIVE_DIR baru untuk restore.");
+    auditStaging = await mkdtemp(join(dirname(auditTarget), ".restore-audit-"));
+    for (const archive of manifest.auditArchives) {
+      const target = join(auditStaging, archive.folder); await mkdir(target);
+      for (const file of archive.files) {
+        await copyFile(join(snapshot, "audit-archives", archive.folder, file.name), join(target, file.name));
+        if (await sha256(join(target, file.name)) !== file.sha256) throw new Error("Salinan arsip audit rusak.");
+      }
+    }
+  }
   const databaseState = pg("psql", ["--no-psqlrc", "--tuples-only", "--no-align", "--set=ON_ERROR_STOP=1", "--command",
     "SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace;"]);
   if (databaseState !== "0") throw new Error("Database tujuan harus baru dan skema public harus kosong.");
@@ -177,12 +236,14 @@ export async function restore(snapshot) {
 
   await rename(stagingUploads, uploads);
   try {
+    if (auditTarget) { await rename(auditStaging, auditTarget); auditMoved = true; }
     for (const { name, sha256: expected } of manifest.attachments) {
       if (await sha256(join(uploads, name)) !== expected) throw new Error(`Salinan lampiran rusak: ${name}`);
     }
     pg("pg_restore", ["--dbname", "service=" + process.env.PGSERVICE,
       "--single-transaction", "--exit-on-error", "--no-owner", "--no-privileges", "--use-list", list, dump]);
   } catch (error) {
+    if (auditMoved) await rename(auditTarget, auditStaging);
     await rename(uploads, stagingUploads);
     throw error;
   }
@@ -198,7 +259,7 @@ export async function drill(snapshot) {
   }
   await restore(snapshot);
   const names = Object.keys(manifest.rowCounts);
-  if (names.some((name) => ![...tables, "schema_migrations", "archive_file_cleanup"].includes(name))) {
+  if (names.some((name) => ![...tables, ...optionalTables].includes(name))) {
     throw new Error("Nama tabel manifest tidak valid.");
   }
   const restored = JSON.parse(pg("psql", ["--no-psqlrc", "--tuples-only", "--no-align",

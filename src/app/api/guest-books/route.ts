@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getSession, isSuperAdmin } from "@/lib/auth";
 import { escapeCsvField } from "@/lib/utils";
 import type { GuestBookEntry } from "@/types";
 
@@ -31,6 +31,8 @@ export async function GET(request: Request) {
       );
     }
 
+    if (!isSuperAdmin(user)) return NextResponse.json({ error: "Hanya administrator yang dapat mengakses buku tamu." }, { status: 403 });
+
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
     const pageParam = parseInt(searchParams.get("page") ?? "", 10);
@@ -46,12 +48,11 @@ export async function GET(request: Request) {
       conditions.push(`(
         nama ILIKE $${paramIdx} OR 
         alamat ILIKE $${paramIdx + 1} OR 
-        no_telp ILIKE $${paramIdx + 2} OR 
-        keperluan ILIKE $${paramIdx + 3}
+        keperluan ILIKE $${paramIdx + 2}
       )`);
       const term = `%${search}%`;
-      params.push(term, term, term, term);
-      paramIdx += 4;
+      params.push(term, term, term);
+      paramIdx += 3;
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -68,7 +69,7 @@ export async function GET(request: Request) {
 
     if (isCsvExport || isXlsxExport) {
       const allEntries = await query<GuestBookEntry>(
-        `SELECT id, nama, alamat, no_telp, keperluan, created_at
+        `SELECT id, nama, CASE WHEN alamat IN ('Kota Yogyakarta','Sleman','Bantul','Kulon Progo','Gunungkidul','Luar DIY','Tidak dicatat') THEN alamat ELSE 'Data lama - dibatasi' END AS alamat, '' AS no_telp, CASE WHEN keperluan IN ('Melihat katalog','Informasi proyek','Penelitian','Lainnya') THEN keperluan ELSE NULL END AS keperluan, created_at
          FROM guest_books
          ${whereClause}
          ORDER BY created_at DESC, id DESC
@@ -80,8 +81,7 @@ export async function GET(request: Request) {
         "No",
         "Waktu Akses (WIB)",
         "Nama Pengunjung",
-        "Nomor Telepon",
-        "Alamat / Domisili",
+        "Wilayah Domisili",
         "Keperluan",
       ];
 
@@ -89,7 +89,6 @@ export async function GET(request: Request) {
         idx + 1,
         formatWIB(e.created_at),
         e.nama,
-        e.no_telp,
         e.alamat,
         e.keperluan || "-",
       ]);
@@ -201,7 +200,7 @@ export async function GET(request: Request) {
 
     // 2. Fetch rows
     const entries = await query<GuestBookEntry>(
-      `SELECT id, nama, alamat, no_telp, keperluan, ip_address, created_at
+      `SELECT id, nama, CASE WHEN alamat IN ('Kota Yogyakarta','Sleman','Bantul','Kulon Progo','Gunungkidul','Luar DIY','Tidak dicatat') THEN alamat ELSE 'Data lama - dibatasi' END AS alamat, '' AS no_telp, CASE WHEN keperluan IN ('Melihat katalog','Informasi proyek','Penelitian','Lainnya') THEN keperluan ELSE NULL END AS keperluan, created_at
        FROM guest_books
        ${whereClause}
        ORDER BY created_at DESC, id DESC

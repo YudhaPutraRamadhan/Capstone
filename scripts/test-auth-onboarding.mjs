@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { cookieFrom, loginFixture, postJson } from "./test-auth-helpers.mjs";
+import { cookieFrom, loginFixture, postJson, apiFetch as fetch } from "./test-auth-helpers.mjs";
 
 const base = process.env.BASE_URL || "http://localhost:3000";
 const adminCookie = cookieFrom(await loginFixture(base));

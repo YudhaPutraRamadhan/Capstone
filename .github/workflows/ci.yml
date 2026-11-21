@@ -3,10 +3,40 @@ name: CI
 on:
   push:
     branches: [master]
+    tags: ['v*']
   pull_request:
     branches: [master]
 
 jobs:
+  windows-release:
+    name: Windows standalone artifact
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Build Windows standalone
+        shell: powershell
+        run: |
+          $env:SESSION_SECRET = node -p "require('node:crypto').randomBytes(48).toString('base64url')"
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $releaseOutput = Join-Path $env:RUNNER_TEMP 'dpupkp-windows'
+          $releaseArgs = @('scripts/release-tools.mjs','package',$releaseOutput)
+          if ($env:GITHUB_REF -notlike 'refs/tags/v*') { $releaseArgs += '--development' }
+          node @releaseArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/release-tools.mjs verify $releaseOutput --allow-development
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dpupkp-windows-${{ github.sha }}
+          path: ${{ runner.temp }}/dpupkp-windows
+          include-hidden-files: true
+          retention-days: 14
+
   windows-deployment:
     name: Windows deployment configuration
     runs-on: windows-latest
@@ -39,9 +69,9 @@ jobs:
           --health-retries 5
 
     env:
-      MIGRATION_DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/dpupkp_test?sslmode=disable
-      DATABASE_URL: postgresql://dpupkp_app:app-ci-password@localhost:5432/dpupkp_test?sslmode=disable
-      ENABLE_DEMO_DOCUMENTS: "true"
+      MIGRATION_DATABASE_URL: postgresql://postgres:postgrespassword@127.0.0.1:5432/dpupkp_test?sslmode=disable
+      DATABASE_URL: postgresql://dpupkp_app:app-ci-password@127.0.0.1:5432/dpupkp_test?sslmode=disable
+      RETENTION_DATABASE_URL: postgresql://dpupkp_retention:retention-ci-password@127.0.0.1:5432/dpupkp_test?sslmode=disable
       CLAMAV_MODE: "off"
 
     steps:
@@ -67,6 +97,7 @@ jobs:
           echo "SEED_PASSWORDS_JSON=$SEED_PASSWORDS_JSON" >> "$GITHUB_ENV"
           echo "UPLOAD_DIR=$RUNNER_TEMP/dpupkp-test-uploads" >> "$GITHUB_ENV"
           psql "$MIGRATION_DATABASE_URL" --set=ON_ERROR_STOP=1 --command "CREATE ROLE dpupkp_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'app-ci-password'"
+          psql "$MIGRATION_DATABASE_URL" --set=ON_ERROR_STOP=1 --command "CREATE ROLE dpupkp_retention LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD 'retention-ci-password'"
           npm run db:migrate
           SEED_PASSWORDS_JSON="$SEED_PASSWORDS_JSON" npm run db:seed
 

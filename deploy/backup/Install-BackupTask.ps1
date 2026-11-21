@@ -29,10 +29,17 @@ if (!$ExportXmlPath -and !$WhatIfPreference) {
         if ($nasHost -in @('localhost', '127.0.0.1', $env:COMPUTERNAME)) {
             throw 'Gunakan NAS pada host berbeda atau disk fisik terpisah.'
         }
+        if ($paths.PSObject.Properties.Name -contains 'AUDIT_ARCHIVE_DIR' -and $paths.AUDIT_ARCHIVE_DIR.StartsWith('\\') -and (($paths.AUDIT_ARCHIVE_DIR -split '\\')[2] -eq $nasHost)) { throw 'Arsip audit sumber dan backup harus berada pada penyimpanan terpisah.' }
     } else {
         $backupDrive = [IO.Path]::GetPathRoot($paths.BACKUP_DIR).Substring(0, 1)
         $backupDisk = Get-Partition -DriveLetter $backupDrive | Get-Disk
-        foreach ($source in @($paths.PROJECT_ROOT, $paths.UPLOAD_DIR, $paths.DATABASE_VOLUME_PATH)) {
+        $sourcePaths = @($paths.PROJECT_ROOT, $paths.UPLOAD_DIR, $paths.DATABASE_VOLUME_PATH)
+        if ($paths.PSObject.Properties.Name -contains 'AUDIT_ARCHIVE_DIR') { $sourcePaths += $paths.AUDIT_ARCHIVE_DIR }
+        foreach ($source in $sourcePaths) {
+            if ($source.StartsWith('\\')) {
+                if (($source -split '\\')[2] -in @('localhost','127.0.0.1',$env:COMPUTERNAME)) { throw 'Gunakan path drive asli untuk arsip lokal.' }
+                continue
+            }
             $sourceDrive = [IO.Path]::GetPathRoot($source).Substring(0, 1)
             $sourceDisk = Get-Partition -DriveLetter $sourceDrive | Get-Disk
             if ($sourceDisk.Number -eq $backupDisk.Number) {

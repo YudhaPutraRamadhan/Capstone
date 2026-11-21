@@ -1,3 +1,4 @@
+import { checkMutationOrigin } from "@/lib/csrf";
 import { NextResponse } from "next/server";
 import { queryOne, execute } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
@@ -13,6 +14,8 @@ interface RouteContext {
 }
 
 export async function PUT(request: Request, context: RouteContext) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   try {
     const user = await getSession();
     if (!user) {
@@ -102,6 +105,8 @@ export async function PUT(request: Request, context: RouteContext) {
 }
 
 export async function DELETE(request: Request, context: RouteContext) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   try {
     const user = await getSession();
     if (!user) {

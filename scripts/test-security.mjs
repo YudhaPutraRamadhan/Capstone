@@ -6,7 +6,7 @@
  * Cara pakai: node scripts/test-security.mjs
  */
 
-import { loginFixture } from "./test-auth-helpers.mjs";
+import { loginFixture, apiFetch as fetch } from "./test-auth-helpers.mjs";
 
 const BASE = process.env.BASE_URL || "http://localhost:3000";
 

@@ -1,3 +1,4 @@
+import { checkMutationOrigin } from "@/lib/csrf";
 import { NextResponse } from "next/server";
 import { queryOne } from "@/lib/db";
 import { hashPassword, isRetiredDemoPassword } from "@/lib/password";
@@ -6,6 +7,8 @@ import { logActivity } from "@/lib/audit";
 import type { SessionUser } from "@/types";
 
 export async function POST(request: Request) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   try {
     const body = await request.json();
     const { name, username, password, instansi } = body;

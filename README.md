@@ -561,7 +561,9 @@ Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol 
 | **Perbandingan tanda tangan** | Menggunakan `crypto.timingSafeEqual` agar tidak bocor melalui analisis *timing*. |
 | **Validasi payload** | Setiap field payload divalidasi secara *runtime* (bukan sekadar *cast* TypeScript), termasuk masa berlaku token (`exp`). |
 | **Proteksi cookie** | Atribut `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age` 8 jam, dan `Secure` otomatis aktif pada mode produksi. |
-| **Pembatasan laju (*rate limiting*)** | Percobaan login gagal diblokir sementara dengan jeda eksponensial (maks. 5 percobaan), mencegah serangan *brute force* maupun *credential stuffing*. |
+| **Pembatasan laju (*rate limiting*)** | Login dan perubahan kata sandi memakai reservasi atomik di PostgreSQL: maksimal 5 percobaan tanpa keberhasilan, lalu blokir 10 menit. Blokir bertahan setelah restart, respons 429 memuat `Retry-After`, dan keberhasilan hanya membersihkan counter jika belum ada percobaan lebih baru. |
+| **Kode arsip manual** | Tetap maksimal 10 karakter. Unique index pada kode yang dinormalisasi huruf/spasinya melindungi create/edit bersamaan, termasuk kode dalam kotak sampah. Konflik mengembalikan 409. Endpoint lama `next-kode` dinonaktifkan (410 setelah login). |
+| **Header keamanan & CSRF** | Halaman memakai CSP dengan nonce skrip baru per respons, `X-Frame-Options: DENY`, `Referrer-Policy`, dan `nosniff`. Seluruh mutasi memeriksa Origin atau Referer yang sesuai; request tanpa keduanya ditolak. Halaman dirender dinamis untuk nonce. Unggahan tetap streaming karena pemeriksaan hanya membaca header di handler. |
 | **Masa berlaku sesi** | 8 jam (timeout). Pengguna akan mendapat notifikasi saat sesi mendekati kedaluwarsa. |
 
 #### b. Otorisasi (RBAC)
@@ -630,6 +632,8 @@ Lihat [panduan deployment kantor](DEPLOYMENT_KANTOR.md) untuk migrasi PostgreSQL
 
 **Skrip pendukung yang tersedia:**
 
+Operasional produksi memakai [panduan retensi, observability dan rilis](deploy/operations/README.md). Draf retensi belum mengaktifkan penghapusan data kantor; persetujuan kebijakan/JRA diperlukan sebelum mode apply. Halaman `/dashboard/operasional` hanya untuk Super Admin. Dokumen yang tidak tersedia di disk mengembalikan 404.
+
 | Perintah | Fungsi |
 | :--- | :--- |
 | `npm run db:seed` | Mengisi fixture demo/CI PostgreSQL setelah migrasi. |
@@ -638,8 +642,16 @@ Lihat [panduan deployment kantor](DEPLOYMENT_KANTOR.md) untuk migrasi PostgreSQL
 | `npm run archive:scheduled -- "<path-config>"` | Backup sesuai konfigurasi Windows dengan retensi 7 harian, 4 mingguan, 12 bulanan. |
 | `npm run archive:drill -- "<snapshot>"` | Memulihkan ke database dan direktori kosong serta membandingkan jumlah baris dan lampiran. |
 | `npm run test:backup` | Uji retensi dan DR pada PostgreSQL sementara melalui `BACKUP_TEST_ADMIN_URL`. |
+| `npm run ops:retention -- "<path-config>"` | Pratinjau/pemeliharaan audit dan anonimisasi buku tamu menggunakan role maintenance khusus. |
+| `npm run ops:monitor -- "<path-config>"` | Probe health, disk dan RAM dengan status alert persisten untuk monitoring internal. |
+| `npm run release:package -- "<folder-baru>"` | Paket standalone Windows dengan manifest/checksum dari checkout bersih. |
+| `npm run release:verify -- "<folder-rilis>" --expected <sha256>` | Verifikasi integritas, platform dan kelayakan promosi paket. |
+| `npm run release:smoke -- <origin>` | Smoke test setelah deploy tanpa menulis data bisnis. |
+| `npm run test:operations` | Uji privasi, retensi/hold, log/alert, paket rilis dan preflight pada fixture `dpupkp_test`; tetapkan `MIGRATION_DATABASE_URL`, `RETENTION_DATABASE_URL` dan `PG_BIN`. |
 | `npm test` | Menjalankan tes integrasi terhadap server fixture yang berjalan. Tetapkan `SEED_PASSWORDS_JSON` yang dipakai saat seed, `DATABASE_URL` PostgreSQL fixture loopback, dan `UPLOAD_DIR` server uji. |
 | `npm run test:health` | Memeriksa endpoint monitoring, timeout DB, kegagalan konfigurasi, dan pemulihan koneksi melalui aplikasi standalone fixture. |
+| `npm run test:hardening` | Menguji create/edit arsip bersamaan, endpoint mutasi, CSP nonce dan rate limit setelah restart. Gunakan PostgreSQL fixture `dpupkp_test` pada loopback. |
+| `npm run test:browser-security` | Uji React/login dan penolakan skrip tanpa nonce di Chrome/Edge headless lokal. Isi `BROWSER_BINARY` dengan path executable browser, serta `BASE_URL` aplikasi uji yang berjalan. Tidak mengunduh browser. |
 | `npm run lint` | Pemeriksaan kualitas kode dengan ESLint. |
 
 > Di PowerShell, isi kata sandi fixture dengan `$env:SEED_PASSWORDS_JSON = node scripts/seed-ci.mjs --generate-passwords`. Simpan kata sandi demo di penyimpanan lokal yang terbatas agar tetap tersedia untuk login atau uji ulang. Pengguna wajib mengganti kata sandi sementara saat login pertama.

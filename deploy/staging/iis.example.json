@@ -1,0 +1,9 @@
+{
+  "SiteName": "DPUPKP-Staging",
+  "Hostname": "arsip-staging.dpupkp.local",
+  "ListenAddress": "",
+  "AllowedSubnets": [],
+  "CertificateThumbprint": "",
+  "ProxyRoot": "C:\\inetpub\\dpupkp-staging",
+  "BackendPort": 3100
+}

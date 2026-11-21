@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 
+/** Test API clients send the same Origin a browser attaches to mutations. */
+export function apiFetch(url, options = {}) {
+  if (["GET", "HEAD", "OPTIONS"].includes((options.method || "GET").toUpperCase())) return fetch(url, options);
+  const headers = new Headers(options.headers);
+  if (!headers.has("Origin") && !headers.has("Referer")) headers.set("Origin", new URL(url).origin);
+  return fetch(url, { ...options, headers });
+}
+
 export function postJson(base, path, payload, cookie, method = "POST") {
   const headers = { "Content-Type": "application/json" };
   if (cookie) headers.Cookie = cookie;
-  return fetch(`${base}${path}`, { method, headers, body: JSON.stringify(payload) });
+  return apiFetch(`${base}${path}`, { method, headers, body: JSON.stringify(payload) });
 }
 
 export function cookieFrom(response) {

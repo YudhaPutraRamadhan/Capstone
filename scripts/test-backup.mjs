@@ -13,6 +13,7 @@ import { Client } from "pg";
 import { backup, drill, restore, verify } from "./archive-backup.mjs";
 import { openBackupSession } from "./lib/backup-postgres.mjs";
 import { pruneSnapshots, selectRetainedSnapshots } from "./lib/backup-retention.mjs";
+import { runRetention } from "./lib/operational-retention.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const adminUrl = process.env.BACKUP_TEST_ADMIN_URL;
@@ -27,6 +28,8 @@ const restoredName = sourceName + "_r";
 const legacyName = sourceName + "_l";
 const applicationRole = sourceName + "_app";
 const sourceUploads = join(directory, "source-uploads");
+const sourceAudits = join(directory, "source-audits");
+const restoredAudits = join(directory, "restored-audits");
 const restoredUploads = join(directory, "restored-uploads");
 const destination = join(directory, "backups");
 const admin = new Client({ connectionString: adminUrl });
@@ -196,6 +199,9 @@ try {
     await writeFile(join(sourceUploads, name), "%PDF-1.4\nfixture\n");
   }
   await source.query("INSERT INTO archive_file_cleanup (filename, retired_at) VALUES ('retired.pdf', now())");
+  await source.query("INSERT INTO auth_rate_limits (key_hash, attempts, blocked_until, expires_at, attempt_token) VALUES ($1, 5, now() + interval '10 minutes', now() + interval '20 minutes', $2)", ["a".repeat(64), randomUUID()]);
+  await source.query("INSERT INTO activity_logs(user_name,user_role,action,entity_type,description,created_at) VALUES('Staf Fixture','Admin','LOGIN','AUTH','DR audit fixture',now()-interval '400 days')");
+  await runRetention({ MODE: "apply", APPROVAL_REFERENCE: "TEST-ONLY-DR-REFERENCE", ARCHIVE_DIR: sourceAudits }, databaseUrl(sourceName));
 
   const servicePath = join(directory, "pg_service.conf");
   const passPath = join(directory, "pgpass.conf");
@@ -208,7 +214,7 @@ try {
   await writeFile(passPath, [host, port, "*", username, decodeURIComponent(parsed.password)].map(passValue).join(":") + "\n", { mode: 0o600 });
   Object.assign(process.env, {
     PGSERVICEFILE: servicePath, PGPASSFILE: passPath, PGSERVICE: "source",
-    BACKUP_DIR: destination, UPLOAD_DIR: sourceUploads, BACKUP_TIME_ZONE: "Asia/Jakarta",
+    BACKUP_DIR: destination, UPLOAD_DIR: sourceUploads, AUDIT_ARCHIVE_DIR: sourceAudits, BACKUP_TIME_ZONE: "Asia/Jakarta",
   });
 
   await source.query("SELECT pg_advisory_lock(478240, 3)");
@@ -234,6 +240,8 @@ try {
   const checked = await verify(snapshot);
   assert.equal(checked.manifest.version, 2);
   assert.equal(checked.manifest.rowCounts.project_data, "1");
+  assert.equal(checked.manifest.rowCounts.auth_rate_limits, "1");
+  assert.equal(checked.manifest.auditArchives.length, 1);
   assert.equal(checked.names.length, 3);
   assert.ok(!checked.names.includes("retired.pdf"));
   const beforeFailure = await readdir(destination);
@@ -256,15 +264,19 @@ try {
   await writeFile(join(legacy, "manifest.json"), JSON.stringify(legacyManifest));
   process.env.PGSERVICE = "legacy";
   process.env.UPLOAD_DIR = join(directory, "legacy-uploads");
+  process.env.AUDIT_ARCHIVE_DIR = join(directory, "legacy-audits");
   await restore(legacy);
   assert.equal((await verify(legacy)).manifest.version, 1);
   await source.query("UPDATE users SET name = 'Nama sesudah snapshot'");
 
   process.env.PGSERVICE = "restore";
   process.env.UPLOAD_DIR = restoredUploads;
+  process.env.AUDIT_ARCHIVE_DIR = restoredAudits;
   const report = await drill(snapshot);
   assert.equal(report.status, "passed");
   assert.equal(report.attachments, 3);
+  const auditFolder = checked.manifest.auditArchives[0].folder;
+  assert.deepEqual(await readFile(join(sourceAudits, auditFolder, "audit.jsonl.gz")), await readFile(join(restoredAudits, auditFolder, "audit.jsonl.gz")));
   const { rows: [restoredUser] } = await restored.query("SELECT name, password FROM users WHERE id = $1", [user.id]);
   assert.equal(restoredUser.name, "Admin DR");
   assert.ok(await bcrypt.compare(password, restoredUser.password));
@@ -293,7 +305,8 @@ try {
     cwd: join(root, ".next/standalone"), windowsHide: true, stdio: "ignore",
     env: { ...process.env, HOSTNAME: "127.0.0.1", PORT: String(appPort),
       DATABASE_URL: applicationUrl.toString(), UPLOAD_DIR: restoredUploads,
-      SESSION_SECRET: randomUUID() + randomUUID(), ENABLE_DEMO_DOCUMENTS: "false", NEXT_TELEMETRY_DISABLED: "1" },
+      SESSION_SECRET: randomUUID() + randomUUID(), NEXT_TELEMETRY_DISABLED: "1",
+      APP_ORIGIN: "http://127.0.0.1:" + appPort },
   });
   const base = "http://127.0.0.1:" + appPort;
   let ready = false;
@@ -305,7 +318,7 @@ try {
   }
   assert.ok(ready, "Standalone application did not start");
   const login = await fetch(base + "/api/auth/login", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST", headers: { "Content-Type": "application/json", Origin: base },
     body: JSON.stringify({ username: "restore_admin", password }),
   });
   assert.equal(login.status, 200);

@@ -1,3 +1,4 @@
+import { checkMutationOrigin } from "@/lib/csrf";
 import busboy from "busboy";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
@@ -24,6 +25,8 @@ const CONTENT_TYPES: Record<string, string> = {
 class UploadLimitError extends Error {}
 
 export async function POST(request: Request) {
+  const csrfError = checkMutationOrigin(request);
+  if (csrfError) return csrfError;
   const directory = getUploadDirectory();
   let temporaryPath: string | undefined;
   let writeFinished: Promise<void> | undefined;

@@ -1,0 +1,10 @@
+{
+  "ServiceName": "DPUPKP-Staging-Archive",
+  "NssmPath": "C:\\Tools\\nssm\\win64\\nssm.exe",
+  "NodePath": "C:\\Program Files\\nodejs\\node.exe",
+  "AppDirectory": "C:\\DPUPKP\\staging\\app",
+  "EnvFile": "C:\\ProgramData\\DPUPKP-staging\\runtime.env",
+  "UploadDirectory": "C:\\ProgramData\\DPUPKP-staging\\uploads",
+  "LogDirectory": "C:\\ProgramData\\DPUPKP-staging\\logs\\app",
+  "Port": 3100
+}

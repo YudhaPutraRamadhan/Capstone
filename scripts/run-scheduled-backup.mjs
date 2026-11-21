@@ -3,7 +3,10 @@ import { appendFile, lstat, readFile, realpath, stat, writeFile } from "node:fs/
 import { isAbsolute, join, relative, sep } from "node:path";
 import { backup } from "./archive-backup.mjs";
 
-const [commandOrPath, optionalPath] = process.argv.slice(2);
+const cliArgs = process.argv.slice(2);
+const receiptIndex = cliArgs.indexOf("--receipt");
+const receiptPath = receiptIndex >= 0 ? cliArgs.splice(receiptIndex, 2)[1] : undefined;
+const [commandOrPath, optionalPath] = cliArgs;
 const command = optionalPath ? commandOrPath : "run";
 const configPath = optionalPath || commandOrPath;
 const markerName = ".dpupkp-backup-target.json";
@@ -29,6 +32,10 @@ try {
   if (!/^[a-zA-Z0-9_.-]+$/.test(config.PGSERVICE ?? "")) throw new Error("PGSERVICE tidak valid.");
   const paths = {};
   for (const key of keys) paths[key] = await realpath(config[key]);
+  if (config.AUDIT_ARCHIVE_DIR) {
+    if (!isAbsolute(config.AUDIT_ARCHIVE_DIR)) throw new Error("AUDIT_ARCHIVE_DIR harus absolut.");
+    paths.AUDIT_ARCHIVE_DIR = await realpath(config.AUDIT_ARCHIVE_DIR);
+  }
   if (!outside(paths.PROJECT_ROOT, paths.BACKUP_DIR) ||
       !outside(paths.UPLOAD_DIR, paths.BACKUP_DIR) ||
       !outside(paths.BACKUP_DIR, paths.UPLOAD_DIR)) {
@@ -65,16 +72,21 @@ try {
       throw new Error("Disk/NAS tujuan tidak cocok. Jalankan pemasangan konfigurasi yang benar.");
     }
     const destinationDevice = (await stat(paths.BACKUP_DIR)).dev;
-    for (const key of ["PROJECT_ROOT", "UPLOAD_DIR", "DATABASE_VOLUME_PATH"]) {
+    for (const key of ["PROJECT_ROOT", "UPLOAD_DIR", "DATABASE_VOLUME_PATH", ...(paths.AUDIT_ARCHIVE_DIR ? ["AUDIT_ARCHIVE_DIR"] : [])]) {
       if ((await stat(paths[key])).dev === destinationDevice) {
         throw new Error("Tujuan backup berada pada volume data sumber.");
       }
     }
-    for (const key of ["UPLOAD_DIR", "BACKUP_DIR", "PG_BIN", "PGSERVICEFILE", "PGPASSFILE", "PGSERVICE", "BACKUP_TIME_ZONE"]) {
+    for (const key of ["UPLOAD_DIR", "BACKUP_DIR", "PG_BIN", "PGSERVICEFILE", "PGPASSFILE", "PGSERVICE", "BACKUP_TIME_ZONE", "AUDIT_ARCHIVE_DIR"]) {
       if (config[key]) process.env[key] = config[key];
+      else if (key === "AUDIT_ARCHIVE_DIR") delete process.env[key];
     }
     process.env.PGCONNECT_TIMEOUT = "30";
     const snapshot = await backup({ retention: true });
+    if (receiptPath) {
+      if (!isAbsolute(receiptPath)) throw new Error("Receipt harus path absolut baru.");
+      await writeFile(receiptPath, JSON.stringify({ at: new Date().toISOString(), snapshot }) + "\n", { flag: "wx", mode: 0o600 });
+    }
     await appendFile(logPath, JSON.stringify({ event: "succeeded", at: new Date().toISOString(), snapshot }) + "\n");
   } else {
     throw new Error("Gunakan <config>, --describe <config>, atau --initialize <config>.");

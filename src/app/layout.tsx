@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import VisitorTracker from "@/components/VisitorTracker";
+import { connection } from "next/server";
 
 // Font disimpan lokal di repo agar build tidak memerlukan koneksi internet
 // (next/font/google mengunduh berkas font saat build).
@@ -23,7 +24,9 @@ export const metadata: Metadata = {
     "Website Pengelolaan Arsip dan Dokumen Terintegrasi berbasis Role-Based Access Control (RBAC) - Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman Kota Yogyakarta",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // CSP nonces must be generated per request, including the framework scripts.
+  await connection();
   return (
     <html
       lang="id"

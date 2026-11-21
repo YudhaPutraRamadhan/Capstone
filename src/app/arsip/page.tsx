@@ -26,7 +26,9 @@ import {
   Download,
 } from "lucide-react";
 import type { PublicProjectItem } from "@/app/api/public/projects/route";
-import { TAHUN_ANGGARAN_OPTIONS, validatePersonName, validatePhoneNumber, validateProjectText } from "@/lib/utils";
+import { TAHUN_ANGGARAN_OPTIONS } from "@/lib/utils";
+
+import { GUEST_REGIONS, GUEST_PURPOSES } from "@/lib/guest-options";
 
 const DPUPKP_DIVISIONS = [
   { id: 1, name: "Bidang Bina Marga (Jalan & Jembatan)", code: "BM" },
@@ -46,15 +48,14 @@ export default function PublicArchivePage() {
   const [error, setError] = useState<string | null>(null);
 
   // Guest Book State
-  const [guestSession, setGuestSession] = useState<{ id?: number; nama: string; alamat?: string; no_telp?: string } | null>(null);
+  const [guestSession, setGuestSession] = useState<{ nama: string } | null>(null);
   const [showGuestModal, setShowGuestModal] = useState(false);
   const [guestSubmitting, setGuestSubmitting] = useState(false);
   const [guestError, setGuestError] = useState<string | null>(null);
   const [guestForm, setGuestForm] = useState({
     nama: "",
-    alamat: "",
-    no_telp: "",
-    keperluan: "",
+    domisili: "Tidak dicatat",
+    keperluan: "Melihat katalog",
   });
 
   // Filters
@@ -106,43 +107,16 @@ export default function PublicArchivePage() {
     return () => document.removeEventListener("click", handler);
   }, [exportMenuOpen]);
 
-  // Check existing guest session
+  // Remove legacy PII copies; only the server validates the opaque HttpOnly flag.
   useEffect(() => {
-    queueMicrotask(() => {
-      try {
-        const stored = localStorage.getItem("dpupkp_guest_info");
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (parsed?.nama) {
-            setGuestSession(parsed);
-            setShowGuestModal(false);
-            return;
-          }
-        }
-      } catch {
-        // Ignore parse error
-      }
-
-      // Check cookie
-      const cookies = document.cookie.split(";");
-      const guestCookie = cookies.find((c) => c.trim().startsWith("dpupkp_guest_session="));
-      if (guestCookie) {
-        try {
-          const val = guestCookie.split("=")[1];
-          const json = JSON.parse(atob(val));
-          if (json?.nama) {
-            setGuestSession(json);
-            setShowGuestModal(false);
-            return;
-          }
-        } catch {
-          // Ignore base64 error
-        }
-      }
-
-      // If not verified, trigger guest book modal
-      setShowGuestModal(true);
-    });
+    const controller = new AbortController();
+    try { localStorage.removeItem("dpupkp_guest_info"); } catch { /* Storage may be disabled. */ }
+    fetch("/api/public/guest-session", { cache: "no-store", signal: controller.signal })
+      .then((res) => res.json()).then((data) => {
+        setGuestSession(data.active ? { nama: "Pengunjung" } : null);
+        setShowGuestModal(!data.active);
+      }).catch(() => { if (!controller.signal.aborted) setShowGuestModal(true); });
+    return () => controller.abort();
   }, []);
 
   // Debounce search
@@ -194,32 +168,6 @@ export default function PublicArchivePage() {
     e.preventDefault();
     setGuestError(null);
 
-    const namaCheck = validatePersonName("Nama lengkap", guestForm.nama, 3, true);
-    if (!namaCheck.valid) {
-      setGuestError(namaCheck.message);
-      return;
-    }
-
-    const alamatCheck = validateProjectText("Alamat / domisili", guestForm.alamat, 5, true, 1);
-    if (!alamatCheck.valid) {
-      setGuestError(alamatCheck.message);
-      return;
-    }
-
-    const phoneCheck = validatePhoneNumber(guestForm.no_telp, true);
-    if (!phoneCheck.valid) {
-      setGuestError(phoneCheck.message);
-      return;
-    }
-
-    if (guestForm.keperluan.trim()) {
-      const kepCheck = validateProjectText("Keperluan akses", guestForm.keperluan, 3, false, 1);
-      if (!kepCheck.valid) {
-        setGuestError(kepCheck.message);
-        return;
-      }
-    }
-
     try {
       setGuestSubmitting(true);
       const res = await fetch("/api/public/guest-book", {
@@ -233,15 +181,8 @@ export default function PublicArchivePage() {
         throw new Error(data.error || "Gagal menyimpan data buku tamu.");
       }
 
-      const sessionData = {
-        id: data.guest?.id,
-        nama: data.guest?.nama || guestForm.nama,
-        alamat: data.guest?.alamat || guestForm.alamat,
-        no_telp: data.guest?.no_telp || guestForm.no_telp,
-      };
-
-      setGuestSession(sessionData);
-      localStorage.setItem("dpupkp_guest_info", JSON.stringify(sessionData));
+      setGuestSession({ nama: "Pengunjung" });
+      setGuestForm({ nama: "", domisili: "Tidak dicatat", keperluan: "Melihat katalog" });
       setShowGuestModal(false);
       fetchProjects();
     } catch (err: unknown) {
@@ -251,11 +192,9 @@ export default function PublicArchivePage() {
     }
   };
 
-  const resetGuestSession = () => {
-    localStorage.removeItem("dpupkp_guest_info");
-    document.cookie = "dpupkp_guest_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    setGuestSession(null);
-    setShowGuestModal(true);
+  const resetGuestSession = async () => {
+    const response = await fetch("/api/public/guest-session", { method: "DELETE" });
+    if (response.ok) { setGuestSession(null); setShowGuestModal(true); }
   };
 
   const copyProjectInfo = (proj: PublicProjectItem) => {
@@ -760,7 +699,7 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
                 Buku Tamu Pengunjung Arsip
               </h3>
               <p className="text-xs text-[#5d6c7b] mt-1 max-w-sm mx-auto">
-                Sesuai ketentuan DPUPKP Kota Yogyakarta, silakan isi data diri sebelum mengakses katalog digital arsip proyek.
+                Buku tamu mencatat kunjungan katalog. Nama/alias bersifat opsional; buku tamu tidak menyimpan nomor telepon, alamat lengkap, atau IP. Hindari memasukkan data pribadi lain.
               </p>
             </div>
 
@@ -773,58 +712,27 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
             <form onSubmit={handleGuestSubmit} className="mt-5 space-y-3.5 text-xs">
               <div>
                 <label className="block font-bold text-[#0a1317] mb-1">
-                  Nama Lengkap <span className="text-[#e41e3f]">*</span>
+                  Nama / alias <span className="text-[#8595a4] font-normal">(opsional)</span>
                 </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Contoh: Budi Santoso"
-                  value={guestForm.nama}
-                  onChange={(e) => setGuestForm({ ...guestForm, nama: e.target.value })}
-                  className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5 text-xs text-[#0a1317] focus:border-[#0064e0] focus:bg-white focus:outline-none"
-                />
+                <input type="text" maxLength={80} placeholder="Boleh dikosongkan"
+                  value={guestForm.nama} onChange={(e) => setGuestForm({ ...guestForm, nama: e.target.value })}
+                  className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5" />
               </div>
-
               <div>
-                <label className="block font-bold text-[#0a1317] mb-1">
-                  Alamat / Asal Instansi / Domisili <span className="text-[#e41e3f]">*</span>
-                </label>
-                <textarea
-                  required
-                  rows={2}
-                  placeholder="Contoh: Jl. Malioboro No. 12, Danurejan, Kota Yogyakarta"
-                  value={guestForm.alamat}
-                  onChange={(e) => setGuestForm({ ...guestForm, alamat: e.target.value })}
-                  className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2 text-xs text-[#0a1317] focus:border-[#0064e0] focus:bg-white focus:outline-none resize-none"
-                />
+                <label className="block font-bold mb-1">Wilayah domisili (opsional)</label>
+                <select value={guestForm.domisili} onChange={(e) => setGuestForm({ ...guestForm, domisili: e.target.value })}
+                  className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5">
+                  {GUEST_REGIONS.map((region) => <option key={region}>{region}</option>)}
+                </select>
               </div>
-
               <div>
-                <label className="block font-bold text-[#0a1317] mb-1">
-                  Nomor Telepon / WhatsApp <span className="text-[#e41e3f]">*</span>
-                </label>
-                <input
-                  type="tel"
-                  required
-                  placeholder="Contoh: 081234567890"
-                  value={guestForm.no_telp}
-                  onChange={(e) => setGuestForm({ ...guestForm, no_telp: e.target.value })}
-                  className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5 text-xs text-[#0a1317] focus:border-[#0064e0] focus:bg-white focus:outline-none"
-                />
+                <label className="block font-bold mb-1">Keperluan</label>
+                <select value={guestForm.keperluan} onChange={(e) => setGuestForm({ ...guestForm, keperluan: e.target.value })}
+                  className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5">
+                  {GUEST_PURPOSES.map((purpose) => <option key={purpose}>{purpose}</option>)}
+                </select>
               </div>
-
-              <div>
-                <label className="block font-bold text-[#0a1317] mb-1">
-                  Keperluan Akses Arsip <span className="text-[#8595a4] font-normal">(Opsional)</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="Contoh: Riset Akademis / Keperluan Skripsi / Umum"
-                  value={guestForm.keperluan}
-                  onChange={(e) => setGuestForm({ ...guestForm, keperluan: e.target.value })}
-                  className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5 text-xs text-[#0a1317] focus:border-[#0064e0] focus:bg-white focus:outline-none"
-                />
-              </div>
+              <p className="text-[11px] text-[#5d6c7b]">Data terbatas untuk pengelolaan kunjungan oleh administrator. Retensi mengikuti kebijakan dinas; permintaan informasi resmi tetap melalui PPID.</p>
 
               <div className="pt-2 flex items-center gap-2.5">
                 <Link

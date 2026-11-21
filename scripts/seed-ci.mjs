@@ -8,6 +8,10 @@ import pg from "pg";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
 import { PROJECTS, USERS } from "./seed-data.mjs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { basename, isAbsolute, join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { fixturePdf } from "./lib/fixture-pdf.mjs";
 
 if (process.argv[2] === "--generate-passwords") {
   const passwords = Object.fromEntries(USERS.map(({ username }) => [username, randomBytes(24).toString("base64url")]));
@@ -37,6 +41,10 @@ if (
 }
 
 async function seedCI() {
+  const directory = process.env.UPLOAD_DIR;
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const relativeUpload = directory ? relative(root, directory) : "";
+  if (!directory || !isAbsolute(directory) || !(relativeUpload === ".." || relativeUpload.startsWith(".." + sep) || isAbsolute(relativeUpload))) throw new Error("Seed dokumen memerlukan UPLOAD_DIR fixture absolut di luar repository.");
   console.log("\n=== Inisialisasi database PostgreSQL demo/CI ===");
 
   const client = new Client({ connectionString: databaseUrl });
@@ -95,7 +103,13 @@ async function seedCI() {
       SELECT setval('project_data_id_seq', GREATEST((SELECT max(id) FROM project_data), (SELECT last_value FROM project_data_id_seq)));
     `);
     await client.query("COMMIT");
-    console.log(`[OK] 15 data proyek pengujian berhasil diisikan ke project_data.`);
+    await mkdir(directory, { recursive: true });
+    for (const name of new Set(PROJECTS.flatMap((project) => Object.entries(project)
+      .filter(([key, value]) => key.startsWith("file_") && typeof value === "string" && value.endsWith(".pdf"))
+      .map(([, value]) => basename(value))))) {
+      await writeFile(join(directory, name), fixturePdf(), { flag: "wx" }).catch((error) => { if (error.code !== "EEXIST") throw error; });
+    }
+    console.log(`[OK] 15 data proyek dan berkas PDF fixture fisik siap.`);
     console.log("[SUKSES] Database CI siap digunakan untuk pengujian otomatis!\n");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
