@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
 import { escapeCsvField } from "@/lib/utils";
+import { getSession } from "@/lib/auth";
+import { canArchive } from "@/lib/archive-authorization";
 
 export interface PublicProjectItem {
   id: number;
@@ -27,6 +29,8 @@ export interface PublicProjectItem {
 
 export async function GET(request: Request) {
   try {
+    const user = await getSession();
+    if (!canArchive(user, "view", undefined, "public")) return NextResponse.json({ error: "Akses katalog ditolak." }, { status: 403 });
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
     const tahun = searchParams.get("tahun");
@@ -120,6 +124,7 @@ export async function GET(request: Request) {
       exportFormat === "xlsx" || exportFormat === "excel" || exportFormat === "xls";
 
     if (isCsvExport || isXlsxExport) {
+      if (!canArchive(user, "export", undefined, "public")) return NextResponse.json({ error: "Ekspor katalog ditolak." }, { status: 403 });
       const allProjects = await query<PublicProjectItem>(
         `${selectQuery} LIMIT 10000`,
         params

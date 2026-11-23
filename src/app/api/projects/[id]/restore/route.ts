@@ -1,8 +1,9 @@
 import { checkMutationOrigin } from "@/lib/csrf";
 import { NextResponse } from "next/server";
-import { execute, queryOne } from "@/lib/db";
 import { logActivity } from "@/lib/audit";
-import { getSession, canDeleteProject } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
+import { ArchiveAccessError, requireArchiveAccess, withArchiveWrite } from "@/lib/archive-access";
+import { canArchive } from "@/lib/archive-authorization";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -16,20 +17,8 @@ export async function POST(
   if (csrfError) return csrfError;
   try {
     const user = await getSession();
-    if (!user) {
-      return NextResponse.json(
-        { error: "Sesi tidak ditemukan atau belum login" },
-        { status: 401 }
-      );
-    }
-
-    // Hanya Super Admin yang berhak memulihkan arsip
-    if (!canDeleteProject(user)) {
-      return NextResponse.json(
-        { error: "Hanya Super Admin yang berhak memulihkan data arsip proyek" },
-        { status: 403 }
-      );
-    }
+    requireArchiveAccess(user, "view");
+    if (!canArchive(user, "restore", { division_id: null, is_deleted: true })) throw new ArchiveAccessError(403, "Hanya Super Admin yang berhak memulihkan arsip.");
 
     const { id } = await context.params;
     const projectId = parseInt(id, 10);
@@ -41,17 +30,14 @@ export async function POST(
       );
     }
 
-    const existingProject = await queryOne<{ id: number; nama_proyek: string; is_deleted: boolean }>(
-      "SELECT id, nama_proyek, is_deleted FROM project_data WHERE id = $1",
-      [projectId]
-    );
-
-    if (!existingProject) {
-      return NextResponse.json(
-        { error: "Data proyek tidak ditemukan" },
-        { status: 404 }
-      );
-    }
+    const existingProject = await withArchiveWrite(async (client) => {
+      const project = (await client.query<{ id: number; nama_proyek: string; division_id: number; is_deleted: boolean }>(
+        "SELECT id, nama_proyek, division_id, is_deleted FROM project_data WHERE id = $1 FOR UPDATE", [projectId])).rows[0];
+      if (!project) throw new ArchiveAccessError(404, "Data proyek tidak ditemukan.");
+      requireArchiveAccess(user, "restore", project);
+      if (project.is_deleted) await client.query("UPDATE project_data SET is_deleted = FALSE, deleted_at = NULL, deleted_by = NULL WHERE id = $1", [projectId]);
+      return project;
+    });
 
     if (!existingProject.is_deleted) {
       return NextResponse.json(
@@ -59,11 +45,6 @@ export async function POST(
         { status: 200 }
       );
     }
-
-    await execute(
-      "UPDATE project_data SET is_deleted = FALSE, deleted_at = NULL, deleted_by = NULL WHERE id = $1",
-      [projectId]
-    );
 
     await logActivity({
       userId: user.id,
@@ -80,6 +61,7 @@ export async function POST(
       message: `Arsip proyek '${existingProject.nama_proyek}' berhasil dipulihkan ke daftar aktif`,
     });
   } catch (error) {
+    if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Restore project error:", error);
     return NextResponse.json(
       { error: "Terjadi kesalahan pada server saat memulihkan data proyek" },

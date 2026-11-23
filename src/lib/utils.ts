@@ -1,3 +1,7 @@
+import { ARCHIVE_FILE_FIELDS, hasArchiveFile, type ArchiveFileField, type ArchiveFilePresence } from "./archive-authorization";
+
+type DocumentPresence = Record<ArchiveFileField, string | null> & ArchiveFilePresence;
+
 /**
  * Format number as Indonesian Rupiah
  * e.g. 2850000000 -> "Rp 2.850.000.000"
@@ -60,59 +64,23 @@ export function formatTanggalShort(dateStr: string): string {
 /**
  * Check if a project has all documents complete
  */
-export function isDocumentComplete(project: {
-  file_spk: string | null;
-  file_spmk: string | null;
-  file_ba: string | null;
-  file_spektek: string | null;
-  file_rab: string | null;
-  file_asb_drawing: string | null;
-}): boolean {
-  return !!(
-    project.file_spk &&
-    project.file_spmk &&
-    project.file_ba &&
-    project.file_spektek &&
-    project.file_rab &&
-    project.file_asb_drawing
-  );
+export function isDocumentComplete(project: DocumentPresence): boolean {
+  return ARCHIVE_FILE_FIELDS.every((field) => hasArchiveFile(project, field));
 }
 
 /**
  * Get document status label
  */
-export function getDocumentStatus(project: {
-  file_spk: string | null;
-  file_spmk: string | null;
-  file_ba: string | null;
-  file_spektek: string | null;
-  file_rab: string | null;
-  file_asb_drawing: string | null;
-}): "Lengkap" | "Belum Lengkap" {
+export function getDocumentStatus(project: DocumentPresence): "Lengkap" | "Belum Lengkap" {
   return isDocumentComplete(project) ? "Lengkap" : "Belum Lengkap";
 }
 
 /**
  * Count how many file fields are filled
  */
-export function countDocuments(project: {
-  file_spk: string | null;
-  file_spmk: string | null;
-  file_ba: string | null;
-  file_spektek: string | null;
-  file_rab: string | null;
-  file_asb_drawing: string | null;
-}): { filled: number; total: number } {
-  const fields = [
-    project.file_spk,
-    project.file_spmk,
-    project.file_ba,
-    project.file_spektek,
-    project.file_rab,
-    project.file_asb_drawing,
-  ];
+export function countDocuments(project: DocumentPresence): { filled: number; total: number } {
   return {
-    filled: fields.filter(Boolean).length,
+    filled: ARCHIVE_FILE_FIELDS.filter((field) => hasArchiveFile(project, field)).length,
     total: 6,
   };
 }

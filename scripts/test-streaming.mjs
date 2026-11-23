@@ -32,23 +32,23 @@ assert.equal(result.size, size);
 assert.match(result.filePath, /^\/docs\//);
 
 const documentUrl = base + result.filePath;
-const head = await fetch(documentUrl, { method: "HEAD", headers: { Cookie: cookie } });
+const head = await fetch(documentUrl, { method: "HEAD", headers: { Cookie: cookie, "X-Upload-Receipt": result.uploadReceipt } });
 assert.equal(head.status, 200);
 assert.equal(Number(head.headers.get("content-length")), size);
 assert.equal(head.headers.get("accept-ranges"), "bytes");
 assert.equal((await head.arrayBuffer()).byteLength, 0);
 
-const range = await fetch(documentUrl, { headers: { Cookie: cookie, Range: "bytes=0-7" } });
+const range = await fetch(documentUrl, { headers: { Cookie: cookie, "X-Upload-Receipt": result.uploadReceipt, Range: "bytes=0-7" } });
 assert.equal(range.status, 206);
 assert.equal(Number(range.headers.get("content-length")), 8);
 assert.equal(range.headers.get("content-range"), `bytes 0-7/${size}`);
 assert.equal(await range.text(), "%PDF-1.4");
 
-const beyondEnd = await fetch(documentUrl, { headers: { Cookie: cookie, Range: `bytes=${size}-` } });
+const beyondEnd = await fetch(documentUrl, { headers: { Cookie: cookie, "X-Upload-Receipt": result.uploadReceipt, Range: `bytes=${size}-` } });
 assert.equal(beyondEnd.status, 416);
 assert.equal(beyondEnd.headers.get("content-range"), `bytes */${size}`);
 
-const download = await fetch(documentUrl, { headers: { Cookie: cookie } });
+const download = await fetch(documentUrl, { headers: { Cookie: cookie, "X-Upload-Receipt": result.uploadReceipt } });
 assert.equal(download.status, 200);
 assert.equal(Number(download.headers.get("content-length")), size);
 const received = createHash("sha256");

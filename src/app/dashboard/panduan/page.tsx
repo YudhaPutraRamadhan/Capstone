@@ -1,5 +1,6 @@
 "use client";
 
+import { ARCHIVE_ACCESS_MATRIX } from "@/lib/archive-authorization";
 import PageHeader from "@/components/dashboard/PageHeader";
 import {
   Shield,
@@ -47,7 +48,7 @@ export default function PanduanPenggunaPage() {
               1. Matriks Peran & Hak Akses (RBAC)
             </h2>
             <p className="text-xs text-slate-500">
-              Perbedaan wewenang operasional antara peran Super Admin dan User Biasa (Staf Bidang/UPT)
+              Hak akses arsip aktif menurut peran dan bidang pemilik arsip
             </p>
           </div>
         </div>
@@ -55,107 +56,45 @@ export default function PanduanPenggunaPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
-                <th className="py-3 px-4">Fitur / Hak Akses</th>
-                <th className="py-3 px-4 text-center">Super Admin</th>
-                <th className="py-3 px-4 text-center">User Biasa</th>
+              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <th className="py-3 px-4">Peran</th>
+                {["Lihat", "Edit", "Unduh berkas", "Ekspor metadata", "Hapus", "Restore"].map((label) => (
+                  <th key={label} className="py-3 px-4 text-center">{label}</th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
-              <tr className="hover:bg-slate-50">
-                <td className="py-3 px-4 font-medium">Melihat Seluruh Data Proyek & Arsip</td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold text-xs">
-                    <CheckCircle2 className="w-4 h-4" /> Ya (Semua Bidang)
-                  </span>
-                </td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold text-xs">
-                    <CheckCircle2 className="w-4 h-4" /> Ya (Semua Bidang)
-                  </span>
-                </td>
-              </tr>
-              <tr className="hover:bg-slate-50">
-                <td className="py-3 px-4 font-medium">Mengunduh Dokumen / Berkas</td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold text-xs">
-                    <CheckCircle2 className="w-4 h-4" /> Ya (Semua Berkas)
-                  </span>
-                </td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold text-xs">
-                    <CheckCircle2 className="w-4 h-4" /> Ya (Semua Berkas)
-                  </span>
-                </td>
-              </tr>
-              <tr className="hover:bg-slate-50">
-                <td className="py-3 px-4 font-medium">Tambah Arsip Proyek Baru</td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold text-xs">
-                    <CheckCircle2 className="w-4 h-4" /> Ya (Bisa pilih bidang manapun)
-                  </span>
-                </td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-blue-700 font-semibold text-xs">
-                    <CheckCircle2 className="w-4 h-4" /> Ya (Khusus bidang sendiri)
-                  </span>
-                </td>
-              </tr>
-              <tr className="hover:bg-slate-50">
-                <td className="py-3 px-4 font-medium">Mengubah (Edit) Data & Berkas Proyek</td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold text-xs">
-                    <CheckCircle2 className="w-4 h-4" /> Ya (Semua Proyek)
-                  </span>
-                </td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-blue-700 font-semibold text-xs">
-                    <CheckCircle2 className="w-4 h-4" /> Hanya Proyek Bidangnya
-                  </span>
-                </td>
-              </tr>
-              <tr className="hover:bg-slate-50">
-                <td className="py-3 px-4 font-medium">Menghapus Arsip Proyek</td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold text-xs">
-                    <CheckCircle2 className="w-4 h-4" /> Ya (Izin Penuh)
-                  </span>
-                </td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-red-600 font-semibold text-xs">
-                    <XCircle className="w-4 h-4" /> Tidak Diizinkan
-                  </span>
-                </td>
-              </tr>
-              <tr className="hover:bg-slate-50">
-                <td className="py-3 px-4 font-medium">Dashboard Statistik & Grafik Analitik</td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold text-xs">
-                    <CheckCircle2 className="w-4 h-4" /> Tampil Lengkap
-                  </span>
-                </td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-slate-500 font-medium text-xs">
-                    Langsung Tabel Data
-                  </span>
-                </td>
-              </tr>
-              <tr className="hover:bg-slate-50">
-                <td className="py-3 px-4 font-medium">Kelola Akun & Pengguna Sistem</td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold text-xs">
-                    <CheckCircle2 className="w-4 h-4" /> Ya (/dashboard/users)
-                  </span>
-                </td>
-                <td className="py-3 px-4 text-center">
-                  <span className="inline-flex items-center gap-1 text-red-600 font-semibold text-xs">
-                    <XCircle className="w-4 h-4" /> Tidak Ada Akses
-                  </span>
-                </td>
-              </tr>
+              {([
+                ["guest", "Tamu (katalog publik)"],
+                ["external", "Pengguna eksternal (katalog publik)"],
+                ["staffOwn", "Staf bidang sendiri"],
+                ["staffOther", "Staf bidang lain"],
+                ["superAdmin", "Super Admin"],
+              ] as const).map(([role, label]) => (
+                <tr key={role}>
+                  <th className="py-3 px-4 font-medium">{label}</th>
+                  {(["view", "edit", "download", "export", "delete", "restore"] as const).map((action) => (
+                    <td key={action} className="py-3 px-4 text-center">
+                      {ARCHIVE_ACCESS_MATRIX[role][action]
+                        ? <CheckCircle2 className="w-4 h-4 text-emerald-700 mx-auto" aria-label="Diizinkan" />
+                        : <XCircle className="w-4 h-4 text-red-600 mx-auto" aria-label="Tidak diizinkan" />}
+                    </td>
+                  ))}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
+        <p className="text-xs text-slate-600 leading-relaxed">
+          Tamu dan pengguna eksternal hanya memperoleh metadata katalog publik. Staf dapat melihat dan
+          mengekspor metadata lintas bidang; nama dan tautan berkas bidang lain disembunyikan.
+          Tambah arsip hanya untuk bidang sendiri, atau semua bidang bagi Super Admin.
+        </p>
+        <p className="text-xs text-slate-600 leading-relaxed">
+          Kotak sampah hanya dapat diakses Super Admin, termasuk lihat, ekspor, unduh, hapus permanen,
+          dan restore. Arsip di kotak sampah harus dipulihkan sebelum diedit.
+          Restore pada arsip aktif tidak mengubah data.
+        </p>
       </div>
 
       {/* Section 2: Standar 6 Berkas Dokumen Proyek */}

@@ -69,6 +69,12 @@ export interface ProjectData {
   file_spektek: string | null;
   file_rab: string | null;
   file_asb_drawing: string | null;
+  has_spk?: boolean;
+  has_spmk?: boolean;
+  has_ba?: boolean;
+  has_spektek?: boolean;
+  has_rab?: boolean;
+  has_asb_drawing?: boolean;
   uploaded_at: string;
   uploaded_by: number;
   is_deleted?: boolean;

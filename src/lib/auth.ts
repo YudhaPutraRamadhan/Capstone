@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { getSessionUser } from "@/lib/sessionUser";
 import type { SessionUser } from "@/types";
 import { queryOne } from "@/lib/db";
+import { canArchive, isArchiveAdministrator, isArchiveStaff } from "./archive-authorization";
 import {
   SESSION_COOKIE_NAME,
   sessionTtlSeconds,
@@ -63,7 +64,7 @@ function serializeSessionCookie(value: string, maxAge: number): string {
 
 /** Super Admin ditentukan berdasarkan `roles.id = 1`. */
 export function isSuperAdmin(user: SessionUser | null | undefined): boolean {
-  return user?.role_id === 1;
+  return isArchiveAdministrator(user);
 }
 
 /**
@@ -74,9 +75,7 @@ export function canEditProject(
   user: SessionUser | null | undefined,
   projectDivisionId: number
 ): boolean {
-  if (!user || isExternalUser(user)) return false;
-  if (isSuperAdmin(user)) return true;
-  return user.division_id === projectDivisionId;
+  return canArchive(user, "edit", { division_id: projectDivisionId });
 }
 
 /** Penghapusan data bersifat eksklusif milik Super Admin. */
@@ -91,5 +90,5 @@ export function isExternalUser(user: SessionUser | null | undefined): boolean {
 
 /** Staf Internal Kedinasan DPUPKP (Super Admin atau Staf Bidang/UPT). */
 export function isInternalStaff(user: SessionUser | null | undefined): boolean {
-  return user?.role_id === 1 || user?.role_id === 2;
+  return isArchiveStaff(user);
 }

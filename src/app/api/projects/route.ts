@@ -5,6 +5,9 @@ import { getSession, isSuperAdmin } from "@/lib/auth";
 import type { ProjectDataWithDivision } from "@/types";
 import { logActivity } from "@/lib/audit";
 import { ARCHIVE_CODE_CONFLICT, isArchiveCodeConflict } from "@/lib/archive-code";
+import { ArchiveAccessError, requireArchiveAccess, withArchiveWrite } from "@/lib/archive-access";
+import { archiveDto, canArchive, hasArchiveFile, type ArchiveFileField } from "@/lib/archive-authorization";
+import { authorizeAttachments } from "@/lib/attachment-access";
 import {
   escapeCsvField,
   isDocumentComplete,
@@ -14,22 +17,14 @@ import {
   validateNilaiProyek,
 } from "@/lib/utils";
 
+function exportFilename(project: ProjectDataWithDivision, field: ArchiveFileField) {
+  return project[field] ? project[field]!.split("/").pop() || "Ada" : hasArchiveFile(project, field) ? "Ada (akses dibatasi)" : "Kosong";
+}
+
 export async function GET(request: Request) {
   try {
     const user = await getSession();
-    if (!user) {
-      return NextResponse.json(
-        { error: "Sesi tidak ditemukan atau belum login" },
-        { status: 401 }
-      );
-    }
-
-    if (user.role_id === 3) {
-      return NextResponse.json(
-        { error: "Akses ditolak: Pengguna eksternal tidak diizinkan menambahkan arsip proyek." },
-        { status: 403 }
-      );
-    }
+    requireArchiveAccess(user, "view");
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
@@ -37,6 +32,9 @@ export async function GET(request: Request) {
     const divisionId = searchParams.get("division_id");
     const status = searchParams.get("status")?.toLowerCase();
     const isTrash = searchParams.get("trash") === "true";
+    if (isTrash && !canArchive(user, "view", { division_id: null, is_deleted: true })) {
+      throw new ArchiveAccessError(403, "Kotak sampah hanya dapat diakses Super Admin.");
+    }
 
     // Parameter pengurutan (sorting)
     const sortParam = (searchParams.get("sort") || "recent").toLowerCase();
@@ -162,7 +160,8 @@ export async function GET(request: Request) {
       exportFormat === "xlsx" || exportFormat === "excel" || exportFormat === "xls";
 
     if (isCsvExport || isXlsxExport) {
-      const allProjects = await query<ProjectDataWithDivision>(selectQuery, params);
+      requireArchiveAccess(user, "export", isTrash ? { division_id: null, is_deleted: true } : undefined);
+      const allProjects = (await query<ProjectDataWithDivision>(selectQuery, params)).map((project) => archiveDto(user, project));
 
       const headers = [
         "No",
@@ -207,12 +206,7 @@ export async function GET(request: Request) {
           p.deskripsi_singkat || "-",
           isComplete ? "Lengkap" : "Belum Lengkap",
           `${docCount.filled} dari ${docCount.total} berkas`,
-          p.file_spk ? p.file_spk.split("/").pop() || "Ada" : "Kosong",
-          p.file_spmk ? p.file_spmk.split("/").pop() || "Ada" : "Kosong",
-          p.file_ba ? p.file_ba.split("/").pop() || "Ada" : "Kosong",
-          p.file_spektek ? p.file_spektek.split("/").pop() || "Ada" : "Kosong",
-          p.file_rab ? p.file_rab.split("/").pop() || "Ada" : "Kosong",
-          p.file_asb_drawing ? p.file_asb_drawing.split("/").pop() || "Ada" : "Kosong",
+          ...(["file_spk", "file_spmk", "file_ba", "file_spektek", "file_rab", "file_asb_drawing"] as const).map((field) => exportFilename(p, field)),
           p.uploaded_at ? String(p.uploaded_at).slice(0, 10) : "-",
           p.uploader_name || "-",
           p.is_deleted ? "Kotak Sampah" : "Aktif",
@@ -333,7 +327,7 @@ export async function GET(request: Request) {
 
     if (!hasPagination) {
       const projects = await query<ProjectDataWithDivision>(selectQuery, params);
-      return NextResponse.json(projects);
+      return NextResponse.json(projects.map((project) => archiveDto(user, project)));
     }
 
     // Hitung total baris
@@ -353,7 +347,7 @@ export async function GET(request: Request) {
     );
 
     return NextResponse.json({
-      data: projects,
+      data: projects.map((project) => archiveDto(user, project)),
       pagination: {
         page: safePage,
         limit,
@@ -362,6 +356,7 @@ export async function GET(request: Request) {
       },
     });
   } catch (error) {
+    if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Get projects error:", error);
     return NextResponse.json(
       { error: "Terjadi kesalahan pada server saat mengambil data proyek" },
@@ -375,12 +370,7 @@ export async function POST(request: Request) {
   if (csrfError) return csrfError;
   try {
     const user = await getSession();
-    if (!user) {
-      return NextResponse.json(
-        { error: "Sesi tidak ditemukan atau belum login" },
-        { status: 401 }
-      );
-    }
+    requireArchiveAccess(user, "create");
 
     const body = await request.json();
     const {
@@ -537,7 +527,10 @@ export async function POST(request: Request) {
 
     const numericNilaiProyek = typeof nilai_proyek === "number" ? nilai_proyek : parseInt(nilai_proyek || "0", 10) || 0;
 
-    const insertResult = await queryOne<{ id: number }>(
+    requireArchiveAccess(user, "create", { division_id: finalDivisionId });
+    const newProject = await withArchiveWrite(async (client) => {
+      const attachments = await authorizeAttachments(user, { file_spk, file_spmk, file_ba, file_spektek, file_rab, file_asb_drawing }, body.uploadReceipts, client);
+      const insertResult = (await client.query<{ id: number }>(
       `
       INSERT INTO project_data (
         kode_arsip,
@@ -572,17 +565,17 @@ export async function POST(request: Request) {
         numericNilaiProyek,
         nama_proyek.trim(),
         deskripsi_singkat?.trim() || "",
-        file_spk || null,
-        file_spmk || null,
-        file_ba || null,
-        file_spektek || null,
-        file_rab || null,
-        file_asb_drawing || null,
+        attachments.file_spk,
+        attachments.file_spmk,
+        attachments.file_ba,
+        attachments.file_spektek,
+        attachments.file_rab,
+        attachments.file_asb_drawing,
         user.id,
       ]
-    );
+      )).rows[0];
 
-    const newProject = await queryOne<ProjectDataWithDivision>(
+      return (await client.query<ProjectDataWithDivision>(
       `
       SELECT 
         p.*,
@@ -596,8 +589,9 @@ export async function POST(request: Request) {
       LEFT JOIN users del_u ON p.deleted_by = del_u.id
       WHERE p.id = $1
       `,
-      [insertResult!.id]
-    );
+        [insertResult.id]
+      )).rows[0];
+    });
 
     if (newProject) {
       await logActivity({
@@ -615,11 +609,12 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         message: "Data proyek berhasil ditambahkan",
-        project: newProject,
+        project: archiveDto(user, newProject),
       },
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     if ((error as { code?: string }).code === "P0002") {
       return NextResponse.json({ error: "Lampiran telah dihapus. Unggah kembali berkas tersebut." }, { status: 409 });
     }

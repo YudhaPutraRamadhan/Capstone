@@ -20,7 +20,7 @@ function upload(bytes, filename) {
 async function uploadPdf() {
   const response = await upload("%PDF-1.4\n", "attachment-test.pdf");
   assert.equal(response.status, 200);
-  return (await response.json()).filePath;
+  return response.json();
 }
 
 async function project(path, method, body, status) {
@@ -52,20 +52,21 @@ const makeProject = () => project("", "POST", {
   lokasi: "Yogyakarta",
   nilai_proyek: 15000000,
   nama_proyek: "Pemeliharaan Jalan Kota",
-  file_spk: original,
+  file_spk: original.filePath,
+  uploadReceipts: { file_spk: original.uploadReceipt },
 }, 201);
 const first = await makeProject();
 const second = await makeProject();
 
-await project(`/${first.id}`, "PUT", { file_spk: replacement }, 200);
-await access(join(directory, basename(original)));
+await project(`/${first.id}`, "PUT", { file_spk: replacement.filePath, uploadReceipts: { file_spk: replacement.uploadReceipt } }, 200);
+await access(join(directory, basename(original.filePath)));
 await project(`/${second.id}`, "DELETE", {}, 200);
-await access(join(directory, basename(original)));
+await access(join(directory, basename(original.filePath)));
 await project(`/${second.id}?permanent=true`, "DELETE", {}, 200);
-await assert.rejects(access(join(directory, basename(original))), { code: "ENOENT" });
-assert.equal((await fetch(base + original, { headers: { Cookie } })).status, 404);
-await project(`/${first.id}`, "PUT", { file_spk: original }, 409);
+await assert.rejects(access(join(directory, basename(original.filePath))), { code: "ENOENT" });
+assert.equal((await fetch(base + original.filePath, { headers: { Cookie } })).status, 404);
+await project(`/${first.id}`, "PUT", { file_spk: original.filePath }, 409);
 await project(`/${first.id}`, "PUT", { file_spk: null }, 200);
-await assert.rejects(access(join(directory, basename(replacement))), { code: "ENOENT" });
+await assert.rejects(access(join(directory, basename(replacement.filePath))), { code: "ENOENT" });
 await project(`/${first.id}?permanent=true`, "DELETE", {}, 200);
 console.log("Format berkas, referensi bersama, soft delete, penggantian dan hapus permanen lulus.");
