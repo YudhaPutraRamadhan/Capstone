@@ -557,6 +557,7 @@ Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol 
 | Aspek | Implementasi |
 | :--- | :--- |
 | **Penyimpanan kata sandi** | Disimpan sebagai **hash bcrypt** (cost factor 10) — bukan teks biasa. Verifikasi menggunakan `bcrypt.compare` yang tahan *timing attack*. |
+| **Panjang kata sandi** | Minimal **6 karakter** dan maksimal **72 byte**, berlaku pada password sementara, pergantian saat login pertama, dan pengelolaan akun oleh Super Admin. |
 | **Token sesi** | Berformat `<base64url(payload)>.<base64url(HMAC-SHA256)>`. Cookie `dpupkp_session` ditandatangani dengan kunci rahasia server, sehingga **tidak dapat dipalsukan** oleh pihak klien (termasuk dalam menaikkan `role_id` menjadi Super Admin). |
 | **Perbandingan tanda tangan** | Menggunakan `crypto.timingSafeEqual` agar tidak bocor melalui analisis *timing*. |
 | **Validasi payload** | Setiap field payload divalidasi secara *runtime* (bukan sekadar *cast* TypeScript), termasuk masa berlaku token (`exp`). |

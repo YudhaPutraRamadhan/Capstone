@@ -6,6 +6,7 @@ import { useUser } from "@/lib/UserContext";
 import PageHeader from "@/components/dashboard/PageHeader";
 import type { Division } from "@/types";
 import { validatePersonName, validateUsername } from "@/lib/utils";
+import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES } from "@/lib/password-policy.mjs";
 import {
   Users,
   UserPlus,
@@ -174,8 +175,8 @@ export default function UsersManagementPage() {
       return;
     }
 
-    if (addForm.password.trim().length < 12 || new TextEncoder().encode(addForm.password.trim()).length > 72) {
-      setModalError("Kata sandi sementara harus berisi minimal 12 karakter dan maksimal 72 byte.");
+    if (addForm.password.trim().length < MIN_PASSWORD_LENGTH || new TextEncoder().encode(addForm.password.trim()).length > MAX_PASSWORD_BYTES) {
+      setModalError(`Kata sandi sementara harus berisi minimal ${MIN_PASSWORD_LENGTH} karakter dan maksimal ${MAX_PASSWORD_BYTES} byte.`);
       return;
     }
 
@@ -250,8 +251,8 @@ export default function UsersManagementPage() {
     }
 
     const temporaryPassword = editForm.password.trim();
-    if (temporaryPassword && (temporaryPassword.length < 12 || new TextEncoder().encode(temporaryPassword).length > 72)) {
-      setModalError("Kata sandi sementara harus berisi minimal 12 karakter dan maksimal 72 byte.");
+    if (temporaryPassword && (temporaryPassword.length < MIN_PASSWORD_LENGTH || new TextEncoder().encode(temporaryPassword).length > MAX_PASSWORD_BYTES)) {
+      setModalError(`Kata sandi sementara harus berisi minimal ${MIN_PASSWORD_LENGTH} karakter dan maksimal ${MAX_PASSWORD_BYTES} byte.`);
       return;
     }
 
@@ -779,11 +780,12 @@ export default function UsersManagementPage() {
                   <input
                     type="password"
                     required
-                    minLength={6}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    maxLength={MAX_PASSWORD_BYTES}
                     autoComplete="new-password"
                     value={addForm.password}
                     onChange={(e) => setAddForm({ ...addForm, password: e.target.value })}
-                    placeholder="Minimal 12 karakter"
+                    placeholder={`Minimal ${MIN_PASSWORD_LENGTH} karakter`}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -949,7 +951,8 @@ export default function UsersManagementPage() {
                 <div className="relative">
                   <input
                     type="password"
-                    minLength={6}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    maxLength={MAX_PASSWORD_BYTES}
                     autoComplete="new-password"
                     value={editForm.password}
                     onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
@@ -959,7 +962,7 @@ export default function UsersManagementPage() {
                   <Key className="w-4 h-4 text-slate-400 absolute right-3 top-2.5 pointer-events-none" />
                 </div>
                 <span className="text-[11px] text-slate-500 mt-1 block">
-                  Pengguna harus mengganti kata sandi sementara saat masuk berikutnya.
+                  Minimal {MIN_PASSWORD_LENGTH} karakter dan maksimal {MAX_PASSWORD_BYTES} byte. Pengguna harus mengganti kata sandi sementara saat masuk berikutnya.
                 </span>
               </div>
 

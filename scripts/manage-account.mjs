@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import pg from "pg";
+import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES, isRetiredDemoPassword } from "../src/lib/password-policy.mjs";
 
 const [action, username, displayName] = process.argv.slice(2);
 const cleanUsername = username?.trim();
@@ -19,8 +20,11 @@ if (
 const temporaryPassword = process.env.ACCOUNT_TEMP_PASSWORD;
 const connectionString = process.env.MIGRATION_DATABASE_URL;
 if (!connectionString) throw new Error("Tetapkan MIGRATION_DATABASE_URL.");
-if (!temporaryPassword || temporaryPassword.trim().length < 12 || bcrypt.truncates(temporaryPassword)) {
-  throw new Error("Tetapkan ACCOUNT_TEMP_PASSWORD acak dengan minimal 12 karakter dan maksimal 72 byte.");
+if (!temporaryPassword || temporaryPassword.trim().length < MIN_PASSWORD_LENGTH || bcrypt.truncates(temporaryPassword)) {
+  throw new Error(`Tetapkan ACCOUNT_TEMP_PASSWORD acak dengan minimal ${MIN_PASSWORD_LENGTH} karakter dan maksimal ${MAX_PASSWORD_BYTES} byte.`);
+}
+if (isRetiredDemoPassword(temporaryPassword)) {
+  throw new Error("Kata sandi demo lama sudah tidak berlaku. Gunakan kata sandi sementara baru.");
 }
 
 const client = new pg.Client({ connectionString });

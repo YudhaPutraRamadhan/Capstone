@@ -6,6 +6,7 @@
 
 import pg from "pg";
 import bcrypt from "bcryptjs";
+import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES, isRetiredDemoPassword } from "../src/lib/password-policy.mjs";
 import { randomBytes } from "node:crypto";
 import { PROJECTS, USERS } from "./seed-data.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -34,10 +35,10 @@ try {
 }
 const configuredPasswords = USERS.map(({ username }) => passwords?.[username]);
 if (
-  configuredPasswords.some((password) => typeof password !== "string" || password.trim().length < 12 || bcrypt.truncates(password)) ||
+  configuredPasswords.some((password) => typeof password !== "string" || password.trim().length < MIN_PASSWORD_LENGTH || bcrypt.truncates(password) || isRetiredDemoPassword(password)) ||
   new Set(configuredPasswords).size !== USERS.length
 ) {
-  throw new Error("Gunakan kata sandi sementara yang unik untuk setiap akun fixture (minimal 12 karakter dan maksimal 72 byte).");
+  throw new Error(`Gunakan kata sandi sementara baru yang unik untuk setiap akun fixture (minimal ${MIN_PASSWORD_LENGTH} karakter dan maksimal ${MAX_PASSWORD_BYTES} byte); kata sandi demo lama sudah tidak berlaku.`);
 }
 
 async function seedCI() {
