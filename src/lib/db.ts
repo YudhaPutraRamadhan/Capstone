@@ -1,4 +1,4 @@
-import { Pool, type PoolConfig, QueryResult, QueryResultRow } from "pg";
+import { Pool, type PoolConfig, type QueryResult, type QueryResultRow } from "pg";
 
 let pool: Pool | null = null;
 
@@ -12,7 +12,10 @@ export function pgConnectionOptions(): Pick<PoolConfig, "connectionString" | "ss
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   const explicitTls = ["sslmode", "ssl", "sslcert", "sslkey", "sslrootcert"]
     .some((key) => url.searchParams.has(key));
-  return { connectionString, ssl: explicitTls ? undefined : !loopback };
+  return {
+    connectionString,
+    ssl: explicitTls ? undefined : loopback ? false : { rejectUnauthorized: false },
+  };
 }
 
 /**
