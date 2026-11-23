@@ -37,6 +37,7 @@ import type {
   DashboardStats,
 } from "@/types";
 import { useUser } from "@/lib/UserContext";
+import { ARCHIVE_FILE_FIELDS, canArchive, hasArchiveFile, isArchiveAdministrator } from "@/lib/archive-authorization";
 import PageHeader from "@/components/dashboard/PageHeader";
 import { formatRupiah, formatTanggal, isDocumentComplete, countDocuments, TAHUN_ANGGARAN_OPTIONS } from "@/lib/utils";
 
@@ -96,7 +97,7 @@ function DashboardPageContent() {
     message: string;
   } | null>(null);
 
-  const isSuperAdmin = user?.role_id === 1;
+  const isSuperAdmin = isArchiveAdministrator(user);
 
   // Auto-dismiss notification
   useEffect(() => {
@@ -350,11 +351,7 @@ function DashboardPageContent() {
   };
 
   // Can user edit this project
-  const canUserEdit = (projectDivisionId: number) => {
-    if (!user) return false;
-    if (user.role_id === 1) return true; // Super admin can edit anything
-    return user.division_id === projectDivisionId;
-  };
+  const canUserEdit = (project: ProjectDataWithDivision) => canArchive(user, "edit", project);
 
   // Compute calculated stats fallback if /api/stats is not available
   const computedStats = useMemo(() => {
@@ -638,7 +635,7 @@ function DashboardPageContent() {
                   </button>
                 </div>
               )}
-              {viewMode === "active" && user?.role_id !== 3 && (
+              {viewMode === "active" && canArchive(user, "create") && (
                 <Link
                   href="/dashboard/tambah"
                   className="inline-flex items-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#0457cb] transition-colors"
@@ -947,7 +944,7 @@ function DashboardPageContent() {
                   const complete = isDocumentComplete(project);
                   const docsCount = countDocuments(project);
                   const rowNumber = (currentPage - 1) * pageSize + idx + 1;
-                  const canEdit = canUserEdit(project.division_id);
+                  const canEdit = canUserEdit(project);
 
                   return (
                     <tr
@@ -1308,7 +1305,7 @@ function DashboardPageContent() {
 
               {/* Checklist 6 Dokumen Strategis */}
               <div className="space-y-3 border-t border-[#dee3e9] pt-5">
-                {!(isSuperAdmin || (user && detailProject && user.division_id === detailProject.division_id)) && (
+                {!canArchive(user, "download", detailProject) && (
                   <div className="flex items-start gap-2.5 rounded-[16px] bg-[#fffbeb] border border-[#fef08a] p-3 text-xs text-[#92400e]">
                     <Lock className="h-4 w-4 text-[#d97706] shrink-0 mt-0.5" />
                     <div>
@@ -1360,7 +1357,7 @@ function DashboardPageContent() {
                       file: detailProject.file_asb_drawing,
                     },
                   ].map((doc, idx) => {
-                    const hasFile = Boolean(doc.file);
+                    const hasFile = hasArchiveFile(detailProject, ARCHIVE_FILE_FIELDS[idx]);
                     return (
                       <div
                         key={idx}
@@ -1381,13 +1378,13 @@ function DashboardPageContent() {
                               {doc.label}
                             </p>
                             <p className="text-[10px] text-[#5d6c7b] truncate">
-                              {hasFile ? doc.file : "Belum diunggah"}
+                              {hasFile ? doc.file || "Akses berkas dibatasi" : "Belum diunggah"}
                             </p>
                           </div>
                         </div>
 
-                        {hasFile && doc.file && (
-                          (isSuperAdmin || (user && user.division_id === detailProject.division_id)) ? (
+                        {hasFile && (
+                          canArchive(user, "download", detailProject) && doc.file ? (
                             <a
                               href={doc.file}
                               target="_blank"
@@ -1441,7 +1438,7 @@ function DashboardPageContent() {
                 Tutup
               </button>
 
-              {canUserEdit(detailProject.division_id) && (
+              {canUserEdit(detailProject) && (
                 <Link
                   href={`/dashboard/${detailProject.id}/edit`}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#0064e0] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#0457cb]"

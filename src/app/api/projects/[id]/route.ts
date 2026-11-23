@@ -1,10 +1,13 @@
 import { checkMutationOrigin } from "@/lib/csrf";
 import { logActivity } from "@/lib/audit";
 import { NextResponse } from "next/server";
-import { queryOne, execute, getPgPool } from "@/lib/db";
+import { queryOne, getPgPool } from "@/lib/db";
 import { processAttachmentCleanup } from "@/lib/archive-cleanup.mjs";
 import { getUploadDirectory } from "@/lib/upload-storage";
-import { getSession, canEditProject, canDeleteProject, isSuperAdmin } from "@/lib/auth";
+import { getSession, isSuperAdmin } from "@/lib/auth";
+import { ArchiveAccessError, requireArchiveAccess, withArchiveWrite } from "@/lib/archive-access";
+import { archiveDto, canArchive } from "@/lib/archive-authorization";
+import { authorizeAttachments } from "@/lib/attachment-access";
 import type { ProjectData, ProjectDataWithDivision } from "@/types";
 import { validateKodeArsip, validateProjectText, validateNilaiProyek } from "@/lib/utils";
 import { ARCHIVE_CODE_CONFLICT, isArchiveCodeConflict } from "@/lib/archive-code";
@@ -25,12 +28,7 @@ export async function GET(
 ) {
   try {
     const user = await getSession();
-    if (!user) {
-      return NextResponse.json(
-        { error: "Sesi tidak ditemukan atau belum login" },
-        { status: 401 }
-      );
-    }
+    requireArchiveAccess(user, "view");
 
     const { id } = await context.params;
     const projectId = parseInt(id, 10);
@@ -56,15 +54,17 @@ export async function GET(
 
     const project = await queryOne<ProjectDataWithDivision>(queryStr, [projectId]);
 
-    if (!project || (project.is_deleted && user.role_id !== 1)) {
+    if (!project) {
       return NextResponse.json(
         { error: "Data proyek tidak ditemukan atau telah dihapus" },
         { status: 404 }
       );
     }
 
-    return NextResponse.json(project);
+    requireArchiveAccess(user, "view", project);
+    return NextResponse.json(archiveDto(user, project));
   } catch (error) {
+    if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Get project detail error:", error);
     return NextResponse.json(
       { error: "Terjadi kesalahan pada server saat mengambil detail proyek" },
@@ -81,12 +81,7 @@ export async function PUT(
   if (csrfError) return csrfError;
   try {
     const user = await getSession();
-    if (!user) {
-      return NextResponse.json(
-        { error: "Sesi tidak ditemukan atau belum login" },
-        { status: 401 }
-      );
-    }
+    requireArchiveAccess(user, "view");
 
     const { id } = await context.params;
     const projectId = parseInt(id, 10);
@@ -111,14 +106,12 @@ export async function PUT(
     }
 
     // RBAC: only Super Admin or users belonging to this project's division can edit
-    if (!canEditProject(user, existingProject.division_id)) {
-      return NextResponse.json(
-        { error: "Anda tidak memiliki wewenang untuk mengubah data proyek divisi ini" },
-        { status: 403 }
-      );
-    }
+    requireArchiveAccess(user, "edit", existingProject);
 
     const body = await request.json();
+    if (!isSuperAdmin(user) && body.division_id !== undefined && Number(body.division_id) !== existingProject.division_id) {
+      throw new ArchiveAccessError(403, "Staf tidak dapat memindahkan arsip ke bidang lain.");
+    }
 
     let finalDivisionId = existingProject.division_id;
     if (isSuperAdmin(user) && body.division_id) {
@@ -214,7 +207,13 @@ export async function PUT(
     const fileRab = body.file_rab !== undefined ? (body.file_rab || null) : existingProject.file_rab;
     const fileAsbDrawing = body.file_asb_drawing !== undefined ? (body.file_asb_drawing || null) : existingProject.file_asb_drawing;
 
-    await execute(
+    const updatedProject = await withArchiveWrite(async (client) => {
+      const current = (await client.query<ProjectData>("SELECT * FROM project_data WHERE id = $1 FOR UPDATE", [projectId])).rows[0];
+      if (!current) throw new ArchiveAccessError(404, "Data proyek tidak ditemukan.");
+      requireArchiveAccess(user, "edit", current);
+      const attachments = await authorizeAttachments(user, { file_spk: fileSpk, file_spmk: fileSpmk, file_ba: fileBa,
+        file_spektek: fileSpektek, file_rab: fileRab, file_asb_drawing: fileAsbDrawing }, body.uploadReceipts, client);
+      await client.query(
       `
       UPDATE project_data SET
         kode_arsip = $1,
@@ -246,18 +245,17 @@ export async function PUT(
         nilaiProyek,
         namaProyek,
         deskripsiSingkat,
-        fileSpk,
-        fileSpmk,
-        fileBa,
-        fileSpektek,
-        fileRab,
-        fileAsbDrawing,
+        attachments.file_spk,
+        attachments.file_spmk,
+        attachments.file_ba,
+        attachments.file_spektek,
+        attachments.file_rab,
+        attachments.file_asb_drawing,
         projectId,
       ]
     );
 
-    await cleanRetiredAttachments();
-    const updatedProject = await queryOne<ProjectDataWithDivision>(
+      return (await client.query<ProjectDataWithDivision>(
       `
       SELECT 
         p.*,
@@ -270,7 +268,9 @@ export async function PUT(
       WHERE p.id = $1
       `,
       [projectId]
-    );
+      )).rows[0];
+    });
+    await cleanRetiredAttachments();
 
     if (updatedProject) {
       await logActivity({
@@ -287,9 +287,10 @@ export async function PUT(
 
     return NextResponse.json({
       message: "Data proyek berhasil diperbarui",
-      project: updatedProject,
+      project: archiveDto(user, updatedProject),
     });
   } catch (error) {
+    if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     if ((error as { code?: string }).code === "P0002") {
       return NextResponse.json({ error: "Lampiran telah dihapus. Unggah kembali berkas tersebut." }, { status: 409 });
     }
@@ -312,20 +313,8 @@ export async function DELETE(
   if (csrfError) return csrfError;
   try {
     const user = await getSession();
-    if (!user) {
-      return NextResponse.json(
-        { error: "Sesi tidak ditemukan atau belum login" },
-        { status: 401 }
-      );
-    }
-
-    // RBAC: Only Super Admin can delete projects
-    if (!canDeleteProject(user)) {
-      return NextResponse.json(
-        { error: "Hanya Super Admin yang berhak menghapus data proyek" },
-        { status: 403 }
-      );
-    }
+    requireArchiveAccess(user, "view");
+    if (!canArchive(user, "delete", { division_id: null })) throw new ArchiveAccessError(403, "Hanya Super Admin yang berhak menghapus arsip.");
 
     const { id } = await context.params;
     const projectId = parseInt(id, 10);
@@ -346,19 +335,15 @@ export async function DELETE(
       // Body opsional
     }
 
-    const existingProject = await queryOne("SELECT id FROM project_data WHERE id = $1", [
-      projectId,
-    ]);
-
-    if (!existingProject) {
-      return NextResponse.json(
-        { error: "Data proyek tidak ditemukan" },
-        { status: 404 }
-      );
-    }
+    await withArchiveWrite(async (client) => {
+      const project = (await client.query<ProjectData>("SELECT * FROM project_data WHERE id = $1 FOR UPDATE", [projectId])).rows[0];
+      if (!project) throw new ArchiveAccessError(404, "Data proyek tidak ditemukan.");
+      requireArchiveAccess(user, "delete", project);
+      if (isPermanent) await client.query("DELETE FROM project_data WHERE id = $1", [projectId]);
+      else await client.query("UPDATE project_data SET is_deleted = TRUE, deleted_at = CURRENT_TIMESTAMP, deleted_by = $1 WHERE id = $2", [user.id, projectId]);
+    });
 
     if (isPermanent) {
-      await execute("DELETE FROM project_data WHERE id = $1", [projectId]);
       await cleanRetiredAttachments();
       await logActivity({
         userId: user.id,
@@ -375,11 +360,6 @@ export async function DELETE(
       });
     }
 
-    await execute(
-      "UPDATE project_data SET is_deleted = TRUE, deleted_at = CURRENT_TIMESTAMP, deleted_by = $1 WHERE id = $2",
-      [user.id, projectId]
-    );
-
     await logActivity({
       userId: user.id,
       userName: user.name,
@@ -395,6 +375,7 @@ export async function DELETE(
       message: "Data proyek berhasil dipindahkan ke kotak sampah (soft delete)",
     });
   } catch (error) {
+    if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Delete project error:", error);
     return NextResponse.json(
       { error: "Terjadi kesalahan pada server saat menghapus data proyek" },

@@ -6,8 +6,9 @@ import path from "path";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
 import { getSessionUser } from "@/lib/sessionUser";
 import type { SessionUser } from "@/types";
-import { queryOne } from "@/lib/db";
 import { getUploadDirectory } from "@/lib/upload-storage";
+import { authorizeDocument } from "@/lib/attachment-access";
+import { ArchiveAccessError } from "@/lib/archive-access";
 
 export const config = { api: { bodyParser: false, responseLimit: false } };
 
@@ -66,54 +67,12 @@ async function documentResponse(request: Request, filename: string, user: Sessio
       );
     }
 
-    // 2. Kebijakan Kerahasiaan Dokumen Antar-Bidang (RBAC Ketat):
-    // Cari proyek yang memiliki berkas ini di PostgreSQL.
-    const matchPath = `/docs/${cleanFilename}`;
-    const project = await queryOne<{
-      id: number;
-      division_id: number;
-      nama_proyek: string;
-      division_name?: string;
-    }>(
-      `
-      SELECT p.id, p.division_id, p.nama_proyek, d.division_name
-      FROM project_data p
-      LEFT JOIN divisions d ON p.division_id = d.id
-      WHERE p.file_spk = $1 OR p.file_spk = $2
-         OR p.file_spmk = $1 OR p.file_spmk = $2
-         OR p.file_ba = $1 OR p.file_ba = $2
-         OR p.file_spektek = $1 OR p.file_spektek = $2
-         OR p.file_rab = $1 OR p.file_rab = $2
-         OR p.file_asb_drawing = $1 OR p.file_asb_drawing = $2
-      LIMIT 1
-      `,
-      [matchPath, cleanFilename]
-    );
-
-    // Jika berkas terikat pada proyek tertentu, periksa hak akses divisi pengguna:
-    if (project) {
-      const isSuperAdminUser = user.role_id === 1;
-      const isOwnDivision = user.division_id === project.division_id;
-
-      if (!isSuperAdminUser && !isOwnDivision) {
-        return Response.json(
-          {
-            error: `Akses ditolak: Dokumen proyek "${project.nama_proyek}" bersifat rahasia untuk bidang Anda. Hanya personil ${project.division_name || "divisi terkait"} atau Super Admin yang berhak mengunduh berkas fisik ini.`,
-          },
-          { status: 403 }
-        );
-      }
-    }
-
-    // A retired file is unavailable even if a storage failure delayed unlink.
-    const retired = await queryOne(
-      "SELECT 1 FROM archive_file_cleanup WHERE lower(filename) = lower($1) AND retired_at IS NOT NULL LIMIT 1",
-      [cleanFilename]
-    );
-    if (retired) return Response.json({ error: "Berkas tidak ditemukan." }, { status: 404 });
+    // Check every reference, including trash; an orphan never becomes readable
+    // merely because a user knows its name. Pending reads need the uploader's receipt.
+    const authorizedFilename = await authorizeDocument(user, cleanFilename, request.headers.get("x-upload-receipt"));
 
     // 3. Layani berkas jika ada di disk fisik
-    const filePath = path.join(getUploadDirectory(), cleanFilename);
+    const filePath = path.join(getUploadDirectory(), authorizedFilename);
     const file = await open(filePath, "r").catch((error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return null;
       throw error;
@@ -127,8 +86,8 @@ async function documentResponse(request: Request, filename: string, user: Sessio
         const { size } = stats;
         const headers = new Headers({
           "Accept-Ranges": "bytes",
-          "Content-Type": CONTENT_TYPES[path.extname(cleanFilename).toLowerCase()] ?? "application/octet-stream",
-          "Content-Disposition": `attachment; filename="${cleanFilename}"`,
+          "Content-Type": CONTENT_TYPES[path.extname(authorizedFilename).toLowerCase()] ?? "application/octet-stream",
+          "Content-Disposition": `attachment; filename="${authorizedFilename}"`,
           "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "default-src 'none'; sandbox",
           "Cache-Control": "private, max-age=0, must-revalidate",
@@ -154,6 +113,7 @@ async function documentResponse(request: Request, filename: string, user: Sessio
 
     return Response.json({ error: "Berkas tidak ditemukan di penyimpanan." }, { status: 404 });
   } catch (error) {
+    if (error instanceof ArchiveAccessError) return Response.json({ error: error.message }, { status: error.status });
     console.error("Error serving document:", error);
     return Response.json({ error: "Gagal mengambil dokumen" }, { status: 500 });
   }

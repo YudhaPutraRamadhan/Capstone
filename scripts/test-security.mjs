@@ -219,7 +219,7 @@ async function main() {
 
   if (uploadBody?.filePath) {
     const dl = await fetch(`${BASE}${uploadBody.filePath}`, {
-      headers: { Cookie: adminCookie },
+      headers: { Cookie: adminCookie, "X-Upload-Receipt": uploadBody.uploadReceipt },
     });
     check("berkas hasil unggahan dapat diunduh (200)", dl.status === 200, `status=${dl.status}`);
     check(
@@ -235,7 +235,7 @@ async function main() {
     const res = await fetch(`${BASE}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: "bidang_sda", password: "salah" }),
+      body: JSON.stringify({ username: "security_rate_limit_fixture", password: "salah" }),
     });
     if (res.status === 429) {
       limited = true;

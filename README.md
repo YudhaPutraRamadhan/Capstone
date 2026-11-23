@@ -41,19 +41,23 @@ Sistem dibatasi secara spesifik untuk pengguna dengan alokasi sebagai berikut:
 
 ### 3. Matriks Hak Akses dan Kewenangan (*Role-Based Access Control* / RBAC)
 
-| Hak Akses / Aksi | Super Admin (1 Akun) | User Biasa - Bidang / UPT / Sekretariat (9 Akun) | Pengguna Eksternal |
-| :--- | :--- | :--- | :--- |
-| **View (Melihat & Mencari Data)** | Dapat melihat dan mencari seluruh data serta berkas dari semua divisi. | **Terbuka Lintas Bidang:** Dapat melihat dan mencari berkas, pekerjaan, serta data dari **semua bidang/divisi lain** demi transparansi. | Dapat melihat katalog arsip publik (tanpa berkas fisik). |
-| **Create (Menambah/Unggah Data)** | Dapat menambah data proyek dan mengunggah berkas untuk divisi mana pun. | **Terbatas Divisi Sendiri:** Hanya dapat menambah data dan mengunggah berkas yang otomatis dikunci pada divisinya sendiri. | Dapat mengirim feedback/aspirasi. |
-| **Edit (Mengubah Data)** | Dapat mengubah seluruh data dan deskripsi lintas divisi. | **Terbatas Divisi Sendiri:** Hanya dapat mengedit data, berkas, serta teks deskripsi yang sesuai dengan bidang/divisinya sendiri. | Tidak memiliki akses. |
-| **Download (Mengunduh Berkas)** | Dapat mengunduh seluruh lampiran berkas proyek. | Dapat mengunduh seluruh lampiran berkas proyek. | Tidak memiliki akses. |
-| **Delete (Menghapus Data)** | **Wewenang Eksklusif:** Satu-satunya pihak yang memiliki wewenang menghapus (*delete*) data (soft delete dengan catatan alasan + opsi hapus permanen). | **Dilarang Menghapus:** Tidak memiliki akses hapus. Penghapusan harus melalui atau sepengetahuan Super Admin. | Tidak memiliki akses. |
-| **Manage Users (Kelola Pengguna)** | Dapat mengelola kredensial seluruh akun pengguna sistem. | Tidak memiliki akses. | Tidak memiliki akses. |
-| **Restore (Pulihkan Data)** | Dapat memulihkan data yang terhapus dari kotak sampah. | Tidak memiliki akses. | Tidak memiliki akses. |
-| **Ekspor Data (CSV/Excel)** | Dapat mengekspor seluruh data arsip ke format CSV atau Excel. | Tidak memiliki akses. | Tidak memiliki akses. |
-| **Log Aktivitas** | Dapat melihat audit trail seluruh aktivitas pengguna. | Tidak memiliki akses. | Tidak memiliki akses. |
-| **Buku Tamu** | Dapat menginspeksi dan memantau buku tamu digital. | Dapat menginspeksi buku tamu. | Dapat mengisi buku tamu. |
-| **Feedback/Aspirasi** | Dapat mengelola dan menindaklanjuti feedback. | Dapat melihat feedback. | Dapat mengirim feedback/aspirasi. |
+| Pengguna terhadap arsip aktif | Lihat | Edit | Unduh berkas | Ekspor metadata | Hapus | Restore |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tamu | Katalog publik | Tidak | Tidak | Katalog publik | Tidak | Tidak |
+| Pengguna eksternal | Katalog publik | Tidak | Tidak | Katalog publik | Tidak | Tidak |
+| Staf bidang sendiri | Ya | Ya | Ya | Ya | Tidak | Tidak |
+| Staf bidang lain | Metadata | Tidak | Tidak | Metadata | Tidak | Tidak |
+| Super Admin | Ya | Ya | Ya | Ya | Ya | Ya |
+
+Kotak sampah hanya untuk Super Admin; arsip terhapus harus dipulihkan sebelum diedit.
+Nama/URL lampiran bidang lain disembunyikan dari metadata dan ekspor staf.
+Tambah arsip hanya di bidang sendiri bagi staf; Super Admin dapat memilih semua bidang.
+Kelola akun/bidang, audit log, buku tamu, dan pengelolaan aspirasi tetap khusus Super Admin.
+
+Kebijakan server, kontrak API lampiran, status respons, dan pengujiannya dijelaskan dalam
+[matriks otorisasi arsip](docs/AUTHORIZATION_MATRIX.md). Panduan Pengguna di dashboard
+menggunakan matriks yang sama dengan API. Tes penerimaan: `npm run test:authorization`
+(juga dijalankan oleh `npm test`).
 
 ### 4. Fitur, Fungsionalitas, & Spesifikasi Teknis Khusus
 * **Prioritas Pengembangan:** Mengutamakan fungsionalitas sistem yang berjalan dengan baik, stabil, dan cepat dibandingkan estetika visual yang rumit (berdasarkan arahan Pak Budi).
@@ -141,7 +145,7 @@ Menggunakan pendekatan **Thematic Analysis (Analisis Tematik)** yang mengelompok
 | 4 | **Fitur Pencarian dan Detail Data Proyek** | Pencarian berbasis kata kunci pada kolom tabel untuk memfilter berkas proyek secara instan, serta kapabilitas membuka detail informasi data secara mendalam. Terbuka bagi seluruh tingkat pengguna demi memfasilitasi transparansi informasi lintas bidang. |
 | 5 | **Fitur Tambah/Unggah Data Proyek** | Memfasilitasi pengguna memasukkan entri proyek strategis baru, mencakup **9 atribut deskripsi terstruktur** (`Kode Arsip`, `Tahun`, `Program`, `Kegiatan`, `Sub Kegiatan`, `Lokasi`, `Nilai Proyek`, `Nama Proyek`, `Deskripsi Singkat`) dan **pengunggahan hingga 6 tipe dokumen fisik** (`SPK`, `SPMK`, `BA`, `Spektek`, `RAB`, dan `Asb Drawing`) hingga 1 GiB per berkas. Lampiran berkas dapat diunggah bertahap sesuai progres pekerjaan proyek. Untuk User Biasa, sistem otomatis mengunci klasifikasi data di bawah divisi pengguna yang bersangkutan. |
 | 6 | **Fitur Ubah/Edit Data Proyek** | Memperbarui informasi teks deskripsi atau lampiran berkas proyek yang sudah ada di basis data. Akses edit bagi Super Admin terbuka secara global, sedangkan bagi User Biasa divalidasi oleh sistem dan hanya diizinkan pada dokumen milik divisinya sendiri. |
-| 7 | **Fitur Unduh File Dokumen** | Memberikan kapabilitas bagi semua pengguna untuk mengunduh lampiran berkas proyek strategis secara langsung berupa berkas digital melalui halaman detail proyek yang menampilkan *checklist* 6 dokumen fisik. |
+| 7 | **Fitur Unduh File Dokumen** | Memberikan kapabilitas bagi Super Admin dan staf bidang pemilik arsip untuk mengunduh lampiran berkas proyek strategis secara langsung berupa berkas digital melalui halaman detail proyek yang menampilkan *checklist* 6 dokumen fisik. |
 | 8 | **Fitur Hapus Data Proyek** | Menghapus rekaman data proyek strategis secara permanen dari basis data (soft delete dengan catatan alasan + opsi hapus permanen). Hak operasional fitur ini dikunci secara mutlak dan hanya ditampilkan pada antarmuka Super Admin. |
 | 9 | **Fitur Kelola Pengguna** | Kontrol manajemen akun khusus bagi Super Admin untuk mendaftarkan, memonitor, atau menyesuaikan data kredensial dari total 10 pengguna sistem (1 Super Admin dan 9 User Biasa yang mewakili 5 Bidang, 3 UPT, dan 1 Sekretariat). |
 | 10 | **Fitur Logout** | Menghapus sesi aktif pengguna yang sedang berjalan, keluar dari aplikasi secara aman, dan mengarahkan kembali tampilan ke halaman *login* utama. |
@@ -161,7 +165,7 @@ Menggunakan pendekatan **Thematic Analysis (Analisis Tematik)** yang mengelompok
 #### 2.2.1 Use Case Diagram
 Terdapat tiga aktor utama dalam sistem:
 * **Super Admin:** Memiliki akses ke seluruh *use case*: `Login`, `Logout`, `Melihat Detail Data Surat/File`, `Mencari Data Surat/File`, `Menambah Data Surat/File`, `Mengedit Data Surat/File`, `Mengunduh File`, `Menghapus Data Surat/File` (soft delete + restore), `Kelola Pengguna`, `Ekspor Data (CSV/Excel)`, dan `Melihat Log Aktivitas`.
-* **User Biasa:** Memiliki akses ke *use case*: `Login`, `Logout`, `Melihat Detail Data Surat/File` (semua bidang), `Mencari Data Surat/File` (semua bidang), `Menambah Data Surat/File` (khusus bidangnya), `Mengedit Data Surat/File` (khusus bidangnya), dan `Mengunduh File`.
+* **User Biasa:** Memiliki akses ke *use case*: `Login`, `Logout`, `Melihat Detail Data Surat/File` (semua bidang), `Mencari Data Surat/File` (semua bidang), `Menambah Data Surat/File` (khusus bidangnya), `Mengedit Data Surat/File` (khusus bidangnya), dan `Mengunduh File` (khusus bidangnya).
 * **Pengguna Eksternal:** Memiliki akses ke *use case*: `Login`/`Registrasi`, `Melihat Katalog Arsip Publik`, `Mengisi Buku Tamu`, `Mengirim Feedback/Aspirasi`, dan `Mengekspor Data CSV`.
 
 #### 2.2.2 Activity Diagram
@@ -479,7 +483,7 @@ classDiagram
     User "1" -- "0..*" Feedback : meninjau
 ```
 
-> **Catatan implementasi:** pada kode sumber, penentuan peran tidak diwujudkan melalui pewarisan kelas secara literal, melainkan melalui pemeriksaan nilai `role_id` pada fungsi `isSuperAdmin()` (nilai `1` menandai Super Admin) dan `canEditProject()` yang membandingkan `division_id` pengguna dengan `division_id` proyek. Class Diagram di atas menggambarkan model konseptual hak akses yang berlaku.
+> **Catatan implementasi:** pada kode sumber, penentuan hak arsip menggunakan matriks bersama dan `canArchive()` di `src/lib/archive-authorization.ts`, dengan pemeriksaan role, bidang, operasi, dan status arsip pada server. Class Diagram di atas menggambarkan model konseptual hak akses yang berlaku.
 
 #### 2.2.6 Rancangan Antarmuka (Wireframe Dashboard)
 Rancangan *wireframe* halaman utama (**Sistem Arsip Proyek Strategis**) terdiri dari elemen-elemen fungsional berikut:
@@ -571,12 +575,13 @@ Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol 
 | Kewenangan | Penegakan di server |
 | :--- | :--- |
 | Menambah data | User Biasa terkunci pada `division_id` miliknya; percobaan menunjuk divisi lain ditolak `403`. |
-| Mengubah data | Hanya Super Admin atau pemilik divisi proyek (`canEditProject`). |
-| Menghapus data | Eksklusif Super Admin (`canDeleteProject`). Soft delete dengan catatan alasan + opsi hapus permanen. |
+| Mengubah data | `canArchive`: Super Admin atau staf bidang pemilik, pada arsip aktif. |
+| Menghapus data | `canArchive`: eksklusif Super Admin. Soft delete dengan catatan alasan + opsi hapus permanen. |
 | Memulihkan data | Eksklusif Super Admin (restore dari kotak sampah). |
 | Kelola pengguna | Eksklusif Super Admin pada seluruh *endpoint* `GET`/`POST`/`PUT`/`DELETE` `/api/users`. |
-| Melihat data | Terbuka lintas divisi (memenuai kebutuhan transparansi antar unit kerja). |
-| Ekspor data (CSV/Excel) | Eksklusif Super Admin. |
+| Melihat data | Metadata aktif lintas bidang untuk staf; katalog publik untuk tamu/eksternal. Kotak sampah khusus Super Admin. |
+| Unduh berkas | Super Admin atau staf bidang pemilik arsip aktif. Nama/URL lampiran bidang lain disembunyikan. |
+| Ekspor data (CSV/Excel) | Mengikuti hak lihat metadata: staf lintas bidang dengan redaksi lampiran; tamu/eksternal hanya katalog publik; kotak sampah khusus Super Admin. |
 | Log aktivitas | Eksklusif Super Admin. |
 | Portal publik | Pengguna eksternal dapat mengakses katalog arsip, buku tamu, dan feedback tanpa akun internal. |
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
+import { canArchive, isArchiveAdministrator } from "@/lib/archive-authorization";
 import {
   formatRupiah,
   parseRupiah,
@@ -154,9 +155,7 @@ export default function EditProyekPage() {
           return;
         }
 
-        const isSuperAdmin = user.role_id === 1;
-        const isOwnerDivision = user.division_id === project.division_id;
-        if (!isSuperAdmin && !isOwnerDivision) {
+        if (!canArchive(user, "edit", project)) {
           setUnauthorized(true);
           setLoading(false);
           return;
@@ -254,7 +253,7 @@ export default function EditProyekPage() {
   };
 
   // Upload single file helper
-  const uploadFile = async (file: File, docType?: string): Promise<string> => {
+  const uploadFile = async (file: File, docType?: string): Promise<{ path: string; receipt: string }> => {
     const body = new FormData();
     body.append("file", file);
     if (docType) body.append("doc_type", docType);
@@ -270,7 +269,8 @@ export default function EditProyekPage() {
     }
 
     const data = await res.json();
-    return data.filePath || data.url || data.path || data.file_path || "";
+    if (!data.filePath || !data.uploadReceipt) throw new Error("Tanda terima unggahan tidak tersedia. Coba unggah kembali.");
+    return { path: data.filePath, receipt: data.uploadReceipt };
   };
 
   // Handle Submit PUT
@@ -344,6 +344,7 @@ export default function EditProyekPage() {
 
     try {
       // 1. Process files: keep existing, or upload new replacement
+      const uploadReceipts: Record<string, string> = {};
       const finalFiles: Record<string, string | null> = {
         file_spk: existingFiles.spk,
         file_spmk: existingFiles.spmk,
@@ -374,13 +375,9 @@ export default function EditProyekPage() {
         const newFile = newFiles[stateKey];
         if (newFile) {
           setUploadProgress(`Mengunggah berkas pengganti ${newFile.name}...`);
-          const path = await uploadFile(newFile, stateKey);
-          if (!path) {
-            throw new Error(
-              `Berkas ${newFile.name} gagal diunggah. Perubahan tidak disimpan.`
-            );
-          }
-          finalFiles[payloadKey] = path;
+          const uploaded = await uploadFile(newFile, stateKey);
+          finalFiles[payloadKey] = uploaded.path;
+          uploadReceipts[payloadKey] = uploaded.receipt;
         }
       }
 
@@ -399,6 +396,7 @@ export default function EditProyekPage() {
         nama_proyek: formData.nama_proyek.trim(),
         deskripsi_singkat: formData.deskripsi_singkat.trim(),
         ...finalFiles,
+        uploadReceipts,
       };
 
       const res = await fetch(`/api/projects/${id}`, {
@@ -427,7 +425,7 @@ export default function EditProyekPage() {
     }
   };
 
-  const isSuperAdmin = user?.role_id === 1;
+  const isSuperAdmin = isArchiveAdministrator(user);
 
   // (selectedDivision tidak lagi dibutuhkan setelah kodeCheck dihapus)
 

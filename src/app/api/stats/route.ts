@@ -2,16 +2,12 @@ import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import type { DashboardStats } from "@/types";
+import { ArchiveAccessError, requireArchiveAccess } from "@/lib/archive-access";
 
 export async function GET() {
   try {
     const user = await getSession();
-    if (!user) {
-      return NextResponse.json(
-        { error: "Sesi tidak ditemukan atau belum login" },
-        { status: 401 }
-      );
-    }
+    requireArchiveAccess(user, "view");
 
     // 1. Total arsip
     const totalRow = await queryOne<{ count: string | number }>(
@@ -151,6 +147,7 @@ export async function GET() {
 
     return NextResponse.json(stats);
   } catch (error) {
+    if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Get stats error:", error);
     return NextResponse.json(
       { error: "Terjadi kesalahan pada server saat mengambil data statistik" },

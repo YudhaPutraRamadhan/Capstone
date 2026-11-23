@@ -12,6 +12,8 @@ import { getSession } from "@/lib/auth";
 import { getUploadDirectory, getMaxUploadBytes } from "@/lib/upload-storage";
 import { ALLOWED_FILE_EXTENSIONS, getAllowedExtensionsForDocType } from "@/lib/utils";
 import { matchesUploadFormat, scanUpload } from "@/lib/upload-validation";
+import { ArchiveAccessError, requireArchiveAccess } from "@/lib/archive-access";
+import { issueUploadReceipt } from "@/lib/upload-receipt";
 
 export const runtime = "nodejs";
 const MULTIPART_OVERHEAD = 64 * 1024;
@@ -32,9 +34,8 @@ export async function POST(request: Request) {
   let writeFinished: Promise<void> | undefined;
   let diskError: unknown;
   try {
-    if (!(await getSession())) {
-      return NextResponse.json({ error: "Sesi tidak ditemukan atau belum login" }, { status: 401 });
-    }
+    const user = await getSession();
+    requireArchiveAccess(user, "upload");
     const contentType = request.headers.get("content-type") ?? "";
     if (!request.body || !/^multipart\/form-data\s*(?:;|$)/i.test(contentType)) {
       return NextResponse.json({ error: "Kirim satu berkas menggunakan multipart/form-data." }, { status: 400 });
@@ -142,6 +143,7 @@ export async function POST(request: Request) {
     }
     const safeBase = originalName.slice(0, -extension.length).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 100);
     const filename = `${id}_${safeBase || "dokumen"}${extension}`;
+    const uploadReceipt = issueUploadReceipt(user, filename);
     await rename(temporaryPath, path.join(directory, filename));
     temporaryPath = undefined;
 
@@ -154,8 +156,10 @@ export async function POST(request: Request) {
       fileName: originalName,
       size,
       contentType: CONTENT_TYPES[extension],
-    });
+      uploadReceipt,
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     if (error instanceof UploadLimitError) {
       return NextResponse.json({ error: error.message }, { status: 413 });
     }

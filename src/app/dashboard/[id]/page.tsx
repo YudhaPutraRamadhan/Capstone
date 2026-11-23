@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
+import { canArchive, hasArchiveFile, type ArchiveFileField } from "@/lib/archive-authorization";
 import { formatRupiah, formatTanggal, countDocuments } from "@/lib/utils";
 import type { ProjectDataWithDivision } from "@/types";
 import {
@@ -99,10 +100,9 @@ export default function DetailProyekPage() {
   };
 
   // RBAC checks
-  const isSuperAdmin = user?.role_id === 1;
-  const canEdit =
-    isSuperAdmin || (user?.division_id !== null && user?.division_id === project?.division_id);
-  const canDelete = isSuperAdmin;
+  const canEdit = canArchive(user, "edit", project ?? undefined);
+  const canDelete = canArchive(user, "delete", project ?? undefined);
+  const canDownload = canArchive(user, "download", project ?? undefined);
 
   if (loading) {
     return (
@@ -477,8 +477,8 @@ export default function DetailProyekPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {docList.map((doc) => {
-            const hasFile = Boolean(doc.filePath);
-            const fileName = hasFile ? doc.filePath!.split("/").pop() : null;
+            const hasFile = hasArchiveFile(project, doc.key as ArchiveFileField);
+            const fileName = doc.filePath ? doc.filePath.split("/").pop() : "Akses berkas dibatasi";
 
             return (
               <div
@@ -517,7 +517,7 @@ export default function DetailProyekPage() {
                         <FileText className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
                         <span className="truncate">{fileName}</span>
                       </div>
-                      {canEdit ? (
+                      {canDownload && doc.filePath ? (
                         <a
                           href={doc.filePath!}
                           target="_blank"

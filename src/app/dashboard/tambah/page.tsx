@@ -187,7 +187,7 @@ export default function TambahProyekPage() {
   };
 
   // Upload single file helper
-  const uploadFile = async (file: File, docType?: string): Promise<string> => {
+  const uploadFile = async (file: File, docType?: string): Promise<{ path: string; receipt: string }> => {
     const body = new FormData();
     body.append("file", file);
     if (docType) body.append("doc_type", docType);
@@ -203,7 +203,8 @@ export default function TambahProyekPage() {
     }
 
     const data = await res.json();
-    return data.filePath || data.url || data.path || data.file_path || "";
+    if (!data.filePath || !data.uploadReceipt) throw new Error("Tanda terima unggahan tidak tersedia. Coba unggah kembali.");
+    return { path: data.filePath, receipt: data.uploadReceipt };
   };
 
   // Handle form submit
@@ -293,6 +294,7 @@ export default function TambahProyekPage() {
 
     try {
       // 1. Upload files if any
+      const uploadReceipts: Record<string, string> = {};
       const uploadedPaths: Record<string, string | null> = {
         file_spk: null,
         file_spmk: null,
@@ -315,8 +317,9 @@ export default function TambahProyekPage() {
         const file = files[stateKey];
         if (file) {
           setUploadProgress(`Mengunggah berkas ${file.name}...`);
-          const path = await uploadFile(file, stateKey);
-          uploadedPaths[payloadKey] = path;
+          const uploaded = await uploadFile(file, stateKey);
+          uploadedPaths[payloadKey] = uploaded.path;
+          uploadReceipts[payloadKey] = uploaded.receipt;
         }
       }
 
@@ -335,6 +338,7 @@ export default function TambahProyekPage() {
         nama_proyek: formData.nama_proyek.trim(),
         deskripsi_singkat: formData.deskripsi_singkat.trim(),
         ...uploadedPaths,
+        uploadReceipts,
       };
 
       const res = await fetch("/api/projects", {
