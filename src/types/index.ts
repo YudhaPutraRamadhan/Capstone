@@ -53,6 +53,8 @@ export interface SessionUser {
 
 export interface ProjectData {
   id: number;
+  version: number;
+  updated_at: string;
   kode_arsip: string;
   tahun: number;
   division_id: number;

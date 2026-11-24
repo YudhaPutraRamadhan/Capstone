@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
 import { canArchive, isArchiveAdministrator } from "@/lib/archive-authorization";
+import { ARCHIVE_VERSION_CONFLICT, ARCHIVE_CONFLICT_MESSAGE } from "@/lib/archive-version";
 import {
   formatRupiah,
   parseRupiah,
@@ -69,6 +70,8 @@ export default function EditProyekPage() {
   // bernilai true, form tidak boleh dikirim karena lampiran dokumen yang
   // ada di server berisiko terhapus.
   const [dataLoaded, setDataLoaded] = useState(false);
+  const [projectVersion, setProjectVersion] = useState<number | null>(null);
+  const [conflict, setConflict] = useState<string | null>(null);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -128,6 +131,8 @@ export default function EditProyekPage() {
     async function loadData() {
       try {
         setLoading(true);
+        setDataLoaded(false);
+        setProjectVersion(null);
         setErrorMessage(null);
 
         // Fetch divisions
@@ -139,7 +144,7 @@ export default function EditProyekPage() {
         }
 
         // Fetch project
-        const projRes = await fetch(`/api/projects/${id}`);
+        const projRes = await fetch(`/api/projects/${id}`, { cache: "no-store" });
         if (!projRes.ok) {
           throw new Error("Data arsip proyek tidak ditemukan.");
         }
@@ -164,6 +169,10 @@ export default function EditProyekPage() {
         // Tandai data berhasil dimuat. Tanpa penanda ini, form edit tetap
         // bisa terkirim dengan lampiran dokumen kosong sehingga seluruh
         // lampiran proyek terhapus.
+        if (!Number.isInteger(project.version) || project.version < 1) {
+          throw new Error("Data belum siap disunting. Muat ulang atau hubungi administrator.");
+        }
+        setProjectVersion(project.version);
         setDataLoaded(true);
 
         // Populate fields
@@ -276,12 +285,13 @@ export default function EditProyekPage() {
   // Handle Submit PUT
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || conflict) return;
     setErrorMessage(null);
 
     // Guard: data proyek harus benar-benar berhasil dimuat. Tanpa guard ini,
     // lampiran dokumen di server akan terkirim sebagai `null` dan seluruh
     // berkas proyek terhapus.
-    if (!dataLoaded) {
+    if (!dataLoaded || projectVersion === null) {
       setErrorMessage(
         "Data arsip belum berhasil dimuat. Silakan muat ulang halaman sebelum melakukan perubahan."
       );
@@ -343,6 +353,19 @@ export default function EditProyekPage() {
     setSubmitting(true);
 
     try {
+      // Avoid uploading replacements for a form already known to be stale.
+      // The PUT still checks the revision atomically after uploads complete.
+      const latestResponse = await fetch(`/api/projects/${id}`, { cache: "no-store" });
+      if ([403, 404].includes(latestResponse.status)) {
+        setConflict("Arsip ini sudah tidak tersedia untuk disunting. Isian Anda tetap dipertahankan; periksa data terbaru.");
+        return;
+      }
+      if (!latestResponse.ok) throw new Error("Gagal memeriksa data terbaru. Coba kembali setelah koneksi pulih.");
+      const latest: ProjectDataWithDivision = await latestResponse.json();
+      if (latest.version !== projectVersion || !canArchive(user, "edit", latest)) {
+        setConflict(ARCHIVE_CONFLICT_MESSAGE);
+        return;
+      }
       // 1. Process files: keep existing, or upload new replacement
       const uploadReceipts: Record<string, string> = {};
       const finalFiles: Record<string, string | null> = {
@@ -385,6 +408,7 @@ export default function EditProyekPage() {
 
       // 2. Submit PUT payload
       const payload = {
+        version: projectVersion,
         kode_arsip: formData.kode_arsip.trim(),
         tahun: Number(formData.tahun),
         division_id: Number(formData.division_id),
@@ -407,6 +431,10 @@ export default function EditProyekPage() {
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        if (err.code === ARCHIVE_VERSION_CONFLICT || [403, 404].includes(res.status)) {
+          setConflict(err.error || ARCHIVE_CONFLICT_MESSAGE);
+          return;
+        }
         throw new Error(err.error || "Gagal memperbarui data proyek.");
       }
 
@@ -563,6 +591,20 @@ export default function EditProyekPage() {
           Batal
         </Link>
       </div>
+
+      {conflict && (
+        <section role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-5 space-y-3">
+          <h2 className="font-semibold text-amber-950">Arsip sudah berubah</h2>
+          <p className="text-sm text-amber-950">{conflict}</p>
+          <p className="text-sm text-amber-900">Isian dan pilihan berkas Anda tetap ada di formulir ini. Simpan salinannya jika diperlukan sebelum memuat ulang.</p>
+          <div className="flex flex-wrap gap-3">
+            <Link href={`/dashboard/${id}`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-amber-400 px-4 py-2 text-sm font-semibold text-amber-950">Lihat data terbaru</Link>
+            <button type="button" onClick={() => {
+              if (window.confirm("Muat data terbaru? Isian dan pilihan berkas pada formulir ini akan diganti. Pastikan perubahan yang masih diperlukan sudah Anda salin.")) window.location.reload();
+            }} className="rounded-lg bg-amber-900 px-4 py-2 text-sm font-semibold text-white">Muat data terbaru</button>
+          </div>
+        </section>
+      )}
 
       {/* Error Alert (Popup) */}
       {errorMessage && (
@@ -1119,7 +1161,7 @@ export default function EditProyekPage() {
             )}
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !dataLoaded || conflict !== null}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg text-sm font-semibold transition shadow-md shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? (

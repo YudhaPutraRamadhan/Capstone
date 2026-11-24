@@ -8,6 +8,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { cookieFrom, loginFixture, postJson, archiveVersion } from "./test-auth-helpers.mjs";
 
 const executable = process.env.BROWSER_BINARY;
 assert.ok(executable, "Set BROWSER_BINARY to a locally installed Chrome or Edge executable.");
@@ -24,6 +25,8 @@ let serial = 0;
 const pending = new Map();
 const exceptions = [];
 let injectedResponse;
+let archiveFixture;
+let archiveCookie;
 
 function call(method, params = {}) {
   return new Promise((resolve, reject) => {
@@ -117,6 +120,78 @@ try {
   await until("document.readyState === 'complete' && document.body.innerText.includes('Selamat datang, Pengunjung')");
   assert.deepEqual(await evaluate("window.__cspViolations"), [], "Normal page scripts/styles must not violate CSP.");
   assert.deepEqual(exceptions, [], "Normal login hydration must not throw browser errors.");
+  const fixtureDatabase = process.env.MIGRATION_DATABASE_URL ? new URL(process.env.MIGRATION_DATABASE_URL) : null;
+  const loopbacks = ["127.0.0.1", "localhost", "[::1]"];
+  if (process.env.SEED_PASSWORDS_JSON && fixtureDatabase?.pathname === "/dpupkp_test"
+    && loopbacks.includes(fixtureDatabase.hostname) && loopbacks.includes(new URL(base).hostname)) {
+    archiveCookie = cookieFrom(await loginFixture(base));
+    const uploadBody = new FormData();
+    uploadBody.append("file", new Blob(["%PDF-1.4\nBrowser revision fixture\n"]), "browser-revision.pdf");
+    const uploadResponse = await fetch(base + "/api/upload", { method: "POST", headers: { Cookie: archiveCookie, Origin: new URL(base).origin }, body: uploadBody });
+    assert.equal(uploadResponse.status, 200);
+    const file = await uploadResponse.json();
+    const created = await postJson(base, "/api/projects", { kode_arsip: "B" + randomBytes(4).toString("hex").toUpperCase(),
+      tahun: 2026, division_id: 1, program: "Program Pembangunan", kegiatan: "Pemeliharaan Jalan", lokasi: "Yogyakarta",
+      nilai_proyek: 15000000, nama_proyek: "Pemeliharaan Jalan Awal", file_spk: file.filePath, file_spmk: file.filePath, file_ba: file.filePath,
+      uploadReceipts: { file_spk: file.uploadReceipt, file_spmk: file.uploadReceipt, file_ba: file.uploadReceipt } }, archiveCookie);
+    assert.equal(created.status, 201);
+    archiveFixture = (await created.json()).project;
+    await call("Network.setCookie", { name: "dpupkp_session", value: archiveCookie.slice("dpupkp_session=".length), url: base, httpOnly: true, sameSite: "Lax" });
+    await call("Page.navigate", { url: `${base}/dashboard/${archiveFixture.id}/edit` });
+    await until("document.querySelector('[name=nama_proyek]')?.value === 'Pemeliharaan Jalan Awal'");
+    const setDraft = async (text) => {
+      await evaluate(`(() => { const input = document.querySelector('[name=nama_proyek]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(text)});
+        input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await delay(100);
+    };
+    await setDraft("Draf Pengguna Pertama");
+    const document = await call("DOM.getDocument");
+    const input = await call("DOM.querySelector", { nodeId: document.root.nodeId, selector: 'input[type="file"]' });
+    await call("DOM.setFileInputFiles", { nodeId: input.nodeId, files: [join(process.env.UPLOAD_DIR, basename(file.filePath))] });
+    await until("!!document.querySelector('button[title=\"Batal ganti\"]')");
+    const changed = await postJson(base, `/api/projects/${archiveFixture.id}`, { version: archiveFixture.version, nama_proyek: "Perubahan Pegawai Kedua" }, archiveCookie, "PUT");
+    assert.equal(changed.status, 200);
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await until("document.querySelector('[role=alert]')?.innerText.includes('Arsip sudah berubah')");
+    assert.equal(await evaluate("document.querySelector('[name=nama_proyek]').value"), "Draf Pengguna Pertama");
+    // The component resets/unmounts the native input after selecting a file;
+    // the replacement preview represents the File retained in React state.
+    assert.equal(await evaluate("document.querySelectorAll('button[title=\"Batal ganti\"]').length"), 1, "Conflict preserves selected replacement file");
+    assert.equal(await evaluate("document.querySelector('button[type=submit]').disabled"), true);
+    await evaluate("window.confirm = () => { window.__reloadAsked = true; return false; }; [...document.querySelectorAll('button')].find(b=>b.innerText === 'Muat data terbaru').click()");
+    assert.equal(await evaluate("window.__reloadAsked"), true, "Discarding the draft requires confirmation");
+    assert.equal(await evaluate("document.querySelector('[name=nama_proyek]').value"), "Draf Pengguna Pertama");
+    await call("Page.reload");
+    await until("document.querySelector('[name=nama_proyek]')?.value === 'Perubahan Pegawai Kedua'");
+
+    // Commit a second edit after the preflight GET, before the actual PUT.
+    // This demonstrates that the UI also handles the atomic server conflict.
+    await setDraft("Draf Setelah Memuat Ulang");
+    const currentVersion = await archiveVersion(base, archiveFixture.id, archiveCookie);
+    await evaluate(`(() => { const original = window.fetch; let committed = false;
+      window.fetch = async (url, options) => { const response = await original(url, options);
+        if (!committed && url === '/api/projects/${archiveFixture.id}' && (!options?.method || options.method === 'GET')) {
+          committed = true;
+          const result = await original(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ version: ${currentVersion}, lokasi: 'Lokasi Terbaru Pegawai Lain' }) });
+          if (result.status !== 200) throw new Error('Concurrent browser fixture failed');
+        }
+        return response;
+      };
+    })()`);
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await until("document.querySelector('[role=alert]')?.innerText.includes('Arsip sudah berubah')");
+    assert.equal(await evaluate("document.querySelector('[name=nama_proyek]').value"), "Draf Setelah Memuat Ulang");
+    assert.equal(await evaluate("document.querySelector('button[type=submit]').disabled"), true);
+    const preserved = await (await fetch(`${base}/api/projects/${archiveFixture.id}`, { headers: { Cookie: archiveCookie } })).json();
+    assert.equal(preserved.nama_proyek, "Perubahan Pegawai Kedua");
+    assert.equal(preserved.lokasi, "Lokasi Terbaru Pegawai Lain");
+    assert.deepEqual(await evaluate("window.__cspViolations"), []);
+    assert.deepEqual(exceptions, [], "Authenticated edit form and conflicts must hydrate without errors");
+    console.log("[PASS] Browser concurrency: stale form and post-preflight race preserve drafts/files, require reload confirmation and keep the latest server data.");
+    await call("Network.deleteCookies", { name: "dpupkp_session", url: base });
+  }
   // Intercept only this browser fixture response and inject untrusted markup
   // BEFORE parsing. DevTools Runtime.evaluate is privileged/trusted and cannot
   // faithfully simulate an attacker adding a parser-inserted inline script.
@@ -141,6 +216,11 @@ try {
     const exited = once(browser, "exit");
     browser.kill();
     await exited;
+  }
+  if (archiveFixture) {
+    const version = await archiveVersion(base, archiveFixture.id, archiveCookie);
+    const removed = await postJson(base, `/api/projects/${archiveFixture.id}?permanent=true`, { version }, archiveCookie, "DELETE");
+    assert.equal(removed.status, 200, "Clean up browser archive fixture");
   }
   const resolved = resolve(directory);
   assert.equal(dirname(resolved).toLowerCase(), resolve(tmpdir()).toLowerCase());

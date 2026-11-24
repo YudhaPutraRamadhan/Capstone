@@ -11,6 +11,7 @@ import { authorizeAttachments } from "@/lib/attachment-access";
 import type { ProjectData, ProjectDataWithDivision } from "@/types";
 import { validateKodeArsip, validateProjectText, validateNilaiProyek } from "@/lib/utils";
 import { ARCHIVE_CODE_CONFLICT, isArchiveCodeConflict } from "@/lib/archive-code";
+import { ArchiveVersionError, requireArchiveVersion, assertArchiveVersion } from "@/lib/archive-version";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -62,7 +63,7 @@ export async function GET(
     }
 
     requireArchiveAccess(user, "view", project);
-    return NextResponse.json(archiveDto(user, project));
+    return NextResponse.json(archiveDto(user, project), { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Get project detail error:", error);
@@ -109,6 +110,8 @@ export async function PUT(
     requireArchiveAccess(user, "edit", existingProject);
 
     const body = await request.json();
+    const expectedVersion = requireArchiveVersion(body);
+    assertArchiveVersion(expectedVersion, existingProject);
     if (!isSuperAdmin(user) && body.division_id !== undefined && Number(body.division_id) !== existingProject.division_id) {
       throw new ArchiveAccessError(403, "Staf tidak dapat memindahkan arsip ke bidang lain.");
     }
@@ -211,6 +214,7 @@ export async function PUT(
       const current = (await client.query<ProjectData>("SELECT * FROM project_data WHERE id = $1 FOR UPDATE", [projectId])).rows[0];
       if (!current) throw new ArchiveAccessError(404, "Data proyek tidak ditemukan.");
       requireArchiveAccess(user, "edit", current);
+      assertArchiveVersion(expectedVersion, current);
       const attachments = await authorizeAttachments(user, { file_spk: fileSpk, file_spmk: fileSpmk, file_ba: fileBa,
         file_spektek: fileSpektek, file_rab: fileRab, file_asb_drawing: fileAsbDrawing }, body.uploadReceipts, client);
       await client.query(
@@ -232,7 +236,7 @@ export async function PUT(
         file_spektek = $14,
         file_rab = $15,
         file_asb_drawing = $16
-      WHERE id = $17
+      WHERE id = $17 AND version = $18
       `,
       [
         kodeArsip,
@@ -252,6 +256,7 @@ export async function PUT(
         attachments.file_rab,
         attachments.file_asb_drawing,
         projectId,
+        expectedVersion,
       ]
     );
 
@@ -288,8 +293,9 @@ export async function PUT(
     return NextResponse.json({
       message: "Data proyek berhasil diperbarui",
       project: archiveDto(user, updatedProject),
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (error instanceof ArchiveVersionError) return NextResponse.json(error.toJSON(), { status: error.status, headers: { "Cache-Control": "no-store" } });
     if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     if ((error as { code?: string }).code === "P0002") {
       return NextResponse.json({ error: "Lampiran telah dihapus. Unggah kembali berkas tersebut." }, { status: 409 });
@@ -327,20 +333,17 @@ export async function DELETE(
     }
 
     const isPermanent = new URL(request.url).searchParams.get("permanent") === "true";
-    let reasonText = "";
-    try {
-      const body = await request.clone().json().catch(() => ({}));
-      if (body && body.reason) reasonText = String(body.reason).trim();
-    } catch {
-      // Body opsional
-    }
+    const body = await request.json().catch(() => ({}));
+    const expectedVersion = requireArchiveVersion(body);
+    const reasonText = body.reason ? String(body.reason).trim() : "";
 
     await withArchiveWrite(async (client) => {
       const project = (await client.query<ProjectData>("SELECT * FROM project_data WHERE id = $1 FOR UPDATE", [projectId])).rows[0];
       if (!project) throw new ArchiveAccessError(404, "Data proyek tidak ditemukan.");
       requireArchiveAccess(user, "delete", project);
-      if (isPermanent) await client.query("DELETE FROM project_data WHERE id = $1", [projectId]);
-      else await client.query("UPDATE project_data SET is_deleted = TRUE, deleted_at = CURRENT_TIMESTAMP, deleted_by = $1 WHERE id = $2", [user.id, projectId]);
+      assertArchiveVersion(expectedVersion, project);
+      if (isPermanent) await client.query("DELETE FROM project_data WHERE id = $1 AND version = $2", [projectId, expectedVersion]);
+      else await client.query("UPDATE project_data SET is_deleted = TRUE, deleted_at = CURRENT_TIMESTAMP, deleted_by = $1 WHERE id = $2 AND version = $3", [user.id, projectId, expectedVersion]);
     });
 
     if (isPermanent) {
@@ -375,6 +378,7 @@ export async function DELETE(
       message: "Data proyek berhasil dipindahkan ke kotak sampah (soft delete)",
     });
   } catch (error) {
+    if (error instanceof ArchiveVersionError) return NextResponse.json(error.toJSON(), { status: error.status, headers: { "Cache-Control": "no-store" } });
     if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Delete project error:", error);
     return NextResponse.json(
