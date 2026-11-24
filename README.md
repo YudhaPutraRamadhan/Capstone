@@ -626,27 +626,19 @@ Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol 
 
 ### 3.5 Cara Menjalankan Proyek
 
-```bash
-# 1. Pasang dependensi
-npm install
+Untuk pengembangan, pasang Node.js 22 dan PostgreSQL lokal. Pastikan layanan PostgreSQL berjalan dan siapkan password akun PostgreSQL `postgres` yang dibuat saat instalasi. Dari folder proyek, jalankan perintah berikut di PowerShell Windows.
 
-# 2. Siapkan konfigurasi lingkungan
-cp .env.example .env.local
-#    Isi DATABASE_URL dengan connection string PostgreSQL untuk dpupkp_app
-#    Isi SESSION_SECRET dengan nilai acak minimal 32 karakter
-
-# 3. Siapkan database dan role seperti pada panduan deployment kantor
-#    Tetapkan MIGRATION_DATABASE_URL sebagai environment proses operator
-npm run db:migrate
-
-# 4. Opsional untuk database dpupkp_demo atau dpupkp_test (shell POSIX)
-export SEED_PASSWORDS_JSON="$(node scripts/seed-ci.mjs --generate-passwords)"
-npm run db:seed
-
-# 5. Jalankan aplikasi
-npm run dev          # mode pengembangan — http://localhost:3000
-# npm run build && npm run start   # mode produksi
+```powershell
+npm.cmd ci
+npm.cmd run dev:setup
+npm.cmd run dev -- --hostname 127.0.0.1
 ```
+
+Di macOS atau Linux, gunakan `npm` sebagai pengganti `npm.cmd`. Masukkan password PostgreSQL saat `dev:setup` memintanya. Setup membuat `dpupkp_demo`, menerapkan migrasi, mengisi data contoh, dan menulis konfigurasi `.env.development.local` yang diabaikan Git. Simpan password sementara `superadmin` yang ditampilkan. Buka `http://127.0.0.1:3000/login`, masuk sebagai `superadmin`, lalu ganti password pada login pertama.
+
+Untuk pemakaian harian, cukup jalankan `npm run dev -- --hostname 127.0.0.1`. Ulangi `npm run dev:setup` jika ada migrasi baru dari GitHub. Setup memakai database demo yang sudah dikonfigurasi tanpa mengisi ulang data contoh atau mereset password. Jika PostgreSQL menggunakan port lain, jalankan setup pertama dengan `npm run dev:setup -- --port 5433` sesuai port instalasi.
+
+Setiap anggota mengerjakan fitur di branch masing-masing dan mengajukan pull request ke `master`. Perubahan skema dibagikan sebagai file migrasi yang baru. Kredensial, konfigurasi lokal, dan data masing-masing tetap berada di laptop pengembang.
 
 `npm run build` memakai font Geist dari repo dan dapat dijalankan tanpa internet setelah dependensi terpasang. Hasilnya ada di `.next/standalone`, termasuk `public/` dan `.next/static/`. Untuk menguji hasil build dari checkout, jalankan `npm run start`.
 
@@ -660,6 +652,7 @@ Operasional produksi memakai [panduan retensi, observability dan rilis](deploy/o
 
 | Perintah | Fungsi |
 | :--- | :--- |
+| `npm run dev:setup` | Menyiapkan PostgreSQL demo lokal dan menerapkan migrasi berikutnya untuk pengembangan. |
 | `npm run db:seed` | Mengisi fixture demo/CI PostgreSQL setelah migrasi. |
 | `npm run db:account` | Membuat Super Admin pertama atau mereset kata sandi akun yang ada melalui database. |
 | `npm run db:migrate` | Menerapkan skema berversi dan izin role aplikasi. |
