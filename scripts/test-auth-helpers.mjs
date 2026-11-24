@@ -15,6 +15,15 @@ export function postJson(base, path, payload, cookie, method = "POST") {
   return apiFetch(`${base}${path}`, { method, headers, body: JSON.stringify(payload) });
 }
 
+/** Fixture clients read the revision they intend to mutate. Concurrency tests retain their own snapshots. */
+export async function archiveVersion(base, id, cookie) {
+  const response = await apiFetch(`${base}/api/projects/${id}`, { headers: { Cookie: cookie }, cache: "no-store" });
+  assert.equal(response.status, 200, "Fixture archive revision must be readable");
+  const data = await response.json();
+  assert.ok(Number.isInteger(data.version) && data.version > 0);
+  return data.version;
+}
+
 export function cookieFrom(response) {
   const cookie = response.headers.getSetCookie().find((value) => value.startsWith("dpupkp_session="));
   assert.ok(cookie, "Expected a session cookie");

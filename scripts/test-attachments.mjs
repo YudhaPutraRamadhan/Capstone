@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { access } from "node:fs/promises";
 import { basename, join } from "node:path";
 import ExcelJS from "exceljs";
-import { cookieFrom, loginFixture, apiFetch as fetch } from "./test-auth-helpers.mjs";
+import { cookieFrom, loginFixture, archiveVersion, apiFetch as fetch } from "./test-auth-helpers.mjs";
 
 const base = process.env.BASE_URL || "http://localhost:3000";
 const directory = process.env.UPLOAD_DIR;
@@ -24,6 +24,7 @@ async function uploadPdf() {
 }
 
 async function project(path, method, body, status) {
+  if (["PUT", "DELETE"].includes(method)) body = { ...body, version: await archiveVersion(base, path.slice(1).split("?")[0], Cookie) };
   const response = await fetch(`${base}/api/projects${path}`, {
     method,
     headers: { Cookie, "Content-Type": "application/json" },

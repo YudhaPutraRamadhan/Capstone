@@ -327,7 +327,7 @@ export async function GET(request: Request) {
 
     if (!hasPagination) {
       const projects = await query<ProjectDataWithDivision>(selectQuery, params);
-      return NextResponse.json(projects.map((project) => archiveDto(user, project)));
+      return NextResponse.json(projects.map((project) => archiveDto(user, project)), { headers: { "Cache-Control": "private, no-store" } });
     }
 
     // Hitung total baris
@@ -354,7 +354,7 @@ export async function GET(request: Request) {
         total,
         total_pages: totalPages,
       },
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Get projects error:", error);

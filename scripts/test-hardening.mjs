@@ -6,7 +6,7 @@ import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { Client } from "pg";
-import { cookieFrom, loginFixture, postJson, apiFetch } from "./test-auth-helpers.mjs";
+import { cookieFrom, loginFixture, archiveVersion, postJson, apiFetch } from "./test-auth-helpers.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const base = process.env.BASE_URL || "http://localhost:3000";
@@ -75,12 +75,12 @@ try {
   const second = await create(freshCode());
   assert.equal(second.status, 201);
   const updateCode = freshCode();
-  const updates = await Promise.all([firstId, second.data.project.id].map((id) => postJson(base,
-    `/api/projects/${id}`, { kode_arsip: updateCode }, Cookie, "PUT")));
+  const updates = await Promise.all([firstId, second.data.project.id].map(async (id) => postJson(base,
+    `/api/projects/${id}`, { kode_arsip: updateCode, version: await archiveVersion(base, id, Cookie) }, Cookie, "PUT")));
   assert.deepEqual(updates.map((r) => r.status).sort(), [200, 409]);
   assert.equal(Number((await db.query("SELECT count(*) FROM project_data WHERE kode_arsip = $1", [updateCode])).rows[0].count), 1);
   const winner = (await db.query("SELECT id FROM project_data WHERE kode_arsip = $1", [updateCode])).rows[0].id;
-  assert.equal((await apiFetch(`${base}/api/projects/${winner}`, { method: "DELETE", headers: { Cookie } })).status, 200);
+  assert.equal((await postJson(base, `/api/projects/${winner}`, { version: await archiveVersion(base, winner, Cookie) }, Cookie, "DELETE")).status, 200);
   assert.equal((await create(updateCode)).status, 409, "A soft-deleted archive must retain its identifier.");
   assert.equal((await fetch(`${base}/api/projects/next-kode`, { headers: { Cookie } })).status, 410);
   console.log("[PASS] Concurrent manual create/update, normalized legacy identifiers, trash uniqueness and retired next-kode.");
@@ -168,7 +168,7 @@ try {
 } finally {
   await stop();
   for (const id of ids) {
-    const removed = await apiFetch(`${base}/api/projects/${id}?permanent=true`, { method: "DELETE", headers: { Cookie } });
+    const removed = await postJson(base, `/api/projects/${id}?permanent=true`, { version: await archiveVersion(base, id, Cookie) }, Cookie, "DELETE");
     assert.equal(removed.status, 200, "Cannot clean up concurrent archive fixture.");
   }
   if (rateKey) await db.query("DELETE FROM auth_rate_limits WHERE key_hash = $1", [rateKey]);

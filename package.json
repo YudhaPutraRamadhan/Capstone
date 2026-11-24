@@ -32,7 +32,8 @@
     "test:streaming": "node scripts/test-streaming.mjs",
     "test:attachments": "node scripts/test-attachments.mjs",
     "test:authorization": "node scripts/test-authorization.mjs",
-    "test": "npm run test:health && npm run test:auth && npm run test:security && npm run test:pagination && npm run test:streaming && npm run test:attachments && npm run test:authorization && npm run test:hardening && npm run test:operations"
+    "test:concurrency": "node scripts/test-concurrency.mjs",
+    "test": "npm run test:health && npm run test:auth && npm run test:security && npm run test:pagination && npm run test:streaming && npm run test:attachments && npm run test:authorization && npm run test:concurrency && npm run test:hardening && npm run test:operations"
   },
   "dependencies": {
     "@next/env": "16.4.6",

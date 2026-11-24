@@ -52,7 +52,7 @@ export function hasArchiveFile(project: ArchiveFilePresence & Partial<Record<Arc
   return project[`has_${field.slice(5)}` as keyof ArchiveFilePresence] ?? Boolean(project[field]);
 }
 
-const METADATA_FIELDS = ["id", "kode_arsip", "tahun", "division_id", "program", "kegiatan", "sub_kegiatan", "lokasi", "nilai_proyek",
+const METADATA_FIELDS = ["id", "version", "updated_at", "kode_arsip", "tahun", "division_id", "program", "kegiatan", "sub_kegiatan", "lokasi", "nilai_proyek",
   "nama_proyek", "deskripsi_singkat", "uploaded_at", "uploaded_by", "is_deleted", "deleted_at", "deleted_by",
   "division_name", "division_code", "uploader_name", "deleted_by_name"] as const;
 

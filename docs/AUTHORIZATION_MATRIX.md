@@ -41,6 +41,7 @@ perilaku aplikasi yang sudah ada; persetujuan pemusnahan arsip berada di luar pe
 - PUT, POST, DELETE, dan restore menggunakan transaksi dengan advisory lock lampiran/backup
   yang sudah ada (`478240,2`). PUT memeriksa ulang bidang dan status pada baris yang dikunci,
   sehingga perpindahan atau penghapusan arsip selama menunggu tidak meloloskan edit.
+  Mutasi juga memerlukan versi snapshot sesuai [perlindungan perubahan bersamaan](CONCURRENT_EDITS.md).
 - Kedua jalur unduhan (`/docs/[filename]` dan `/api/documents/[filename]`) memeriksa semua
   referensi berkas, termasuk untuk GET, HEAD, dan Range. Satu referensi aktif pada bidang
   pengguna cukup untuk izin unduh berkas bersama. Referensi terhapus tidak memberi izin ke staf.

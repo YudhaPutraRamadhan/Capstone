@@ -25,6 +25,12 @@ let unknownRole;
 let checks = 0;
 function equal(actual, expected, label) { assert.equal(actual, expected, label); checks++; }
 async function request(cookie, path, method = "GET", body, headers = {}) {
+  const target = path.match(/^\/api\/projects\/(\d+)(?:\/restore|\?permanent=true)?$/);
+  if (target && ["PUT", "DELETE", "POST"].includes(method) && body?.version === undefined) {
+    // Set up a current client snapshot; stale-version behavior has its own HTTP test suite.
+    const row = (await db.query("SELECT version FROM project_data WHERE id = $1", [Number(target[1])])).rows[0];
+    body = { ...body, version: row?.version ?? 1 };
+  }
   return apiFetch(base + path, { method, redirect: "manual", headers: {
     ...(cookie ? { Cookie: cookie } : {}), ...headers,
     ...(body === undefined ? {} : { "Content-Type": "application/json" }),

@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
 import { canArchive, hasArchiveFile, type ArchiveFileField } from "@/lib/archive-authorization";
+import { ARCHIVE_VERSION_CONFLICT } from "@/lib/archive-version";
 import { formatRupiah, formatTanggal, countDocuments } from "@/lib/utils";
 import type { ProjectDataWithDivision } from "@/types";
 import {
@@ -37,6 +38,7 @@ export default function DetailProyekPage() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteConflict, setDeleteConflict] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -45,7 +47,7 @@ export default function DetailProyekPage() {
       try {
         setLoading(true);
         setError(null);
-        const res = await fetch(`/api/projects/${id}`);
+        const res = await fetch(`/api/projects/${id}`, { cache: "no-store" });
         if (!res.ok) {
           if (res.status === 404) {
             throw new Error("Data arsip proyek tidak ditemukan.");
@@ -72,17 +74,20 @@ export default function DetailProyekPage() {
 
   // Handle Delete
   const handleDelete = async () => {
-    if (!project) return;
+    if (!project || deleting || deleteConflict) return;
     setDeleting(true);
     setDeleteError(null);
 
     try {
       const res = await fetch(`/api/projects/${project.id}`, {
         method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version: project.version }),
       });
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        if (data.code === ARCHIVE_VERSION_CONFLICT) setDeleteConflict(true);
         throw new Error(data.error || "Gagal menghapus arsip proyek.");
       }
 
@@ -576,6 +581,9 @@ export default function DetailProyekPage() {
                 {deleteError}
               </div>
             )}
+            {deleteConflict && (
+              <button type="button" onClick={() => window.location.reload()} className="w-full rounded-lg border border-amber-400 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-950">Muat rincian terbaru</button>
+            )}
 
             <div className="flex items-center gap-3 pt-2">
               <button
@@ -588,7 +596,7 @@ export default function DetailProyekPage() {
               </button>
               <button
                 type="button"
-                disabled={deleting}
+                disabled={deleting || deleteConflict}
                 onClick={handleDelete}
                 className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold transition disabled:opacity-50"
               >

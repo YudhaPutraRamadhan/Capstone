@@ -41,23 +41,41 @@ Sistem dibatasi secara spesifik untuk pengguna dengan alokasi sebagai berikut:
 
 ### 3. Matriks Hak Akses dan Kewenangan (*Role-Based Access Control* / RBAC)
 
-| Pengguna terhadap arsip aktif | Lihat | Edit | Unduh berkas | Ekspor metadata | Hapus | Restore |
+**Arsip aktif**
+
+| Pengguna terhadap arsip | Lihat | Edit | Unduh berkas | Ekspor metadata | Hapus | Restore |
 | --- | --- | --- | --- | --- | --- | --- |
 | Tamu | Katalog publik | Tidak | Tidak | Katalog publik | Tidak | Tidak |
-| Pengguna eksternal | Katalog publik | Tidak | Tidak | Katalog publik | Tidak | Tidak |
-| Staf bidang sendiri | Ya | Ya | Ya | Ya | Tidak | Tidak |
-| Staf bidang lain | Metadata | Tidak | Tidak | Metadata | Tidak | Tidak |
-| Super Admin | Ya | Ya | Ya | Ya | Ya | Ya |
+| Pengguna eksternal (`role_id=3`) | Katalog publik | Tidak | Tidak | Katalog publik | Tidak | Tidak |
+| Staf bidang sendiri (`role_id=2`) | Ya | Ya | Ya | Ya | Tidak | Tidak |
+| Staf bidang lain (`role_id=2`) | Metadata internal | Tidak | Tidak | Metadata internal | Tidak | Tidak |
+| Super Admin (`role_id=1`) | Ya | Ya | Ya | Ya | Ya | Ya, tanpa perubahan jika sudah aktif |
 
-Kotak sampah hanya untuk Super Admin; arsip terhapus harus dipulihkan sebelum diedit.
-Nama/URL lampiran bidang lain disembunyikan dari metadata dan ekspor staf.
+“Bidang sendiri” ditentukan oleh kesamaan bidang pengguna dan bidang pemilik arsip, termasuk UPT
+dan Sekretariat. Staf tanpa bidang dan role tidak dikenal ditolak dari akses internal.
 Tambah arsip hanya di bidang sendiri bagi staf; Super Admin dapat memilih semua bidang.
+
+Katalog publik tidak menampilkan nama/URL berkas atau identitas pengunggah. Staf dapat melihat
+dan mengekspor metadata lintas bidang, tetapi nama/URL lampiran bidang lain disembunyikan.
+Ekspor CSV/Excel menandai berkas tersebut dengan `Ada (akses dibatasi)`; indikator kelengkapan
+tetap tersedia. Hak lihat dan ekspor metadata tidak memberikan hak unduh berkas.
+
+**Kotak sampah**
+
+Hanya Super Admin dapat melihat daftar/detail, mengekspor metadata, mengunduh, menghapus permanen,
+dan memulihkan arsip terhapus. Arsip harus dipulihkan sebelum diedit. Staf tidak dapat mengakses
+arsip terhapus melalui ID atau URL berkas langsung; katalog publik tidak menampilkan kotak sampah.
+
 Kelola akun/bidang, audit log, buku tamu, dan pengelolaan aspirasi tetap khusus Super Admin.
 
 Kebijakan server, kontrak API lampiran, status respons, dan pengujiannya dijelaskan dalam
 [matriks otorisasi arsip](docs/AUTHORIZATION_MATRIX.md). Panduan Pengguna di dashboard
 menggunakan matriks yang sama dengan API. Tes penerimaan: `npm run test:authorization`
 (juga dijalankan oleh `npm test`).
+
+Perubahan arsip juga dilindungi [pemeriksaan versi saat edit, hapus, dan restore](docs/CONCURRENT_EDITS.md).
+Draf yang usang ditolak sehingga perubahan pengguna lain dan lampirannya tetap tersimpan.
+Pemasangan memerlukan migrasi `007-archive-version.sql`; tes penerimaan: `npm run test:concurrency`.
 
 ### 4. Fitur, Fungsionalitas, & Spesifikasi Teknis Khusus
 * **Prioritas Pengembangan:** Mengutamakan fungsionalitas sistem yang berjalan dengan baik, stabil, dan cepat dibandingkan estetika visual yang rumit (berdasarkan arahan Pak Budi).

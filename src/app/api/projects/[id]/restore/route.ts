@@ -4,6 +4,8 @@ import { logActivity } from "@/lib/audit";
 import { getSession } from "@/lib/auth";
 import { ArchiveAccessError, requireArchiveAccess, withArchiveWrite } from "@/lib/archive-access";
 import { canArchive } from "@/lib/archive-authorization";
+import type { ProjectData } from "@/types";
+import { ArchiveVersionError, requireArchiveVersion, assertArchiveVersion } from "@/lib/archive-version";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -30,12 +32,14 @@ export async function POST(
       );
     }
 
+    const expectedVersion = requireArchiveVersion(await request.json().catch(() => ({})));
     const existingProject = await withArchiveWrite(async (client) => {
-      const project = (await client.query<{ id: number; nama_proyek: string; division_id: number; is_deleted: boolean }>(
-        "SELECT id, nama_proyek, division_id, is_deleted FROM project_data WHERE id = $1 FOR UPDATE", [projectId])).rows[0];
+      const project = (await client.query<ProjectData>(
+        "SELECT * FROM project_data WHERE id = $1 FOR UPDATE", [projectId])).rows[0];
       if (!project) throw new ArchiveAccessError(404, "Data proyek tidak ditemukan.");
       requireArchiveAccess(user, "restore", project);
-      if (project.is_deleted) await client.query("UPDATE project_data SET is_deleted = FALSE, deleted_at = NULL, deleted_by = NULL WHERE id = $1", [projectId]);
+      assertArchiveVersion(expectedVersion, project);
+      if (project.is_deleted) await client.query("UPDATE project_data SET is_deleted = FALSE, deleted_at = NULL, deleted_by = NULL WHERE id = $1 AND version = $2", [projectId, expectedVersion]);
       return project;
     });
 
@@ -61,6 +65,7 @@ export async function POST(
       message: `Arsip proyek '${existingProject.nama_proyek}' berhasil dipulihkan ke daftar aktif`,
     });
   } catch (error) {
+    if (error instanceof ArchiveVersionError) return NextResponse.json(error.toJSON(), { status: error.status, headers: { "Cache-Control": "no-store" } });
     if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Restore project error:", error);
     return NextResponse.json(

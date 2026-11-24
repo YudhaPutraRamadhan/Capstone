@@ -38,6 +38,7 @@ import type {
 } from "@/types";
 import { useUser } from "@/lib/UserContext";
 import { ARCHIVE_FILE_FIELDS, canArchive, hasArchiveFile, isArchiveAdministrator } from "@/lib/archive-authorization";
+import { ARCHIVE_VERSION_CONFLICT } from "@/lib/archive-version";
 import PageHeader from "@/components/dashboard/PageHeader";
 import { formatRupiah, formatTanggal, isDocumentComplete, countDocuments, TAHUN_ANGGARAN_OPTIONS } from "@/lib/utils";
 
@@ -101,7 +102,7 @@ function DashboardPageContent() {
 
   // Auto-dismiss notification
   useEffect(() => {
-    if (notification) {
+    if (notification?.type === "success") {
       const timer = setTimeout(() => setNotification(null), 4000);
       return () => clearTimeout(timer);
     }
@@ -169,6 +170,7 @@ function DashboardPageContent() {
       params.set("order", sortDir);
 
       const res = await fetch(`/api/projects?${params.toString()}`, {
+        cache: "no-store",
         headers: { "Cache-Control": "no-cache" },
       });
       if (!res.ok) {
@@ -214,9 +216,15 @@ function DashboardPageContent() {
       setIsRestoring(true);
       const res = await fetch(`/api/projects/${projectToRestore.id}/restore`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version: projectToRestore.version }),
       });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
+        if (errorData.code === ARCHIVE_VERSION_CONFLICT) {
+          setProjectToRestore(null);
+          void fetchProjects();
+        }
         throw new Error(errorData.error || "Gagal memulihkan arsip proyek");
       }
       setNotification({
@@ -271,11 +279,15 @@ function DashboardPageContent() {
       const res = await fetch(`/api/projects/${projectToDelete.id}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: deleteReason.trim() }),
+        body: JSON.stringify({ version: projectToDelete.version, reason: deleteReason.trim() }),
       });
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
+        if (errorData.code === ARCHIVE_VERSION_CONFLICT) {
+          setProjectToDelete(null);
+          void fetchProjects();
+        }
         throw new Error(errorData.error || errorData.message || "Gagal memindahkan arsip ke kotak sampah");
       }
 
@@ -310,10 +322,16 @@ function DashboardPageContent() {
       setIsHardDeleting(true);
       const res = await fetch(`/api/projects/${projectToHardDelete.id}?permanent=true`, {
         method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version: projectToHardDelete.version }),
       });
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
+        if (errorData.code === ARCHIVE_VERSION_CONFLICT) {
+          setProjectToHardDelete(null);
+          void fetchProjects();
+        }
         throw new Error(errorData.error || errorData.message || "Gagal menghapus arsip secara permanen");
       }
 
