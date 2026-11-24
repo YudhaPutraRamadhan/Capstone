@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:setup": "node scripts/setup-local-dev.mjs",
     "build": "node scripts/build-app.mjs",
     "start": "node scripts/start-standalone.mjs",
     "archive:backup": "node scripts/archive-backup.mjs backup",
