@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, Suspense } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
@@ -26,17 +26,17 @@ import type { SessionUser } from "@/types";
 import { UserProvider } from "@/lib/UserContext";
 import { canArchive, isArchiveAdministrator } from "@/lib/archive-authorization";
 
-function DashboardLayoutContent({
+export default function DashboardShell({
   children,
+  user,
 }: {
   children: React.ReactNode;
+  user: SessionUser;
 }) {
   const pathname = usePathname() ?? "";
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const [user, setUser] = useState<SessionUser | null>(null);
-  const [loading, setLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -64,49 +64,6 @@ function DashboardLayoutContent({
     }
   };
 
-  // Fetch authenticated user
-  const fetchUser = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await fetch("/api/auth/me", {
-        headers: { "Cache-Control": "no-cache" },
-      });
-
-      if (!res.ok) {
-        router.replace("/login");
-        return;
-      }
-
-      const data = await res.json();
-      const userData: SessionUser | null =
-        data.user || data.data || (data.id && data.username ? data : null);
-
-      if (!userData) {
-        router.replace("/login");
-        return;
-      }
-
-      if (!canArchive(userData, "view")) {
-        router.replace("/arsip");
-        return;
-      }
-      setUser(userData);
-    } catch (err) {
-      console.error("Gagal memeriksa otentikasi:", err);
-      router.replace("/login");
-    } finally {
-      setLoading(false);
-    }
-  }, [router]);
-
-  useEffect(() => {
-    // Defer ke microtask agar setState tidak dipanggil secara sinkron
-    // di dalam body effect (aturan react-hooks/set-state-in-effect).
-    queueMicrotask(() => {
-      fetchUser();
-    });
-  }, [fetchUser]);
-
   // Close mobile sidebar on route change
   useEffect(() => {
     queueMicrotask(() => {
@@ -123,35 +80,10 @@ function DashboardLayoutContent({
     } catch (err) {
       console.error("Gagal logout:", err);
     } finally {
-      setUser(null);
       router.replace("/login");
+      router.refresh();
     }
   };
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-[#f8fafc]">
-        <div className="flex flex-col items-center gap-3 p-8 text-center">
-          <div className="animate-pulse flex h-12 w-12 items-center justify-center">
-            <Image
-              src="/landing/logo_dpupkp.png"
-              alt="Logo DPUPKP Kota Yogyakarta"
-              width={48}
-              height={48}
-              className="h-full w-full object-contain"
-            />
-          </div>
-          <p className="text-xs font-bold text-[#5d6c7b] tracking-wider uppercase">
-            Memuat Sistem DPUPKP...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return null;
-  }
 
   const isSuperAdmin = isArchiveAdministrator(user);
 
@@ -501,21 +433,5 @@ function DashboardLayoutContent({
         </div>
       </div>
     </UserProvider>
-  );
-}
-
-export default function DashboardLayout({
-  children,
-}: { children: React.ReactNode }) {
-  return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen w-full items-center justify-center bg-[#f8fafc]">
-          <Loader2 className="h-6 w-6 animate-spin text-[#0a1317]" />
-        </div>
-      }
-    >
-      <DashboardLayoutContent>{children}</DashboardLayoutContent>
-    </Suspense>
   );
 }
