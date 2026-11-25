@@ -40,6 +40,7 @@ import { useUser } from "@/lib/UserContext";
 import { ARCHIVE_FILE_FIELDS, canArchive, hasArchiveFile, isArchiveAdministrator } from "@/lib/archive-authorization";
 import { ARCHIVE_VERSION_CONFLICT } from "@/lib/archive-version";
 import PageHeader from "@/components/dashboard/PageHeader";
+import ModalDialog from "@/components/ModalDialog";
 import { formatRupiah, formatTanggal, isDocumentComplete, countDocuments, TAHUN_ANGGARAN_OPTIONS } from "@/lib/utils";
 
 // List of official 9 DPUPKP Divisions
@@ -64,6 +65,8 @@ function DashboardPageContent() {
   const [loading, setLoading] = useState(true);
   const [statsLoading, setStatsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reloadCount, setReloadCount] = useState(0);
+  const refreshProjects = () => setReloadCount((count) => count + 1);
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState("");
@@ -136,9 +139,13 @@ function DashboardPageContent() {
   // Debounce pencarian: tunggu 300ms setelah ketikan terakhir sebelum
   // melakukan permintaan ke server.
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
+    if (searchQuery === debouncedSearch) return;
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+      setCurrentPage(1);
+    }, 300);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, debouncedSearch]);
 
   const toggleSort = (key: "recent" | "tahun" | "nilai" | "status") => {
     if (sortBy === key) {
@@ -150,56 +157,67 @@ function DashboardPageContent() {
     setCurrentPage(1);
   };
 
+  const ariaSort = (key: typeof sortBy) =>
+    sortBy === key ? (sortDir === "asc" ? "ascending" : "descending") : undefined;
+
+  const sortButton = (label: string, key: typeof sortBy) => {
+    const Icon = sortBy === key ? (sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+    return (
+      <button type="button" onClick={() => toggleSort(key)} className="w-full cursor-pointer px-3.5 py-3.5 text-inherit hover:text-ink-deep">
+        {label} <Icon aria-hidden="true" className={`inline h-3 w-3 ${sortBy === key ? "text-cobalt" : "text-steel"}`} />
+      </button>
+    );
+  };
+
   // Fetch Projects List with applied filters
-  const fetchProjects = useCallback(async () => {
-    try {
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function fetchProjects() {
+      if (signal.aborted) return;
       setLoading(true);
       setError(null);
+      try {
+        const params = new URLSearchParams();
+        if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+        if (selectedTahun) params.set("tahun", selectedTahun);
+        if (selectedDivision) params.set("division_id", selectedDivision);
+        if (selectedStatus) params.set("status", selectedStatus);
+        params.set("page", currentPage.toString());
+        params.set("limit", pageSize.toString());
+        if (viewMode === "trash") params.set("trash", "true");
+        params.set("sort", sortBy);
+        params.set("order", sortDir);
 
-      const params = new URLSearchParams();
-      if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
-      if (selectedTahun) params.set("tahun", selectedTahun);
-      if (selectedDivision) params.set("division_id", selectedDivision);
-      if (selectedStatus) params.set("status", selectedStatus);
-      params.set("page", currentPage.toString());
-      params.set("limit", pageSize.toString());
-      if (viewMode === "trash") {
-        params.set("trash", "true");
+        const res = await fetch(`/api/projects?${params.toString()}`, {
+          cache: "no-store",
+          signal,
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Gagal mengambil data proyek");
+        }
+
+        const json = await res.json();
+        if (signal.aborted) return;
+        const projectList: ProjectDataWithDivision[] =
+          json.projects || json.data || (Array.isArray(json) ? json : []);
+
+        setProjects(projectList);
+        setTotalCount(
+          json.total ?? json.pagination?.total ?? (Array.isArray(json) ? json.length : projectList.length)
+        );
+      } catch (err: unknown) {
+        if (!signal.aborted) {
+          setError(err instanceof Error ? err.message : "Terjadi kesalahan saat memuat data");
+        }
+      } finally {
+        if (!signal.aborted) setLoading(false);
       }
-      params.set("sort", sortBy);
-      params.set("order", sortDir);
-
-      const res = await fetch(`/api/projects?${params.toString()}`, {
-        cache: "no-store",
-        headers: { "Cache-Control": "no-cache" },
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Gagal mengambil data proyek");
-      }
-
-      const json = await res.json();
-      const projectList: ProjectDataWithDivision[] =
-        json.projects || json.data || (Array.isArray(json) ? json : []);
-
-      setProjects(projectList);
-      setTotalCount(
-        json.total ?? json.pagination?.total ?? (Array.isArray(json) ? json.length : projectList.length)
-      );
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Terjadi kesalahan saat memuat data";
-      setError(msg);
-    } finally {
-      setLoading(false);
     }
-  }, [debouncedSearch, selectedTahun, selectedDivision, selectedStatus, sortBy, sortDir, currentPage, pageSize, viewMode]);
-
-  // Initial load
-  useEffect(() => {
-    queueMicrotask(() => {
-      fetchProjects();
-    });
-  }, [fetchProjects]);
+    queueMicrotask(fetchProjects);
+    return () => controller.abort();
+  }, [debouncedSearch, selectedTahun, selectedDivision, selectedStatus, sortBy, sortDir, currentPage, pageSize, viewMode, reloadCount]);
 
   useEffect(() => {
     if (isSuperAdmin) {
@@ -223,7 +241,7 @@ function DashboardPageContent() {
         const errorData = await res.json().catch(() => ({}));
         if (errorData.code === ARCHIVE_VERSION_CONFLICT) {
           setProjectToRestore(null);
-          void fetchProjects();
+          refreshProjects();
         }
         throw new Error(errorData.error || "Gagal memulihkan arsip proyek");
       }
@@ -232,7 +250,7 @@ function DashboardPageContent() {
         message: `Arsip "${projectToRestore.kode_arsip}" berhasil dipulihkan ke daftar aktif.`,
       });
       setProjectToRestore(null);
-      fetchProjects();
+      refreshProjects();
       if (isSuperAdmin) fetchStats();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal memulihkan data arsip";
@@ -286,7 +304,7 @@ function DashboardPageContent() {
         const errorData = await res.json().catch(() => ({}));
         if (errorData.code === ARCHIVE_VERSION_CONFLICT) {
           setProjectToDelete(null);
-          void fetchProjects();
+          refreshProjects();
         }
         throw new Error(errorData.error || errorData.message || "Gagal memindahkan arsip ke kotak sampah");
       }
@@ -301,7 +319,7 @@ function DashboardPageContent() {
       if (projects.length <= 1 && currentPage > 1) {
         setCurrentPage((prev) => prev - 1);
       } else {
-        fetchProjects();
+        refreshProjects();
       }
       if (isSuperAdmin) fetchStats();
     } catch (err: unknown) {
@@ -330,7 +348,7 @@ function DashboardPageContent() {
         const errorData = await res.json().catch(() => ({}));
         if (errorData.code === ARCHIVE_VERSION_CONFLICT) {
           setProjectToHardDelete(null);
-          void fetchProjects();
+          refreshProjects();
         }
         throw new Error(errorData.error || errorData.message || "Gagal menghapus arsip secara permanen");
       }
@@ -344,7 +362,7 @@ function DashboardPageContent() {
       if (projects.length <= 1 && currentPage > 1) {
         setCurrentPage((prev) => prev - 1);
       } else {
-        fetchProjects();
+        refreshProjects();
       }
       if (isSuperAdmin) fetchStats();
     } catch (err: unknown) {
@@ -393,13 +411,16 @@ function DashboardPageContent() {
 
   // Total pages
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const actionError = notification?.type === "error" && (projectToDelete || projectToHardDelete || projectToRestore)
+    ? <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-xs text-red-800">{notification.message}</p>
+    : null;
 
   return (
     <div className="space-y-6">
       <PageHeader title="Dashboard" icon={LayoutDashboard} />
 
       {/* Toast Notification */}
-      {notification && (
+      {notification && !actionError && (
         <div
           className={`flex items-center justify-between rounded-full border px-5 py-3 shadow-xs transition-all ${
             notification.type === "success"
@@ -418,6 +439,7 @@ function DashboardPageContent() {
           </div>
           <button
             type="button"
+            aria-label="Tutup pemberitahuan"
             onClick={() => setNotification(null)}
             className="rounded-full p-1 text-[#5d6c7b] hover:bg-black/5"
           >
@@ -441,7 +463,7 @@ function DashboardPageContent() {
             <button
               onClick={() => {
                 fetchStats();
-                fetchProjects();
+                refreshProjects();
               }}
               title="Perbarui Data"
               className="flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-3.5 py-1.5 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] hover:text-[#0a1317] transition-colors"
@@ -729,21 +751,17 @@ function DashboardPageContent() {
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8595a4]" />
               <input
                 type="text"
+                aria-label="Cari arsip dashboard"
                 value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari kode, nama proyek, lokasi..."
-                className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] pl-10 pr-8 py-2 text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] pl-10 pr-8 py-2 text-xs text-[#0a1317] placeholder:text-steel focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
               />
               {searchQuery && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setCurrentPage(1);
-                  }}
+                  aria-label="Hapus kata kunci"
+                  onClick={() => setSearchQuery("")}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8595a4] hover:text-[#0a1317]"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -849,44 +867,9 @@ function DashboardPageContent() {
         </div>
 
         {/* Table Content */}
-        <div className="table-container mt-4 min-h-[350px] overflow-x-auto">
-          {loading ? (
-            <div className="flex h-64 flex-col items-center justify-center gap-3">
-              <Loader2 className="h-6 w-6 animate-spin text-[#0064e0]" />
-              <p className="text-xs font-medium text-[#5d6c7b]">Memuat data arsip proyek...</p>
-            </div>
-          ) : error ? (
-            <div className="flex h-64 flex-col items-center justify-center gap-2 p-6 text-center">
-              <AlertTriangle className="h-8 w-8 text-[#e41e3f]" />
-              <h4 className="text-sm font-bold text-[#0a1317]">Gagal Mengambil Data</h4>
-              <p className="max-w-md text-xs text-[#5d6c7b]">{error}</p>
-              <button
-                type="button"
-                onClick={fetchProjects}
-                className="mt-2 rounded-full bg-[#0a1317] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#444950]"
-              >
-                Coba Lagi
-              </button>
-            </div>
-          ) : projects.length === 0 ? (
-            <div className="flex h-64 flex-col items-center justify-center gap-3 p-6 text-center">
-              <FolderArchive className="h-10 w-10 text-[#ced0d4]" />
-              <div>
-                <p className="text-sm font-bold text-[#0a1317]">Tidak ada data arsip ditemukan</p>
-                <p className="text-xs text-[#8595a4] mt-0.5">
-                  Coba sesuaikan kata kunci pencarian atau ubah filter bidang dan status.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="rounded-full border border-[#dee3e9] bg-white px-4 py-1.5 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7]"
-              >
-                Atur Ulang Filter
-              </button>
-            </div>
-          ) : (
+        <div className="table-container relative mt-4 min-h-[350px] overflow-x-auto" tabIndex={0} role="region" aria-label="Daftar arsip dashboard">
             <table className="w-full min-w-[1100px] border-collapse text-left text-xs">
+              <caption className="sr-only">Daftar arsip proyek</caption>
               <thead>
                 <tr className="border-b border-[#dee3e9] bg-[#f8fafc] text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
                   <th scope="col" className="w-12 px-3 py-3.5 text-center whitespace-nowrap">
@@ -901,64 +884,25 @@ function DashboardPageContent() {
                   <th scope="col" className="min-w-[170px] px-3.5 py-3.5">
                     Bidang
                   </th>
-                  <th
-                    scope="col"
-                    className="w-16 px-3 py-3.5 text-center whitespace-nowrap cursor-pointer select-none hover:text-[#0a1317]"
-                    onClick={() => toggleSort("tahun")}
-                  >
-                    Tahun{" "}
-                    {sortBy === "tahun" ? (
-                      sortDir === "asc" ? (
-                        <ArrowUp className="inline h-3 w-3 text-[#0064e0]" />
-                      ) : (
-                        <ArrowDown className="inline h-3 w-3 text-[#0064e0]" />
-                      )
-                    ) : (
-                      <ArrowUpDown className="inline h-3 w-3 text-[#ced0d4]" />
-                    )}
+                  <th scope="col" aria-sort={ariaSort("tahun")} className="w-16 text-center whitespace-nowrap">
+                    {sortButton("Tahun", "tahun")}
                   </th>
                   <th scope="col" className="min-w-[180px] px-3.5 py-3.5">
                     Lokasi
                   </th>
-                  <th
-                    scope="col"
-                    className="px-3.5 py-3.5 text-right whitespace-nowrap cursor-pointer select-none hover:text-[#0a1317]"
-                    onClick={() => toggleSort("nilai")}
-                  >
-                    Nilai Proyek{" "}
-                    {sortBy === "nilai" ? (
-                      sortDir === "asc" ? (
-                        <ArrowUp className="inline h-3 w-3 text-[#0064e0]" />
-                      ) : (
-                        <ArrowDown className="inline h-3 w-3 text-[#0064e0]" />
-                      )
-                    ) : (
-                      <ArrowUpDown className="inline h-3 w-3 text-[#ced0d4]" />
-                    )}
+                  <th scope="col" aria-sort={ariaSort("nilai")} className="text-right whitespace-nowrap">
+                    {sortButton("Nilai Proyek", "nilai")}
                   </th>
-                  <th
-                    scope="col"
-                    className="px-3.5 py-3.5 text-center whitespace-nowrap cursor-pointer select-none hover:text-[#0a1317]"
-                    onClick={() => toggleSort("status")}
-                  >
-                    Status Berkas{" "}
-                    {sortBy === "status" ? (
-                      sortDir === "asc" ? (
-                        <ArrowUp className="inline h-3 w-3 text-[#0064e0]" />
-                      ) : (
-                        <ArrowDown className="inline h-3 w-3 text-[#0064e0]" />
-                      )
-                    ) : (
-                      <ArrowUpDown className="inline h-3 w-3 text-[#ced0d4]" />
-                    )}
+                  <th scope="col" aria-sort={ariaSort("status")} className="text-center whitespace-nowrap">
+                    {sortButton("Status Berkas", "status")}
                   </th>
                   <th scope="col" className="w-32 min-w-[120px] px-3.5 py-3.5 text-center whitespace-nowrap">
                     Aksi
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#dee3e9] text-[#1c1e21]">
-                {projects.map((project, idx) => {
+              <tbody aria-busy={loading} className="divide-y divide-[#dee3e9] text-[#1c1e21]">
+                {!loading && !error && projects.map((project, idx) => {
                   const complete = isDocumentComplete(project);
                   const docsCount = countDocuments(project);
                   const rowNumber = (currentPage - 1) * pageSize + idx + 1;
@@ -1072,7 +1016,10 @@ function DashboardPageContent() {
                           {viewMode === "trash" ? (
                             <button
                               type="button"
-                              onClick={() => setProjectToRestore(project)}
+                              onClick={() => {
+                                setNotification(null);
+                                setProjectToRestore(project);
+                              }}
                               className="flex items-center gap-1.5 rounded-full border border-[#bbf2c4] bg-[#eefbf0] px-3 py-1 text-xs font-bold text-[#1c7832] hover:bg-[#dcfce7] transition-colors shadow-xs"
                               title="Pulihkan Arsip Proyek"
                             >
@@ -1112,7 +1059,10 @@ function DashboardPageContent() {
                           {isSuperAdmin && (
                             <button
                               type="button"
-                              onClick={() => setProjectToDelete(project)}
+                              onClick={() => {
+                                setNotification(null);
+                                setProjectToDelete(project);
+                              }}
                               className="flex h-7 w-7 items-center justify-center rounded-full border border-[#fca5a5] bg-[#fff0f2] text-[#e41e3f] hover:bg-[#fee2e2] hover:border-[#f87171] transition-colors shadow-xs"
                               title="Hapus Data (Khusus Super Admin)"
                             >
@@ -1128,6 +1078,22 @@ function DashboardPageContent() {
                 })}
               </tbody>
             </table>
+          {loading ? (
+            <div role="status" className="sticky left-0 flex h-64 flex-col items-center justify-center gap-3">
+              <Loader2 className="h-6 w-6 animate-spin text-cobalt" />
+              <p className="text-xs font-medium text-steel">Memuat data arsip proyek...</p>
+            </div>
+          ) : error ? (
+            <div className="sticky left-0 flex h-64 flex-col items-center justify-center gap-2 p-6 text-center">
+              <p role="alert" className="max-w-md text-xs text-steel">{error}</p>
+              <button type="button" onClick={refreshProjects} className="btn-pill-primary">Coba Lagi</button>
+            </div>
+          ) : projects.length === 0 && (
+            <div className="sticky left-0 flex h-64 flex-col items-center justify-center gap-3 p-6 text-center">
+              <FolderArchive className="h-10 w-10 text-hairline" />
+              <p role="status" className="text-sm font-bold text-ink-deep">Tidak ada data arsip ditemukan</p>
+              <button type="button" onClick={handleResetFilters} className="btn-pill-ghost">Atur Ulang Filter</button>
+            </div>
           )}
         </div>
 
@@ -1197,14 +1163,13 @@ function DashboardPageContent() {
 
       {/* MODAL 1: Detail Proyek & Kelengkapan Berkas (Meta Design Language: Rounded 28px, Clean Minimalist) */}
       {detailProject && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1317]/50 p-4 backdrop-blur-xs animate-fade-in"
-          onClick={() => setDetailProject(null)}
+        <ModalDialog
+          labelledBy="archive-detail-title"
+          onDismiss={() => setDetailProject(null)}
+          dismissOnBackdrop
+          className="max-w-3xl overflow-hidden rounded-[28px] border border-[#dee3e9] bg-white animate-fade-in"
         >
-          <div
-            className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-[28px] bg-white shadow-2xl overflow-hidden border border-[#dee3e9]"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-[#dee3e9] bg-white px-6 py-5">
               <div className="flex items-center gap-3">
@@ -1228,7 +1193,7 @@ function DashboardPageContent() {
                         : "Dokumen Belum Lengkap"}
                     </span>
                   </div>
-                  <h3 className="mt-1 text-base font-bold text-[#0a1317] line-clamp-1">
+                  <h3 id="archive-detail-title" className="mt-1 text-base font-bold text-[#0a1317] line-clamp-1">
                     {detailProject.nama_proyek}
                   </h3>
                 </div>
@@ -1239,6 +1204,7 @@ function DashboardPageContent() {
                 onClick={() => setDetailProject(null)}
                 className="rounded-full p-2 text-[#5d6c7b] hover:bg-[#f1f4f7] hover:text-[#0a1317]"
                 aria-label="Tutup"
+                data-dialog-autofocus
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1467,179 +1433,199 @@ function DashboardPageContent() {
               )}
             </div>
           </div>
-        </div>
+        </ModalDialog>
       )}
 
       {/* MODAL 2: Soft Delete Modal (Pindah ke Kotak Sampah) */}
       {projectToDelete && isSuperAdmin && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1317]/50 p-4 backdrop-blur-xs animate-fade-in"
-          onClick={() => !isDeleting && setProjectToDelete(null)}
+        <ModalDialog
+          labelledBy="archive-delete-title"
+          onDismiss={() => {
+            setProjectToDelete(null);
+            setDeleteReason("");
+            if (actionError) setNotification(null);
+          }}
+          busy={isDeleting}
+          dismissOnBackdrop
+          className="max-w-lg rounded-[28px] border border-[#dee3e9] bg-white p-6 animate-fade-in"
         >
-          <div
-            className="w-full max-w-lg rounded-[28px] bg-white p-6 shadow-2xl border border-[#dee3e9]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start gap-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fff7ed] text-[#ea580c] border border-[#fdba74]">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <h3 className="text-base font-bold text-[#0a1317]">
-                  Pindahkan Arsip ke Kotak Sampah
-                </h3>
-                <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
-                  Arsip <strong className="text-[#0a1317] font-mono">{projectToDelete.kode_arsip}</strong> –{" "}
-                  <span className="font-semibold">{projectToDelete.nama_proyek}</span> akan dinonaktifkan dan disembunyikan dari tabel aktif serta katalog publik.
-                </p>
-                <div className="mt-2.5 rounded-[14px] bg-[#eff6ff] border border-[#bfdbfe] p-3 text-[11px] text-[#1e40af]">
-                  ℹ️ Data ini masih dapat dipulihkan sewaktu-waktu melalui tab <strong>Kotak Sampah</strong> oleh Super Admin.
-                </div>
-
-                <div className="mt-4">
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b] mb-1.5">
-                    Alasan Pemindahan / Catatan Audit <span className="text-[#e41e3f]">*</span>
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={deleteReason}
-                    onChange={(e) => setDeleteReason(e.target.value)}
-                    placeholder="Contoh: Kesalahan input kode divisi, duplikasi arsip, atau revisi kontrak..."
-                    className="w-full rounded-2xl border border-[#dee3e9] bg-[#f8fafc] p-3 text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
-                  />
-                  <span className="text-[10px] text-[#8595a4] mt-1 block">
-                    Alasan ini akan tercatat dalam log aktivitas audit trail instansi.
-                  </span>
-                </div>
-              </div>
+          <div className="flex items-start gap-4">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fff7ed] text-[#ea580c] border border-[#fdba74]">
+              <AlertTriangle className="h-5 w-5" />
             </div>
+            <div className="flex-1">
+              <h3 id="archive-delete-title" className="text-base font-bold text-[#0a1317]">
+                Pindahkan Arsip ke Kotak Sampah
+              </h3>
+              <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
+                Arsip <strong className="text-[#0a1317] font-mono">{projectToDelete.kode_arsip}</strong> –{" "}
+                <span className="font-semibold">{projectToDelete.nama_proyek}</span> akan dinonaktifkan dan disembunyikan dari tabel aktif serta katalog publik.
+              </p>
+              <div className="mt-2.5 rounded-[14px] bg-[#eff6ff] border border-[#bfdbfe] p-3 text-[11px] text-[#1e40af]">
+                ℹ️ Data ini masih dapat dipulihkan sewaktu-waktu melalui tab <strong>Kotak Sampah</strong> oleh Super Admin.
+              </div>
 
-            <div className="mt-6 flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setProjectToDelete(null);
-                  setDeleteReason("");
-                }}
-                disabled={isDeleting}
-                className="rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-50 cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteConfirm}
-                disabled={isDeleting}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#ea580c] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#c2410c] disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{isDeleting ? "Memindahkan..." : "Pindahkan ke Kotak Sampah"}</span>
-              </button>
+              <div className="mt-4">
+                <label htmlFor="archive-delete-reason" className="block text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b] mb-1.5">
+                  Alasan Pemindahan / Catatan Audit <span className="text-[#e41e3f]">*</span>
+                </label>
+                <textarea
+                  id="archive-delete-reason"
+                  required
+                  aria-describedby="archive-delete-reason-help"
+                  rows={2}
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  placeholder="Contoh: Kesalahan input kode divisi, duplikasi arsip, atau revisi kontrak..."
+                  className="w-full rounded-2xl border border-[#dee3e9] bg-[#f8fafc] p-3 text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                />
+                <span id="archive-delete-reason-help" className="text-[10px] text-steel mt-1 block">
+                  Alasan ini akan tercatat dalam log aktivitas audit trail instansi.
+                </span>
+              </div>
             </div>
           </div>
-        </div>
+
+          {actionError}
+          <div className="mt-6 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              data-dialog-autofocus
+              onClick={() => {
+                setProjectToDelete(null);
+                setDeleteReason("");
+                if (actionError) setNotification(null);
+              }}
+              disabled={isDeleting}
+              className="rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-50 cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleDeleteConfirm}
+              disabled={isDeleting}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#ea580c] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#c2410c] disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>{isDeleting ? "Memindahkan..." : "Pindahkan ke Kotak Sampah"}</span>
+            </button>
+          </div>
+        </ModalDialog>
       )}
 
       {/* MODAL 2B: Permanent Hard Delete Confirmation Modal */}
       {projectToHardDelete && isSuperAdmin && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1317]/50 p-4 backdrop-blur-xs animate-fade-in"
-          onClick={() => !isHardDeleting && setProjectToHardDelete(null)}
+        <ModalDialog
+          labelledBy="archive-permanent-delete-title"
+          onDismiss={() => {
+            setProjectToHardDelete(null);
+            if (actionError) setNotification(null);
+          }}
+          busy={isHardDeleting}
+          dismissOnBackdrop
+          className="max-w-md rounded-[28px] border border-[#fca5a5] bg-white p-6 animate-fade-in"
         >
-          <div
-            className="w-full max-w-md rounded-[28px] bg-white p-6 shadow-2xl border border-[#fca5a5]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start gap-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fff0f2] text-[#e41e3f] border border-[#fca5a5]">
-                <Trash2 className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <h3 className="text-base font-bold text-[#0a1317]">
-                  Hapus Permanen dari Basis Data
-                </h3>
-                <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
-                  Apakah Anda yakin ingin menghapus arsip{" "}
-                  <strong className="text-[#0a1317] font-mono">{projectToHardDelete.kode_arsip}</strong> secara permanen?
-                </p>
-                <div className="mt-3 rounded-[14px] bg-[#fff0f2] border border-[#fca5a5] p-3 text-[11px] text-[#e41e3f] font-semibold">
-                  ⚠️ PERINGATAN: Tindakan ini permanen dan BENAR-BENAR TIDAK DAPAT DIBATALKAN. Seluruh data proyek dan file lampirannya akan dibersihkan dari server.
-                </div>
-              </div>
+          <div className="flex items-start gap-4">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fff0f2] text-[#e41e3f] border border-[#fca5a5]">
+              <Trash2 className="h-5 w-5" />
             </div>
-
-            <div className="mt-6 flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setProjectToHardDelete(null)}
-                disabled={isHardDeleting}
-                className="rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-50 cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleHardDeleteConfirm}
-                disabled={isHardDeleting}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#dc2626] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#b91c1c] disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                {isHardDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{isHardDeleting ? "Menghapus..." : "Ya, Hapus Permanen"}</span>
-              </button>
+            <div className="flex-1">
+              <h3 id="archive-permanent-delete-title" className="text-base font-bold text-[#0a1317]">
+                Hapus Permanen dari Basis Data
+              </h3>
+              <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
+                Apakah Anda yakin ingin menghapus arsip{" "}
+                <strong className="text-[#0a1317] font-mono">{projectToHardDelete.kode_arsip}</strong> secara permanen?
+              </p>
+              <div className="mt-3 rounded-[14px] bg-[#fff0f2] border border-[#fca5a5] p-3 text-[11px] text-[#e41e3f] font-semibold">
+                ⚠️ PERINGATAN: Tindakan ini permanen dan BENAR-BENAR TIDAK DAPAT DIBATALKAN. Seluruh data proyek dan file lampirannya akan dibersihkan dari server.
+              </div>
             </div>
           </div>
-        </div>
+
+          {actionError}
+          <div className="mt-6 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              data-dialog-autofocus
+              onClick={() => {
+                setProjectToHardDelete(null);
+                if (actionError) setNotification(null);
+              }}
+              disabled={isHardDeleting}
+              className="rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-50 cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleHardDeleteConfirm}
+              disabled={isHardDeleting}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#dc2626] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#b91c1c] disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              {isHardDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>{isHardDeleting ? "Menghapus..." : "Ya, Hapus Permanen"}</span>
+            </button>
+          </div>
+        </ModalDialog>
       )}
 
       {/* MODAL 3: Restore Confirmation Modal (Super Admin Only) */}
       {projectToRestore && isSuperAdmin && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1317]/50 p-4 backdrop-blur-xs animate-fade-in"
-          onClick={() => !isRestoring && setProjectToRestore(null)}
+        <ModalDialog
+          labelledBy="archive-restore-title"
+          onDismiss={() => {
+            setProjectToRestore(null);
+            if (actionError) setNotification(null);
+          }}
+          busy={isRestoring}
+          dismissOnBackdrop
+          className="max-w-md rounded-[28px] border border-[#dee3e9] bg-white p-6 animate-fade-in"
         >
-          <div
-            className="w-full max-w-md rounded-[28px] bg-white p-6 shadow-2xl border border-[#dee3e9]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start gap-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#eefbf0] text-[#1c7832] border border-[#bbf2c4]">
-                <RotateCcw className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <h3 className="text-base font-bold text-[#0a1317]">
-                  Pulihkan Data Arsip Proyek
-                </h3>
-                <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
-                  Apakah Anda ingin mengembalikan berkas arsip{" "}
-                  <strong className="text-[#0a1317] font-mono">
-                    {projectToRestore.kode_arsip}
-                  </strong>{" "}
-                  – <span className="font-semibold">{projectToRestore.nama_proyek}</span> ke dalam daftar arsip aktif?
-                </p>
-              </div>
+          <div className="flex items-start gap-4">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#eefbf0] text-[#1c7832] border border-[#bbf2c4]">
+              <RotateCcw className="h-5 w-5" />
             </div>
-
-            <div className="mt-6 flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setProjectToRestore(null)}
-                disabled={isRestoring}
-                className="rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleRestoreConfirm}
-                disabled={isRestoring}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#1c7832] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#166534] disabled:opacity-50 transition-colors"
-              >
-                {isRestoring && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{isRestoring ? "Memulihkan..." : "Ya, Pulihkan Arsip"}</span>
-              </button>
+            <div className="flex-1">
+              <h3 id="archive-restore-title" className="text-base font-bold text-[#0a1317]">
+                Pulihkan Data Arsip Proyek
+              </h3>
+              <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
+                Apakah Anda ingin mengembalikan berkas arsip{" "}
+                <strong className="text-[#0a1317] font-mono">
+                  {projectToRestore.kode_arsip}
+                </strong>{" "}
+                – <span className="font-semibold">{projectToRestore.nama_proyek}</span> ke dalam daftar arsip aktif?
+              </p>
             </div>
           </div>
-        </div>
+
+          {actionError}
+          <div className="mt-6 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              data-dialog-autofocus
+              onClick={() => {
+                setProjectToRestore(null);
+                if (actionError) setNotification(null);
+              }}
+              disabled={isRestoring}
+              className="rounded-full border border-[#dee3e9] bg-white px-5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleRestoreConfirm}
+              disabled={isRestoring}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1c7832] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#166534] disabled:opacity-50 transition-colors"
+            >
+              {isRestoring && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>{isRestoring ? "Memulihkan..." : "Ya, Pulihkan Arsip"}</span>
+            </button>
+          </div>
+        </ModalDialog>
       )}
     </div>
   );

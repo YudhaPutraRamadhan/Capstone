@@ -51,6 +51,50 @@ async function until(expression) {
   throw new Error("Browser condition not reached: " + expression.slice(0, 100));
 }
 
+async function press(key, code, virtualKey) {
+  const event = { key, code, windowsVirtualKeyCode: virtualKey };
+  await call("Input.dispatchKeyEvent", key === "Enter"
+    ? { ...event, type: "keyDown", text: "\r" }
+    : { ...event, type: "rawKeyDown" });
+  await call("Input.dispatchKeyEvent", { ...event, type: "keyUp" });
+}
+
+async function fill(selector, value) {
+  await evaluate(`(() => {
+    const input = document.querySelector(${JSON.stringify(selector)});
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, ${JSON.stringify(value)});
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+}
+
+async function checkLatestSearch(input, endpoint, matches, noResult) {
+  // Hold a valid response after reading it, then let the newer search finish first.
+  await evaluate(`(() => {
+    const fetchOriginal = window.fetch;
+    window.fetch = async (url, options) => {
+      const request = new URL(url, location.href);
+      const response = await fetchOriginal(url, options);
+      if (request.pathname !== ${JSON.stringify(endpoint)} || request.searchParams.get('search') !== ${JSON.stringify(matches)}) return response;
+      window.fetch = fetchOriginal;
+      const data = await response.json();
+      await new Promise(resolve => { window.releaseOldSearch = () => {
+        window.oldSearchWasAborted = options?.signal?.aborted === true;
+        resolve();
+      }; });
+      return Response.json(data);
+    };
+  })()`);
+  await fill(input, matches);
+  await until("typeof window.releaseOldSearch === 'function'");
+  await fill(input, "QA-arsip-tidak-ada-9285");
+  const empty = `document.body.innerText.includes(${JSON.stringify(noResult)})`;
+  await until(empty);
+  await evaluate("window.releaseOldSearch()");
+  await evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+  assert.equal(await evaluate("window.oldSearchWasAborted"), true);
+  assert.equal(await evaluate(empty), true, "A response from an obsolete search must never replace current results");
+}
+
 try {
   let port;
   for (let i = 0; i < 100; i++) {
@@ -92,6 +136,11 @@ try {
     document.querySelector('button[type="button"]').click();
     return false;
   })()`);
+  await evaluate("document.querySelector('#password').focus()");
+  await press("Tab", "Tab", 9);
+  assert.equal(await evaluate("document.activeElement.getAttribute('aria-label')"), "Sembunyikan kata sandi");
+  await press("Enter", "Enter", 13);
+  await until("document.querySelector('#password').type === 'password'");
   const username = "browser_" + randomBytes(6).toString("hex");
   await evaluate(`(() => {
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
@@ -108,12 +157,33 @@ try {
   await until("location.pathname === '/arsip' && !document.querySelector('#username')");
   assert.equal(await evaluate("window.__spaSentinel"), "kept", "Next.js navigation must keep the hydrated document.");
   await until("!!document.querySelector('input[placeholder=\"Boleh dikosongkan\"]')");
+  assert.equal(await evaluate("document.activeElement.id"), "guest-book-title");
+  await press("Tab", "Tab", 9);
+  assert.equal(await evaluate("document.activeElement.id"), "guest-name");
+  await press("Tab", "Tab", 9);
+  assert.equal(await evaluate("document.activeElement.id"), "guest-region");
+  assert.equal(await evaluate("[...document.querySelectorAll('dialog input, dialog select')].every(input => input.labels.length === 1)"), true);
   assert.equal(await evaluate("localStorage.getItem('dpupkp_guest_info')"), null);
   assert.equal(await evaluate("!!document.querySelector('input[type=tel]')"), false);
+  await press("Escape", "Escape", 27);
+  await until("location.pathname === '/' && !!document.querySelector('#feedback-message')");
+  assert.equal(await evaluate("[...document.querySelectorAll('#aspirasi-warga input, #aspirasi-warga textarea')].every(input => input.labels.length === 1)"), true);
+  await fill("#feedback-message", "Uji");
+  await evaluate("document.querySelector('#aspirasi-warga form').requestSubmit()");
+  await until("document.activeElement.id === 'feedback-message' && document.activeElement.getAttribute('aria-invalid') === 'true'");
+  assert.equal(await evaluate("document.querySelector('#feedback-error').getAttribute('role')"), "alert");
+  const packageSearch = await evaluate(`(() => {
+    const link = document.querySelector('a[href^="/arsip?search="]');
+    return new URL(link.href).searchParams.get('search');
+  })()`);
+  await evaluate(`document.querySelector('a[href^="/arsip?search="]').click()`);
+  await until("!!document.querySelector('dialog[open]')");
+  assert.equal(await evaluate("document.querySelector('[aria-label=\"Cari arsip publik\"]').value"), packageSearch);
   // The default guest form works with no name/contact/address. A browser POST
   // supplies Origin, and the opaque session survives reload without local PII.
   await evaluate("document.querySelector('form').requestSubmit()");
   await until("document.body.innerText.includes('Selamat datang, Pengunjung')");
+  await until("document.querySelector('[aria-label=\"Cari arsip publik\"]') === document.activeElement");
   assert.equal(await evaluate("document.cookie.includes('dpupkp_guest_session')"), false);
   assert.equal(await evaluate("fetch('/api/public/guest-session').then(r=>r.json()).then(v=>v.active)"), true);
   await call("Page.reload");
@@ -136,7 +206,41 @@ try {
       uploadReceipts: { file_spk: file.uploadReceipt, file_spmk: file.uploadReceipt, file_ba: file.uploadReceipt } }, archiveCookie);
     assert.equal(created.status, 201);
     archiveFixture = (await created.json()).project;
+    const catalogSearch = '[aria-label="Cari arsip publik"]';
+    await checkLatestSearch(catalogSearch, "/api/public/projects", archiveFixture.kode_arsip, "Tidak ada arsip ditemukan");
+    await evaluate("history.back()");
+    await until(`document.querySelector('table tbody')?.innerText.includes(${JSON.stringify(archiveFixture.kode_arsip)})`);
+    await evaluate("history.forward()");
+    await until("document.body.innerText.includes('Tidak ada arsip ditemukan')");
+    await call("Page.reload");
+    await until(`document.querySelector(${JSON.stringify(catalogSearch)})?.value === 'QA-arsip-tidak-ada-9285'`);
+    await until("document.body.innerText.includes('Tidak ada arsip ditemukan')");
+    await call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    await call("Page.navigate", { url: `${base}/arsip?search=${archiveFixture.kode_arsip}` });
+    await until("!!document.querySelector('th[scope=row] button')");
+    assert.equal(await evaluate("getComputedStyle(document.documentElement).scrollBehavior"), "auto");
+    assert.equal(await evaluate("document.documentElement.scrollWidth"), 390, "Wide table scrolls within its region on mobile");
+    await evaluate("document.querySelector('th[scope=row] button').focus(); document.activeElement.click()");
+    await until("document.activeElement.getAttribute('aria-label') === 'Tutup dialog PPID'");
+    await press("Escape", "Escape", 27);
+    await until("document.activeElement === document.querySelector('th[scope=row] button')");
+    await call("Emulation.clearDeviceMetricsOverride");
     await call("Network.setCookie", { name: "dpupkp_session", value: archiveCookie.slice("dpupkp_session=".length), url: base, httpOnly: true, sameSite: "Lax" });
+    await call("Page.navigate", { url: `${base}/dashboard` });
+    await until("document.querySelector('table tbody tr button') !== null");
+    assert.equal(await evaluate("performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname === '/api/auth/me')"), false);
+    await evaluate("[...document.querySelectorAll('th button')].find(button => button.textContent.trim() === 'Tahun').focus()");
+    await press("Enter", "Enter", 13);
+    await until("document.activeElement.parentElement.getAttribute('aria-sort') === 'descending'");
+    await until("document.querySelector('table tbody[aria-busy=false] tr button') !== null");
+    assert.equal(await evaluate("document.activeElement.parentElement.getAttribute('aria-sort')"), "descending");
+    await evaluate("document.querySelector('button[title^=\"Hapus Data\"]').focus(); document.activeElement.click()");
+    await until("document.activeElement.textContent.trim() === 'Batal' && !!document.querySelector('dialog[open]')");
+    await press("Escape", "Escape", 27);
+    await until("document.activeElement.title.startsWith('Hapus Data')");
+    await checkLatestSearch('[aria-label="Cari arsip dashboard"]', "/api/projects", archiveFixture.kode_arsip, "Tidak ada data arsip ditemukan");
+    console.log("[PASS] Browser UI: catalog URL history, request ordering, keyboard dialogs/forms, mobile layout, and server-provided dashboard session.");
     await call("Page.navigate", { url: `${base}/dashboard/${archiveFixture.id}/edit` });
     await until("document.querySelector('[name=nama_proyek]')?.value === 'Pemeliharaan Jalan Awal'");
     const setDraft = async (text) => {

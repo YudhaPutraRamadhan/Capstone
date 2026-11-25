@@ -22,7 +22,12 @@ export function UserProvider({
   initialUser?: SessionUser | null;
 }) {
   const [user, setUser] = useState<SessionUser | null>(initialUser);
+  const [previousInitialUser, setPreviousInitialUser] = useState(initialUser);
   const [loading, setLoading] = useState<boolean>(!initialUser);
+  if (previousInitialUser !== initialUser) {
+    setPreviousInitialUser(initialUser);
+    setUser(initialUser);
+  }
   const router = useRouter();
 
   const refreshUser = useCallback(async () => {

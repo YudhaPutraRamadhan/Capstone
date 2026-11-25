@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Search,
   FileText,
@@ -26,6 +27,7 @@ import {
   Download,
 } from "lucide-react";
 import type { PublicProjectItem } from "@/app/api/public/projects/route";
+import ModalDialog from "@/components/ModalDialog";
 import { TAHUN_ANGGARAN_OPTIONS } from "@/lib/utils";
 
 import { GUEST_REGIONS, GUEST_PURPOSES } from "@/lib/guest-options";
@@ -42,10 +44,37 @@ const DPUPKP_DIVISIONS = [
   { id: 9, name: "Sekretariat DPUPKP Kota Yogyakarta", code: "SEKRETARIAT" },
 ];
 
+function updateCatalogUrl(changes: Record<string, string>) {
+  const url = new URL(window.location.href);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  if (url.href !== window.location.href) window.history.pushState(null, "", url);
+}
+
 export default function PublicArchivePage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const query = searchParams?.toString() ?? "";
+  const appliedSearch = searchParams?.get("search") ?? "";
+  const [searchDraft, setSearchDraft] = useState({ query, value: appliedSearch });
+  // Reset an uncommitted draft when the user navigates to a different URL.
+  if (searchDraft.query !== query) setSearchDraft({ query, value: appliedSearch });
+  const search = searchDraft.query === query ? searchDraft.value : appliedSearch;
+  const yearParam = searchParams?.get("tahun") ?? "";
+  const divisionParam = searchParams?.get("division_id") ?? "";
+  const selectedTahun = TAHUN_ANGGARAN_OPTIONS.includes(yearParam) ? yearParam : "";
+  const selectedDivision = DPUPKP_DIVISIONS.some(({ id }) => String(id) === divisionParam) ? divisionParam : "";
+  const requestedPage = Number(searchParams?.get("page"));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const requestedLimit = Number(searchParams?.get("limit"));
+  const pageSize = [10, 15, 25, 50].includes(requestedLimit) ? requestedLimit : 15;
+  const searchInput = useRef<HTMLInputElement>(null);
   const [projects, setProjects] = useState<PublicProjectItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadCount, setReloadCount] = useState(0);
 
   // Guest Book State
   const [guestSession, setGuestSession] = useState<{ nama: string } | null>(null);
@@ -58,15 +87,8 @@ export default function PublicArchivePage() {
     keperluan: "Melihat katalog",
   });
 
-  // Filters
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [selectedTahun, setSelectedTahun] = useState("");
-  const [selectedDivision, setSelectedDivision] = useState("");
-
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(15);
   const [totalCount, setTotalCount] = useState(0);
 
   // PPID Modal
@@ -74,12 +96,18 @@ export default function PublicArchivePage() {
   const [isExporting, setIsExporting] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
+  const filters = new URLSearchParams();
+  if (appliedSearch.trim()) filters.set("search", appliedSearch.trim());
+  if (selectedTahun) filters.set("tahun", selectedTahun);
+  if (selectedDivision) filters.set("division_id", selectedDivision);
+  const listParams = new URLSearchParams(filters);
+  listParams.set("page", String(page));
+  listParams.set("limit", String(pageSize));
+  const listUrl = `/api/public/projects?${listParams}`;
+
   const handleExport = (format: "csv" | "xlsx") => {
     setIsExporting(true);
-    const params = new URLSearchParams();
-    if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
-    if (selectedTahun && selectedTahun !== "all") params.set("tahun", selectedTahun);
-    if (selectedDivision && selectedDivision !== "all") params.set("division_id", selectedDivision);
+    const params = new URLSearchParams(filters);
     params.set("format", format);
 
     const exportUrl = `/api/public/projects?${params.toString()}`;
@@ -119,49 +147,45 @@ export default function PublicArchivePage() {
     return () => controller.abort();
   }, []);
 
-  // Debounce search
   useEffect(() => {
+    if (search === appliedSearch) return;
     const timer = setTimeout(() => {
-      setDebouncedSearch(search);
-      setCurrentPage(1);
+      if (new URLSearchParams(window.location.search).toString() === query) {
+        updateCatalogUrl({ search, page: "" });
+      }
     }, 300);
     return () => clearTimeout(timer);
-  }, [search]);
-
-  // Fetch Public Projects
-  const fetchProjects = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const params = new URLSearchParams();
-      if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
-      if (selectedTahun && selectedTahun !== "all") params.set("tahun", selectedTahun);
-      if (selectedDivision && selectedDivision !== "all") params.set("division_id", selectedDivision);
-      params.set("page", currentPage.toString());
-      params.set("limit", pageSize.toString());
-
-      const res = await fetch(`/api/public/projects?${params.toString()}`);
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Gagal memuat arsip publik.");
-      }
-
-      const json = await res.json();
-      setProjects(json.projects || []);
-      setTotalCount(json.pagination?.total || 0);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Terjadi kesalahan saat memuat data.");
-    } finally {
-      setLoading(false);
-    }
-  }, [debouncedSearch, selectedTahun, selectedDivision, currentPage, pageSize]);
+  }, [search, appliedSearch, query]);
 
   useEffect(() => {
-    queueMicrotask(() => {
-      fetchProjects();
-    });
-  }, [fetchProjects]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function fetchProjects() {
+      if (signal.aborted) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(listUrl, { signal });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Gagal memuat arsip publik.");
+        }
+        const json = await res.json();
+        if (signal.aborted) return;
+        setProjects(json.projects || []);
+        setTotalCount(json.pagination?.total || 0);
+        setCurrentPage(json.pagination?.page ?? page);
+      } catch (err: unknown) {
+        if (!signal.aborted) {
+          setError(err instanceof Error ? err.message : "Terjadi kesalahan saat memuat data.");
+        }
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }
+    queueMicrotask(fetchProjects);
+    return () => controller.abort();
+  }, [listUrl, page, reloadCount]);
 
   // Submit Guest Book
   const handleGuestSubmit = async (e: React.FormEvent) => {
@@ -184,7 +208,7 @@ export default function PublicArchivePage() {
       setGuestSession({ nama: "Pengunjung" });
       setGuestForm({ nama: "", domisili: "Tidak dicatat", keperluan: "Melihat katalog" });
       setShowGuestModal(false);
-      fetchProjects();
+      requestAnimationFrame(() => searchInput.current?.focus({ preventScroll: true }));
     } catch (err: unknown) {
       setGuestError(err instanceof Error ? err.message : "Terjadi kesalahan server.");
     } finally {
@@ -235,10 +259,8 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
     return (
       <button
         type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setPpidProject(project);
-        }}
+        aria-haspopup="dialog"
+        onClick={() => setPpidProject(project)}
         className="group inline-flex items-center gap-1 text-[11px] font-bold text-[#0064e0] bg-[#eff6ff] hover:bg-[#0064e0] hover:text-white border border-[#bfdbfe] px-2 py-0.5 rounded-md transition-all shadow-2xs"
         title={`Akses berkas ${label} via Permohonan PPID`}
       >
@@ -419,16 +441,23 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
             <div className="relative sm:col-span-6 md:col-span-5">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8595a4]" />
               <input
+                ref={searchInput}
                 type="text"
+                aria-label="Cari arsip publik"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => setSearchDraft({ query, value: e.target.value })}
                 placeholder="Cari kode arsip, nama proyek, lokasi, kegiatan..."
-                className="w-full rounded-2xl border border-[#dee3e9] bg-[#f8fafc] pl-10 pr-4 py-2.5 text-xs text-[#1c1e21] placeholder-[#8595a4] transition-all focus:border-[#0064e0] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#0064e0]/10"
+                className="w-full rounded-2xl border border-[#dee3e9] bg-[#f8fafc] pl-10 pr-9 py-2.5 text-xs text-[#1c1e21] placeholder:text-steel transition-all focus:border-[#0064e0] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#0064e0]/10"
               />
               {search && (
                 <button
                   type="button"
-                  onClick={() => setSearch("")}
+                  aria-label="Hapus kata kunci"
+                  onClick={() => {
+                    setSearchDraft({ query, value: "" });
+                    updateCatalogUrl({ search: "", page: "" });
+                    searchInput.current?.focus();
+                  }}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8595a4] hover:text-[#0a1317]"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -439,11 +468,9 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
             {/* Filter Tahun */}
             <div className="sm:col-span-3 md:col-span-3">
               <select
+                aria-label="Filter tahun anggaran"
                 value={selectedTahun}
-                onChange={(e) => {
-                  setSelectedTahun(e.target.value);
-                  setCurrentPage(1);
-                }}
+                onChange={(e) => updateCatalogUrl({ tahun: e.target.value, search, page: "" })}
                 className="w-full rounded-2xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5 text-xs font-semibold text-[#1c1e21] transition-all focus:border-[#0064e0] focus:bg-white focus:outline-none"
               >
                 <option value="">Semua Tahun Anggaran</option>
@@ -458,11 +485,9 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
             {/* Filter Bidang / UPT */}
             <div className="sm:col-span-3 md:col-span-4">
               <select
+                aria-label="Filter bidang atau UPT"
                 value={selectedDivision}
-                onChange={(e) => {
-                  setSelectedDivision(e.target.value);
-                  setCurrentPage(1);
-                }}
+                onChange={(e) => updateCatalogUrl({ division_id: e.target.value, search, page: "" })}
                 className="w-full rounded-2xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5 text-xs font-semibold text-[#1c1e21] transition-all focus:border-[#0064e0] focus:bg-white focus:outline-none truncate"
               >
                 <option value="">Semua Bidang / UPT / Unit</option>
@@ -476,9 +501,20 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
           </div>
         </div>
 
-        {/* Tabel 16 Kolom */}
+        {!loading && !error && projects.length > 0 && (
+          <p id="catalog-scroll-hint" className="mb-2 text-xs text-steel">
+            Geser tabel ke samping untuk melihat kolom lainnya.
+          </p>
+        )}
         <div className="overflow-hidden rounded-3xl bg-white shadow-xs border border-[#dee3e9]">
-          <div className="overflow-x-auto">
+          <div
+            className="table-container overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cobalt"
+            role="region"
+            aria-label="Hasil katalog arsip"
+            aria-describedby={!loading && !error && projects.length > 0 ? "catalog-scroll-hint" : undefined}
+            aria-busy={loading}
+            tabIndex={!loading && !error && projects.length > 0 ? 0 : undefined}
+          >
             {loading ? (
               <div className="flex h-64 flex-col items-center justify-center gap-3 text-center">
                 <Loader2 className="h-8 w-8 animate-spin text-[#0064e0]" />
@@ -494,7 +530,7 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
                 <p className="text-xs font-semibold text-[#e41e3f]">{error}</p>
                 <button
                   type="button"
-                  onClick={() => fetchProjects()}
+                  onClick={() => setReloadCount((count) => count + 1)}
                   className="rounded-full bg-[#0a1317] px-4 py-2 text-xs font-bold text-white hover:bg-[#2c3036]"
                 >
                   Coba Muat Ulang
@@ -514,8 +550,10 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
               </div>
             ) : (
               <table className="w-full border-collapse text-left text-xs">
+                <caption className="sr-only">Daftar proyek dalam katalog arsip publik</caption>
                 <thead>
                   <tr className="border-b border-[#dee3e9] bg-[#f8fafc] text-[11px] font-extrabold uppercase tracking-wider text-[#5d6c7b]">
+                    <th className="px-3.5 py-3.5 min-w-[170px] sm:min-w-[200px]">Nama Proyek</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">Kode Arsip</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">Tahun</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">Bidang / UPT</th>
@@ -524,7 +562,6 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
                     <th className="px-3.5 py-3.5 min-w-[150px]">Sub Kegiatan</th>
                     <th className="px-3.5 py-3.5 min-w-[130px]">Lokasi</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap text-right">Nilai Proyek</th>
-                    <th className="px-3.5 py-3.5 min-w-[200px]">Nama Proyek (Judul)</th>
                     <th className="px-3.5 py-3.5 min-w-[180px]">Deskripsi</th>
                     {/* 6 Kolom Dokumen Fisik */}
                     <th className="px-3 py-3.5 text-center whitespace-nowrap bg-[#f1f4f7]">SPK</th>
@@ -539,9 +576,18 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
                   {projects.map((p) => (
                     <tr
                       key={p.id}
-                      onClick={() => setPpidProject(p)}
-                      className="group hover:bg-[#eff6ff]/40 transition-colors cursor-pointer"
+                      className="hover:bg-[#eff6ff]/40 transition-colors"
                     >
+                      <th scope="row" className="px-3.5 py-3 text-xs font-bold text-[#0a1317] leading-snug">
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          onClick={() => setPpidProject(p)}
+                          className="text-left underline decoration-[#8595a4] underline-offset-2 hover:text-cobalt"
+                        >
+                          {p.nama_proyek}
+                        </button>
+                      </th>
                       {/* Kode Arsip */}
                       <td className="px-3.5 py-3 font-mono font-bold text-[#0064e0] whitespace-nowrap">
                         {p.kode_arsip}
@@ -585,11 +631,6 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
                       {/* Nilai Proyek */}
                       <td className="px-3.5 py-3 text-right font-mono font-bold text-[#0a1317] whitespace-nowrap">
                         {formatCurrency(p.nilai_proyek)}
-                      </td>
-
-                      {/* Nama Proyek */}
-                      <td className="px-3.5 py-3 text-xs font-bold text-[#0a1317] leading-snug group-hover:text-[#0064e0] transition-colors">
-                        {p.nama_proyek}
                       </td>
 
                       {/* Deskripsi Singkat */}
@@ -643,11 +684,9 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
               <div className="flex items-center gap-1.5 text-xs text-[#5d6c7b]">
                 <span className="hidden sm:inline">Per halaman:</span>
                 <select
+                  aria-label="Jumlah arsip per halaman"
                   value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => updateCatalogUrl({ limit: e.target.value, search, page: "" })}
                   className="rounded-full border border-[#dee3e9] bg-white px-3 py-1 text-xs font-semibold text-[#1c1e21] focus:outline-none"
                 >
                   <option value={10}>10</option>
@@ -660,8 +699,8 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-                  disabled={currentPage <= 1 || loading}
+                  onClick={() => updateCatalogUrl({ page: currentPage > 2 ? String(currentPage - 1) : "" })}
+                  disabled={currentPage <= 1 || loading || search !== appliedSearch}
                   className="rounded-full border border-[#dee3e9] bg-white p-1.5 text-[#444950] hover:bg-[#f1f4f7] disabled:cursor-not-allowed disabled:opacity-30"
                   aria-label="Halaman Sebelumnya"
                 >
@@ -674,8 +713,8 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
 
                 <button
                   type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-                  disabled={currentPage >= totalPages || loading}
+                  onClick={() => updateCatalogUrl({ page: String(currentPage + 1) })}
+                  disabled={currentPage >= totalPages || loading || search !== appliedSearch}
                   className="rounded-full border border-[#dee3e9] bg-white p-1.5 text-[#444950] hover:bg-[#f1f4f7] disabled:cursor-not-allowed disabled:opacity-30"
                   aria-label="Halaman Selanjutnya"
                 >
@@ -689,218 +728,221 @@ Nilai Proyek: ${formatCurrency(proj.nilai_proyek)}`;
 
       {/* MODAL 1: BUKU TAMU DIGITAL (Wajib diisi sebelum akses bebas katalog) */}
       {showGuestModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1317]/70 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-8 shadow-2xl border border-[#dee3e9] animate-fade-in">
-            <div className="text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0064e0] to-[#004bb5] text-white shadow-md mb-3.5">
-                <FileSpreadsheet className="h-7 w-7" />
-              </div>
-              <h3 className="text-lg sm:text-xl font-black text-[#0a1317]">
-                Buku Tamu Pengunjung Arsip
-              </h3>
-              <p className="text-xs text-[#5d6c7b] mt-1 max-w-sm mx-auto">
-                Buku tamu mencatat kunjungan katalog. Nama/alias bersifat opsional; buku tamu tidak menyimpan nomor telepon, alamat lengkap, atau IP. Hindari memasukkan data pribadi lain.
-              </p>
+        <ModalDialog
+          labelledBy="guest-book-title"
+          describedBy="guest-book-description"
+          busy={guestSubmitting}
+          onDismiss={() => router.replace("/")}
+          className="max-w-lg rounded-3xl border border-[#dee3e9] bg-white p-6 sm:p-8 animate-fade-in"
+        >
+          <div className="text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0064e0] to-[#004bb5] text-white shadow-md mb-3.5">
+              <FileSpreadsheet className="h-7 w-7" />
             </div>
-
-            {guestError && (
-              <div className="mt-4 rounded-xl bg-[#fef2f2] border border-[#fecaca] p-3 text-xs text-[#b91c1c]">
-                {guestError}
-              </div>
-            )}
-
-            <form onSubmit={handleGuestSubmit} className="mt-5 space-y-3.5 text-xs">
-              <div>
-                <label className="block font-bold text-[#0a1317] mb-1">
-                  Nama / alias <span className="text-[#8595a4] font-normal">(opsional)</span>
-                </label>
-                <input type="text" maxLength={80} placeholder="Boleh dikosongkan"
-                  value={guestForm.nama} onChange={(e) => setGuestForm({ ...guestForm, nama: e.target.value })}
-                  className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5" />
-              </div>
-              <div>
-                <label className="block font-bold mb-1">Wilayah domisili (opsional)</label>
-                <select value={guestForm.domisili} onChange={(e) => setGuestForm({ ...guestForm, domisili: e.target.value })}
-                  className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5">
-                  {GUEST_REGIONS.map((region) => <option key={region}>{region}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block font-bold mb-1">Keperluan</label>
-                <select value={guestForm.keperluan} onChange={(e) => setGuestForm({ ...guestForm, keperluan: e.target.value })}
-                  className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5">
-                  {GUEST_PURPOSES.map((purpose) => <option key={purpose}>{purpose}</option>)}
-                </select>
-              </div>
-              <p className="text-[11px] text-[#5d6c7b]">Data terbatas untuk pengelolaan kunjungan oleh administrator. Retensi mengikuti kebijakan dinas; permintaan informasi resmi tetap melalui PPID.</p>
-
-              <div className="pt-2 flex items-center gap-2.5">
-                <Link
-                  href="/"
-                  className="flex-1 rounded-xl border border-[#dee3e9] py-2.5 text-center font-bold text-[#444950] hover:bg-[#f1f4f7] transition-colors"
-                >
-                  Kembali ke Beranda
-                </Link>
-                <button
-                  type="submit"
-                  disabled={guestSubmitting}
-                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0064e0] py-2.5 font-bold text-white hover:bg-[#0052b8] transition-colors disabled:opacity-50"
-                >
-                  {guestSubmitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : (
-                    <span>Buka Katalog Arsip</span>
-                  )}
-                </button>
-              </div>
-            </form>
+            <h2 id="guest-book-title" tabIndex={-1} data-dialog-autofocus className="text-lg sm:text-xl font-black text-[#0a1317]">
+              Buku Tamu Pengunjung Arsip
+            </h2>
+            <p id="guest-book-description" className="text-xs text-[#5d6c7b] mt-1 max-w-sm mx-auto">
+              Buku tamu mencatat kunjungan katalog. Nama/alias bersifat opsional; buku tamu tidak menyimpan nomor telepon, alamat lengkap, atau IP. Hindari memasukkan data pribadi lain.
+            </p>
           </div>
-        </div>
+
+          {guestError && (
+            <div role="alert" className="mt-4 rounded-xl bg-[#fef2f2] border border-[#fecaca] p-3 text-xs text-[#b91c1c]">
+              {guestError}
+            </div>
+          )}
+
+          <form onSubmit={handleGuestSubmit} className="mt-5 space-y-3.5 text-xs">
+            <div>
+              <label htmlFor="guest-name" className="block font-bold text-[#0a1317] mb-1">
+                Nama / alias <span className="text-steel font-normal">(opsional)</span>
+              </label>
+              <input id="guest-name" name="nama" type="text" maxLength={80} placeholder="Boleh dikosongkan"
+                value={guestForm.nama} onChange={(e) => setGuestForm({ ...guestForm, nama: e.target.value })}
+                className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5" />
+            </div>
+            <div>
+              <label htmlFor="guest-region" className="block font-bold mb-1">Wilayah domisili (opsional)</label>
+              <select id="guest-region" name="domisili" value={guestForm.domisili} onChange={(e) => setGuestForm({ ...guestForm, domisili: e.target.value })}
+                className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5">
+                {GUEST_REGIONS.map((region) => <option key={region}>{region}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="guest-purpose" className="block font-bold mb-1">Keperluan</label>
+              <select id="guest-purpose" name="keperluan" value={guestForm.keperluan} onChange={(e) => setGuestForm({ ...guestForm, keperluan: e.target.value })}
+                className="w-full rounded-xl border border-[#dee3e9] bg-[#f8fafc] px-3.5 py-2.5">
+                {GUEST_PURPOSES.map((purpose) => <option key={purpose}>{purpose}</option>)}
+              </select>
+            </div>
+            <p className="text-[11px] text-[#5d6c7b]">Data terbatas untuk pengelolaan kunjungan oleh administrator. Retensi mengikuti kebijakan dinas; permintaan informasi resmi tetap melalui PPID.</p>
+
+            <div className="pt-2 flex items-center gap-2.5">
+              <Link
+                href="/"
+                className="flex-1 rounded-xl border border-[#dee3e9] py-2.5 text-center font-bold text-[#444950] hover:bg-[#f1f4f7] transition-colors"
+              >
+                Kembali ke Beranda
+              </Link>
+              <button
+                type="submit"
+                disabled={guestSubmitting}
+                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0064e0] py-2.5 font-bold text-white hover:bg-[#0052b8] transition-colors disabled:opacity-50"
+              >
+                {guestSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Menyimpan...</span>
+                  </>
+                ) : (
+                  <span>Buka Katalog Arsip</span>
+                )}
+              </button>
+            </div>
+          </form>
+        </ModalDialog>
       )}
 
       {/* MODAL 2: PERMOHONAN INFORMASI PPID KOTA YOGYAKARTA */}
       {ppidProject && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1317]/65 p-4 backdrop-blur-xs animate-fade-in"
-          onClick={() => setPpidProject(null)}
+        <ModalDialog
+          labelledBy="ppid-title"
+          onDismiss={() => setPpidProject(null)}
+          dismissOnBackdrop
+          className="max-w-xl overflow-y-auto rounded-3xl border border-[#dee3e9] bg-white p-6 sm:p-7 animate-fade-in"
         >
-          <div
-            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-[#dee3e9]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header PPID */}
-            <div className="flex items-start justify-between border-b border-[#dee3e9] pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#eff6ff] text-[#0064e0] border border-[#bfdbfe]">
-                  <Lock className="h-5 w-5" />
-                </div>
-                <div>
-                  <span className="rounded-full bg-[#fef2f2] border border-[#fecaca] px-2 py-0.5 text-[10px] font-bold text-[#b91c1c] uppercase tracking-wider">
-                    Permohonan Dokumen Fisik
-                  </span>
-                  <h3 className="text-base font-bold text-[#0a1317] mt-1">
-                    Layanan PPID Pemerintah Kota Yogyakarta
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPpidProject(null)}
-                className="rounded-full p-1.5 text-[#8595a4] hover:bg-[#f1f4f7] hover:text-[#0a1317]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {/* Regulation Alert */}
-            <div className="mt-4 rounded-2xl bg-[#f0fdf4] border border-[#bbf7d0] p-4 text-xs text-[#166534] leading-relaxed">
-              <p className="font-bold flex items-center gap-1.5 text-[#15803d] mb-1">
-                <ShieldCheck className="h-4 w-4 shrink-0" />
-                Regulasi UU Keterbukaan Informasi Publik (UU KIP No. 14/2008)
-              </p>
-              Dokumen kontrak dan teknis fisik proyek (seperti SPK, SPMK, Berita Acara, Spektek, RAB, dan Gambar As-Built) merupakan arsip yang memerlukan permohonan izin informasi resmi melalui portal PPID Kota Yogyakarta.
-            </div>
-
-            {/* Project Details Box */}
-            <div className="mt-4 rounded-2xl bg-[#f8fafc] border border-[#dee3e9] p-4 text-xs space-y-2.5">
-              <div className="flex items-center justify-between border-b border-[#dee3e9] pb-2">
-                <span className="text-[11px] font-bold text-[#5d6c7b]">Kode Arsip:</span>
-                <span className="font-mono font-bold text-[#0064e0] text-sm">
-                  {ppidProject.kode_arsip}
-                </span>
+          {/* Header PPID */}
+          <div className="flex items-start justify-between border-b border-[#dee3e9] pb-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#eff6ff] text-[#0064e0] border border-[#bfdbfe]">
+                <Lock className="h-5 w-5" />
               </div>
               <div>
-                <span className="text-[11px] font-bold text-[#5d6c7b] block mb-0.5">Nama Proyek:</span>
-                <p className="font-bold text-[#0a1317] text-sm">{ppidProject.nama_proyek}</p>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-[#8595a4]">Bidang / UPT:</span>
-                  <p className="font-semibold text-[#0a1317]">{ppidProject.division_name}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-[#8595a4]">Tahun Anggaran:</span>
-                  <p className="font-semibold text-[#0a1317]">{ppidProject.tahun}</p>
-                </div>
-                <div className="col-span-2">
-                  <span className="text-[10px] uppercase font-bold text-[#8595a4]">Lokasi:</span>
-                  <p className="font-semibold text-[#0a1317]">{ppidProject.lokasi}</p>
-                </div>
-              </div>
-
-              {/* Status Kelengkapan Berkas */}
-              <div className="pt-2 border-t border-[#dee3e9]">
-                <span className="text-[10px] uppercase font-bold text-[#8595a4] block mb-1.5">
-                  Ketersediaan Dokumen di DPUPKP:
+                <span className="rounded-full bg-[#fef2f2] border border-[#fecaca] px-2 py-0.5 text-[10px] font-bold text-[#b91c1c] uppercase tracking-wider">
+                  Permohonan Dokumen Fisik
                 </span>
-                <div className="grid grid-cols-3 gap-1.5 text-center text-[10px]">
-                  <div className={`p-1.5 rounded-lg border font-bold ${ppidProject.has_spk ? "bg-[#f0fdf4] text-[#166534] border-[#bbf7d0]" : "bg-[#f1f4f7] text-[#8595a4] border-[#dee3e9]"}`}>
-                    SPK: {ppidProject.has_spk ? "Tersedia" : "Belum Ada"}
-                  </div>
-                  <div className={`p-1.5 rounded-lg border font-bold ${ppidProject.has_spmk ? "bg-[#f0fdf4] text-[#166534] border-[#bbf7d0]" : "bg-[#f1f4f7] text-[#8595a4] border-[#dee3e9]"}`}>
-                    SPMK: {ppidProject.has_spmk ? "Tersedia" : "Belum Ada"}
-                  </div>
-                  <div className={`p-1.5 rounded-lg border font-bold ${ppidProject.has_ba ? "bg-[#f0fdf4] text-[#166534] border-[#bbf7d0]" : "bg-[#f1f4f7] text-[#8595a4] border-[#dee3e9]"}`}>
-                    BA: {ppidProject.has_ba ? "Tersedia" : "Belum Ada"}
-                  </div>
-                  <div className={`p-1.5 rounded-lg border font-bold ${ppidProject.has_spektek ? "bg-[#f0fdf4] text-[#166534] border-[#bbf7d0]" : "bg-[#f1f4f7] text-[#8595a4] border-[#dee3e9]"}`}>
-                    Spektek: {ppidProject.has_spektek ? "Tersedia" : "Belum Ada"}
-                  </div>
-                  <div className={`p-1.5 rounded-lg border font-bold ${ppidProject.has_rab ? "bg-[#f0fdf4] text-[#166534] border-[#bbf7d0]" : "bg-[#f1f4f7] text-[#8595a4] border-[#dee3e9]"}`}>
-                    RAB: {ppidProject.has_rab ? "Tersedia" : "Belum Ada"}
-                  </div>
-                  <div className={`p-1.5 rounded-lg border font-bold ${ppidProject.has_asb_drawing ? "bg-[#f0fdf4] text-[#166534] border-[#bbf7d0]" : "bg-[#f1f4f7] text-[#8595a4] border-[#dee3e9]"}`}>
-                    As-Built: {ppidProject.has_asb_drawing ? "Tersedia" : "Belum Ada"}
-                  </div>
-                </div>
+                <h3 id="ppid-title" className="text-base font-bold text-[#0a1317] mt-1">
+                  Layanan PPID Pemerintah Kota Yogyakarta
+                </h3>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="Tutup dialog PPID"
+              data-dialog-autofocus
+              onClick={() => setPpidProject(null)}
+              className="rounded-full p-1.5 text-[#8595a4] hover:bg-[#f1f4f7] hover:text-[#0a1317]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          {/* Regulation Alert */}
+          <div className="mt-4 rounded-2xl bg-[#f0fdf4] border border-[#bbf7d0] p-4 text-xs text-[#166534] leading-relaxed">
+            <p className="font-bold flex items-center gap-1.5 text-[#15803d] mb-1">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              Regulasi UU Keterbukaan Informasi Publik (UU KIP No. 14/2008)
+            </p>
+            Dokumen kontrak dan teknis fisik proyek (seperti SPK, SPMK, Berita Acara, Spektek, RAB, dan Gambar As-Built) merupakan arsip yang memerlukan permohonan izin informasi resmi melalui portal PPID Kota Yogyakarta.
+          </div>
+
+          {/* Project Details Box */}
+          <div className="mt-4 rounded-2xl bg-[#f8fafc] border border-[#dee3e9] p-4 text-xs space-y-2.5">
+            <div className="flex items-center justify-between border-b border-[#dee3e9] pb-2">
+              <span className="text-[11px] font-bold text-[#5d6c7b]">Kode Arsip:</span>
+              <span className="font-mono font-bold text-[#0064e0] text-sm">
+                {ppidProject.kode_arsip}
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] font-bold text-[#5d6c7b] block mb-0.5">Nama Proyek:</span>
+              <p className="font-bold text-[#0a1317] text-sm">{ppidProject.nama_proyek}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs pt-1">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-[#8595a4]">Bidang / UPT:</span>
+                <p className="font-semibold text-[#0a1317]">{ppidProject.division_name}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-[#8595a4]">Tahun Anggaran:</span>
+                <p className="font-semibold text-[#0a1317]">{ppidProject.tahun}</p>
+              </div>
+              <div className="col-span-2">
+                <span className="text-[10px] uppercase font-bold text-[#8595a4]">Lokasi:</span>
+                <p className="font-semibold text-[#0a1317]">{ppidProject.lokasi}</p>
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="mt-5 space-y-2.5">
-              <button
-                type="button"
-                onClick={() => copyProjectInfo(ppidProject)}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-[#dee3e9] bg-[#f8fafc] px-4 py-2.5 text-xs font-bold text-[#0a1317] hover:bg-[#e4e9f0] transition-colors"
-              >
-                {copiedInfo ? (
-                  <>
-                    <Check className="h-4 w-4 text-[#16a34a]" />
-                    <span className="text-[#16a34a]">Rincian Berhasil Disalin ke Clipboard!</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4 text-[#5d6c7b]" />
-                    <span>Salin Rincian Proyek (Untuk Form PPID)</span>
-                  </>
-                )}
-              </button>
-
-              <a
-                href="https://ppid.jogjakota.go.id/fo/information_service?page=Permohonan-Informasi"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0064e0] px-4 py-3 text-xs font-bold text-white hover:bg-[#0052b8] transition-all shadow-md"
-              >
-                <ExternalLink className="h-4 w-4" />
-                <span>Buka Formulir Permohonan Informasi PPID Kota Jogja ↗</span>
-              </a>
-            </div>
-
-            <div className="mt-4 text-center">
-              <button
-                type="button"
-                onClick={() => setPpidProject(null)}
-                className="text-xs font-semibold text-[#8595a4] hover:text-[#0a1317]"
-              >
-                Tutup Jendela Ini
-              </button>
+            {/* Status Kelengkapan Berkas */}
+            <div className="pt-2 border-t border-[#dee3e9]">
+              <span className="text-[10px] uppercase font-bold text-[#8595a4] block mb-1.5">
+                Ketersediaan Dokumen di DPUPKP:
+              </span>
+              <div className="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+                <div className={`p-1.5 rounded-lg border font-bold ${ppidProject.has_spk ? "bg-[#f0fdf4] text-[#166534] border-[#bbf7d0]" : "bg-[#f1f4f7] text-[#8595a4] border-[#dee3e9]"}`}>
+                  SPK: {ppidProject.has_spk ? "Tersedia" : "Belum Ada"}
+                </div>
+                <div className={`p-1.5 rounded-lg border font-bold ${ppidProject.has_spmk ? "bg-[#f0fdf4] text-[#166534] border-[#bbf7d0]" : "bg-[#f1f4f7] text-[#8595a4] border-[#dee3e9]"}`}>
+                  SPMK: {ppidProject.has_spmk ? "Tersedia" : "Belum Ada"}
+                </div>
+                <div className={`p-1.5 rounded-lg border font-bold ${ppidProject.has_ba ? "bg-[#f0fdf4] text-[#166534] border-[#bbf7d0]" : "bg-[#f1f4f7] text-[#8595a4] border-[#dee3e9]"}`}>
+                  BA: {ppidProject.has_ba ? "Tersedia" : "Belum Ada"}
+                </div>
+                <div className={`p-1.5 rounded-lg border font-bold ${ppidProject.has_spektek ? "bg-[#f0fdf4] text-[#166534] border-[#bbf7d0]" : "bg-[#f1f4f7] text-[#8595a4] border-[#dee3e9]"}`}>
+                  Spektek: {ppidProject.has_spektek ? "Tersedia" : "Belum Ada"}
+                </div>
+                <div className={`p-1.5 rounded-lg border font-bold ${ppidProject.has_rab ? "bg-[#f0fdf4] text-[#166534] border-[#bbf7d0]" : "bg-[#f1f4f7] text-[#8595a4] border-[#dee3e9]"}`}>
+                  RAB: {ppidProject.has_rab ? "Tersedia" : "Belum Ada"}
+                </div>
+                <div className={`p-1.5 rounded-lg border font-bold ${ppidProject.has_asb_drawing ? "bg-[#f0fdf4] text-[#166534] border-[#bbf7d0]" : "bg-[#f1f4f7] text-[#8595a4] border-[#dee3e9]"}`}>
+                  As-Built: {ppidProject.has_asb_drawing ? "Tersedia" : "Belum Ada"}
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+
+          {/* Action Buttons */}
+          <div className="mt-5 space-y-2.5">
+            <button
+              type="button"
+              onClick={() => copyProjectInfo(ppidProject)}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-[#dee3e9] bg-[#f8fafc] px-4 py-2.5 text-xs font-bold text-[#0a1317] hover:bg-[#e4e9f0] transition-colors"
+            >
+              {copiedInfo ? (
+                <>
+                  <Check className="h-4 w-4 text-[#16a34a]" />
+                  <span className="text-[#16a34a]">Rincian Berhasil Disalin ke Clipboard!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 text-[#5d6c7b]" />
+                  <span>Salin Rincian Proyek (Untuk Form PPID)</span>
+                </>
+              )}
+            </button>
+
+            <a
+              href="https://ppid.jogjakota.go.id/fo/information_service?page=Permohonan-Informasi"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0064e0] px-4 py-3 text-xs font-bold text-white hover:bg-[#0052b8] transition-all shadow-md"
+            >
+              <ExternalLink className="h-4 w-4" />
+              <span>Buka Formulir Permohonan Informasi PPID Kota Jogja ↗</span>
+            </a>
+          </div>
+
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={() => setPpidProject(null)}
+              className="text-xs font-semibold text-[#8595a4] hover:text-[#0a1317]"
+            >
+              Tutup Jendela Ini
+            </button>
+          </div>
+        </ModalDialog>
       )}
 
       {/* Footer */}

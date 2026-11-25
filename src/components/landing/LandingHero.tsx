@@ -22,7 +22,7 @@ export default function LandingHero() {
           alt="Dokumentasi kegiatan konstruksi dan infrastruktur Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman Kota Yogyakarta"
           fallback={ASSETS.placeholder}
           fill
-          priority
+          preload
           sizes="100vw"
           className="object-cover"
         />
@@ -69,7 +69,7 @@ export default function LandingHero() {
           aria-label="Gulir ke ringkasan"
           className="mt-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
         >
-          <ChevronDown className="h-5 w-5 animate-bounce" />
+          <ChevronDown className="h-5 w-5 motion-safe:animate-bounce" />
         </a>
       </div>
     </section>

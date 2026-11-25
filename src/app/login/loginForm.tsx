@@ -173,7 +173,7 @@ function LoginForm() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Masukkan username akun dinas"
-                  className="w-full pl-11 pr-4 py-2.5 text-xs rounded-full border border-[#dee3e9] bg-[#f1f4f7] text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                  className="w-full pl-11 pr-4 py-2.5 text-xs rounded-full border border-[#dee3e9] bg-[#f1f4f7] text-[#0a1317] placeholder:text-steel focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
                 />
               </div>
             </div>
@@ -199,13 +199,14 @@ function LoginForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Masukkan kata sandi"
-                  className="w-full pl-11 pr-11 py-2.5 text-xs rounded-full border border-[#dee3e9] bg-[#f1f4f7] text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                  className="w-full pl-11 pr-11 py-2.5 text-xs rounded-full border border-[#dee3e9] bg-[#f1f4f7] text-[#0a1317] placeholder:text-steel focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-4 flex items-center text-[#8595a4] hover:text-[#0a1317]"
-                  tabIndex={-1}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                  aria-controls="password"
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-full text-steel hover:text-ink-deep focus-visible:outline-2 focus-visible:outline-cobalt"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>

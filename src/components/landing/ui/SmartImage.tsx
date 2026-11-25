@@ -16,7 +16,7 @@ interface SmartImageProps {
   width?: number;
   height?: number;
   sizes?: string;
-  priority?: boolean;
+  preload?: boolean;
 }
 
 /**
@@ -35,7 +35,7 @@ export default function SmartImage({
   width,
   height,
   sizes,
-  priority = false,
+  preload = false,
 }: SmartImageProps) {
   const [stage, setStage] = useState<LoadStage>("primary");
 
@@ -69,7 +69,7 @@ export default function SmartImage({
       width={fill ? undefined : width}
       height={fill ? undefined : height}
       sizes={sizes}
-      priority={priority}
+      preload={preload}
       unoptimized={isSvg}
       className={className}
       onError={() => setStage(stage === "primary" ? "fallback" : "error")}
