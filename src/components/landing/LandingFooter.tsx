@@ -10,7 +10,7 @@ import SmartImage from "./ui/SmartImage";
  */
 export default function LandingFooter() {
   return (
-    <footer className="relative isolate overflow-hidden bg-[#0a1317] text-white">
+    <footer className="relative isolate overflow-hidden bg-[#0c192b] text-white">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 opacity-15"
@@ -23,7 +23,7 @@ export default function LandingFooter() {
           className="object-cover object-center"
         />
       </div>
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-14">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
           {/* Identitas dinas */}
           <div>
@@ -31,20 +31,20 @@ export default function LandingFooter() {
               <span className="flex h-11 w-11 shrink-0 items-center justify-center">
                 <SmartImage
                   src={ASSETS.logo}
-                  alt="Lambang DPUPKP Kota Yogyakarta"
+                  alt=""
                   className="h-full w-full object-contain"
                   width={44}
                   height={44}
                 />
               </span>
               <div>
-                <p className="text-sm font-bold tracking-tight">
+                <p className="max-w-[35ch] text-base leading-snug font-semibold">
                   Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman
                 </p>
-                <p className="text-xs text-white">Kota Yogyakarta</p>
+                <p className="mt-1 text-sm text-white/85">Kota Yogyakarta</p>
               </div>
             </div>
-            <p className="mt-5 max-w-sm text-xs leading-relaxed text-white">
+            <p className="mt-5 max-w-[45ch] text-sm leading-relaxed text-white/85">
               Sistem Digitalisasi Arsip Pekerjaan — portal terpadu
               pengarsipan, pencarian, dan pemantauan dokumen kontrak serta teknis
               lintas bidang dan unit kerja.
@@ -53,10 +53,10 @@ export default function LandingFooter() {
 
           {/* Kontak resmi */}
           <div>
-            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#0091ff]">
+            <h2 className="text-base font-semibold text-white">
               Kontak Resmi
             </h2>
-            <ul className="mt-4 space-y-3 text-xs text-white">
+            <ul className="mt-4 space-y-3 text-sm text-white/85">
               <li className="flex items-start gap-2.5">
                 <MapPin
                   className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/40"
@@ -85,7 +85,7 @@ export default function LandingFooter() {
                 />
                 <a
                   href={`mailto:${KONTAK.email}`}
-                  className="text-white transition-colors hover:text-[#0091ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
+                  className="text-white underline decoration-white/50 underline-offset-4 hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                 >
                   {KONTAK.email}
                 </a>
@@ -97,7 +97,7 @@ export default function LandingFooter() {
 
       {/* Baris bawah */}
       <div className="border-t border-white/10">
-        <div className="mx-auto max-w-7xl px-4 py-5 text-[11px] leading-relaxed text-white sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-5 py-5 text-xs leading-relaxed text-white/85 sm:px-8">
           <p>
             © {new Date().getFullYear()} Pemerintah Kota Yogyakarta · Dinas
             Pekerjaan Umum Perumahan dan Kawasan Permukiman
@@ -109,7 +109,7 @@ export default function LandingFooter() {
               href={`https://${KONTAK.website}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="underline decoration-white/50 underline-offset-2 transition-colors hover:text-[#0091ff]"
+              className="text-white underline decoration-white/50 underline-offset-4 hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
             >
               {KONTAK.website}
             </a>

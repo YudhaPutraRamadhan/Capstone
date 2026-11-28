@@ -35,17 +35,17 @@ export default function LandingLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-full flex-col bg-[#f8fafc]">
+    <div className="flex min-h-full flex-col bg-canvas selection:bg-cobalt selection:text-white">
       <a
         href="#konten-utama"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-[#0064e0] focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-cobalt focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:text-white focus:outline-2 focus:outline-offset-2 focus:outline-cobalt"
       >
         Lewati ke konten utama
       </a>
 
       <LandingHeader />
 
-      <main id="konten-utama" className="flex-1">
+      <main id="konten-utama" tabIndex={-1} className="flex-1 scroll-mt-22 [&>section[id]]:scroll-mt-22">
         {children}
       </main>
 
