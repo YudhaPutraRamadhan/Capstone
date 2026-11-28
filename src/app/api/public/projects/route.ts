@@ -164,12 +164,12 @@ export async function GET(request: Request) {
         p.nilai_proyek ?? 0,
         p.nama_proyek,
         p.deskripsi_singkat || "-",
-        p.has_spk ? "Tersedia" : "Tidak Tersedia",
-        p.has_spmk ? "Tersedia" : "Tidak Tersedia",
-        p.has_ba ? "Tersedia" : "Tidak Tersedia",
-        p.has_spektek ? "Tersedia" : "Tidak Tersedia",
-        p.has_rab ? "Tersedia" : "Tidak Tersedia",
-        p.has_asb_drawing ? "Tersedia" : "Tidak Tersedia",
+        p.has_spk ? "Tercatat" : "Belum tercatat",
+        p.has_spmk ? "Tercatat" : "Belum tercatat",
+        p.has_ba ? "Tercatat" : "Belum tercatat",
+        p.has_spektek ? "Tercatat" : "Belum tercatat",
+        p.has_rab ? "Tercatat" : "Belum tercatat",
+        p.has_asb_drawing ? "Tercatat" : "Belum tercatat",
         p.uploaded_at ? String(p.uploaded_at).slice(0, 10) : "-",
       ]);
 

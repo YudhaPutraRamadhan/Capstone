@@ -18,6 +18,7 @@ import {
   Loader2,
   MessageSquare,
   History,
+  Activity,
   FileSpreadsheet,
   BookOpen,
   Building2,
@@ -138,8 +139,12 @@ export default function DashboardShell({
             icon: History,
             active: pathname.startsWith("/dashboard/log-aktivitas"),
           },
-          { name: "Status Operasional", href: "/dashboard/operasional", icon: History,
-            active: pathname.startsWith("/dashboard/operasional") },
+          {
+            name: "Pemantauan Sistem",
+            href: "/dashboard/operasional",
+            icon: Activity,
+            active: pathname.startsWith("/dashboard/operasional"),
+          },
           {
             name: "Buku Tamu",
             href: "/dashboard/buku-tamu",
@@ -274,6 +279,7 @@ export default function DashboardShell({
                   aria-label={item.name}
                 >
                   <Icon
+                    aria-hidden="true"
                     className={`shrink-0 transition-colors ${
                       isCollapsed ? "h-5 w-5" : "h-4 w-4"
                     } ${

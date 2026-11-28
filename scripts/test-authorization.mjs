@@ -141,11 +141,32 @@ try {
     for (const cookie of [null, external.cookie]) {
       const text = await exportText(cookie, "/api/public/projects", format);
       equal(text.includes(basename(file.filePath)), false, "Public export has no file path");
+      equal(text.includes("Tercatat"), true, "Public export reports recorded attachments");
+      equal(text.includes("Belum tercatat"), true, "Public export reports attachments without a reference");
     }
   }
   const publicDto = await (await request(null, `/api/public/projects?search=${own.kode_arsip}`)).json();
   assert.ok(publicDto.projects.some((p) => p.id === own.id));
   for (const row of publicDto.projects) for (const key of ["file_spk", "uploaded_by", "uploader_name", "deleted_by", "uploadReceipt"]) equal(key in row, false, `Public whitelist: ${key}`);
+  const missingProject = await create();
+  const missingPath = "/docs/absent-" + randomBytes(8).toString("hex") + ".pdf";
+  await db.query("UPDATE project_data SET file_spk = $1 WHERE id = $2", [missingPath, missingProject.id]);
+  const documentStatuses = `/api/public/projects/${own.id}/documents`;
+  for (const cookie of [null, external.cookie]) {
+    const response = await request(cookie, documentStatuses);
+    equal(response.status, 200, "Public document status allowed");
+    const body = await response.text();
+    equal(body.includes(basename(file.filePath)), false, "Public document status excludes filename");
+    assert.deepEqual(JSON.parse(body), { documents: {
+      file_spk: "found", file_spmk: "unrecorded", file_ba: "unrecorded",
+      file_spektek: "unrecorded", file_rab: "unrecorded", file_asb_drawing: "unrecorded",
+    } });
+  }
+  const missing = await (await request(null, `/api/public/projects/${missingProject.id}/documents`)).text();
+  equal(JSON.parse(missing).documents.file_spk, "recorded", "A missing file with a reference is not confirmed");
+  equal(missing.includes(missingPath), false, "Public document status excludes missing path");
+  await mutation(admin, `/api/projects/${missingProject.id}`, "DELETE", {}, 200);
+  equal((await request(null, `/api/public/projects/${missingProject.id}/documents`)).status, 404, "Trashed project has no public document status");
 
   // Neither URL guessing, forged body roles, nor somebody else's receipt grants attachment rights.
   await mutation(staffA, `/api/projects/${own.id}`, "PUT", { division_id: 2 }, 403);
