@@ -21,7 +21,7 @@ export default function OperationsPanel() {
   useEffect(() => { const first = setTimeout(() => { void refresh(); }, 0); const timer = setInterval(() => { void refresh(); }, 30000);
     return () => { clearTimeout(first); clearInterval(timer); }; }, [refresh]);
   return <main className="space-y-5 p-4 sm:p-8">
-    <div className="flex items-center justify-between"><h1 className="text-2xl font-bold text-slate-900">Status Operasional</h1>
+    <div className="flex items-center justify-between"><h1 className="text-2xl font-bold text-slate-900">Pemantauan Sistem</h1>
       <button className="rounded-xl bg-slate-900 px-4 py-2 text-sm text-white" onClick={() => void refresh()}>Perbarui</button></div>
     <p className="text-sm text-slate-600">Status diperbarui setiap 30 detik. Monitoring dari mesin lain tetap diperlukan untuk mendeteksi server mati.</p>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">{error} Data terakhir dapat kedaluwarsa.</p>}
