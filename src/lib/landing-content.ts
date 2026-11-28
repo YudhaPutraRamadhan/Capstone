@@ -26,7 +26,6 @@ export const ASSETS = {
     "/landing/pemukiman_terban.jpg",
     "/landing/kemantren_gondomanan.jpg",
   ],
-  berita: "/landing/berita-utama.jpg",
 } as const;
 
 /** Navigasi utama pada header. */
@@ -34,6 +33,7 @@ export const NAV_ITEMS = [
   { label: "Beranda", href: "#beranda" },
   { label: "Paket Strategis", href: "#paket-strategis" },
   { label: "Berita Proyek", href: "#berita-proyek" },
+  { label: "Aspirasi Warga", href: "#aspirasi-warga" },
 ] as const;
 
 /** Kontak resmi Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman. */

@@ -18,6 +18,8 @@ const CATEGORIES = [
 
 type FeedbackField = "nama" | "kontak" | "pesan";
 
+const inputStyle = "w-full rounded-xl border border-hairline bg-canvas px-3.5 py-3 text-base text-ink-deep placeholder:text-steel aria-invalid:border-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt";
+
 export default function FeedbackSection() {
   const [selectedCategory, setSelectedCategory] = useState(CATEGORIES[0]);
   const [fields, setFields] = useState({ nama: "", kontak: "", pesan: "" });
@@ -100,25 +102,25 @@ export default function FeedbackSection() {
   };
 
   return (
-    <section id="aspirasi-warga" className="scroll-mt-20 border-t border-[#dee3e9] bg-[#ffffff] py-16 sm:py-24">
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+    <section id="aspirasi-warga" tabIndex={-1} aria-labelledby="judul-aspirasi-warga" className="bg-background py-13 sm:py-18">
+      <div className="mx-auto flex max-w-4xl flex-col items-center gap-7 px-5 sm:gap-9 sm:px-8">
         <SectionHeading
-          eyebrow="Kanal Partisipasi Publik"
+          id="judul-aspirasi-warga"
           title="Kritik, Saran & Aspirasi Warga"
           description="Sampaikan evaluasi, laporan kondisi fisik infrastruktur, atau masukan untuk peningkatan transparansi pembangunan di Kota Yogyakarta."
           align="center"
         />
 
-        <div className="mt-10 rounded-[28px] border border-[#dee3e9] bg-[#ffffff] p-6 shadow-sm sm:p-10">
+        <div className="w-full max-w-3xl rounded-2xl border border-hairline-soft bg-canvas p-4 sm:p-8">
           {success ? (
             <div className="flex flex-col items-center justify-center py-10 text-center animate-fade-in">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#eefbf0] text-[#31a24c]">
                 <CheckCircle2 className="h-8 w-8" />
               </div>
-              <h3 ref={successHeading} tabIndex={-1} className="mt-4 text-xl font-bold text-[#0a1317]">
+              <h3 ref={successHeading} tabIndex={-1} className="mt-4 text-xl font-bold text-ink-deep">
                 Aspirasi Berhasil Terkirim!
               </h3>
-              <p className="mt-2 max-w-md text-sm text-[#5d6c7b] leading-relaxed">
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-steel">
                 Terima kasih atas partisipasi aktif Anda. Masukan Anda telah tercatat dalam sistem repositori dan akan ditinjau oleh tim teknis DPUPKP Kota Yogyakarta.
               </p>
               <button
@@ -127,7 +129,7 @@ export default function FeedbackSection() {
                   setSuccess(false);
                   requestAnimationFrame(() => formRef.current?.querySelector<HTMLInputElement>("input:checked")?.focus());
                 }}
-                className="mt-6 inline-flex items-center gap-2 rounded-full border border-[#dee3e9] bg-[#f1f4f7] px-6 py-2.5 text-xs font-bold text-[#0a1317] hover:bg-[#e4e6eb] transition-colors"
+                className="mt-6 inline-flex min-h-11 items-center rounded-full border border-hairline px-5 text-sm font-bold text-ink-deep transition-colors hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
               >
                 <span>Kirim Masukan Lainnya</span>
               </button>
@@ -135,15 +137,15 @@ export default function FeedbackSection() {
           ) : (
             <form ref={formRef} onSubmit={handleSubmit} className="space-y-6">
               {error && (
-                <div id="feedback-error" role="alert" className="flex items-start gap-2.5 rounded-[16px] bg-[#fff0f2] border border-[#fca5a5] p-3.5 text-xs text-red-800">
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <div id="feedback-error" role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
+                  <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                   <span className="font-medium leading-relaxed">{error}</span>
                 </div>
               )}
 
               {/* Kategori Selector */}
               <fieldset className="min-w-0">
-                <legend className="block text-xs font-bold uppercase tracking-wider text-[#0a1317] mb-2.5">
+                <legend className="mb-2.5 text-sm font-semibold text-ink-deep">
                   Topik / Sektor Pembangunan
                 </legend>
                 <div className="flex flex-wrap gap-2">
@@ -157,7 +159,7 @@ export default function FeedbackSection() {
                         checked={selectedCategory === cat}
                         onChange={() => setSelectedCategory(cat)}
                       />
-                      <span className="block rounded-full border border-hairline-soft bg-surface-soft px-3.5 py-1.5 text-xs font-semibold text-charcoal hover:bg-[#e4e6eb] peer-checked:border-cobalt peer-checked:bg-cobalt peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cobalt">
+                      <span className="flex min-h-11 items-center rounded-full border border-hairline-soft bg-background px-3.5 py-2 text-sm leading-snug font-medium text-charcoal hover:border-cobalt peer-checked:border-cobalt peer-checked:bg-cobalt peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cobalt">
                         {cat}
                       </span>
                     </label>
@@ -166,9 +168,9 @@ export default function FeedbackSection() {
               </fieldset>
 
               {/* Data Pengirim (Opsional) */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 pt-2 border-t border-[#f1f4f7]">
+              <div className="grid gap-4 border-t border-hairline-soft pt-5 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="feedback-name" className="block text-xs font-semibold text-[#444950] mb-1.5">
+                  <label htmlFor="feedback-name" className="mb-1.5 block text-sm font-semibold text-charcoal">
                     Nama Anda <span className="text-steel font-normal">(Opsional)</span>
                   </label>
                   <input
@@ -182,12 +184,12 @@ export default function FeedbackSection() {
                     onChange={(e) => updateField("nama", e.target.value)}
                     placeholder="Warga Yogyakarta / Anonim"
                     maxLength={150}
-                    className="w-full rounded-[14px] border border-[#dee3e9] bg-[#ffffff] px-4 py-2.5 text-xs text-[#0a1317] placeholder:text-steel focus:border-[#0064e0] focus:outline-none transition-colors"
+                    className={inputStyle}
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="feedback-contact" className="block text-xs font-semibold text-[#444950] mb-1.5">
+                  <label htmlFor="feedback-contact" className="mb-1.5 block text-sm font-semibold text-charcoal">
                     Kontak / Email / No. WhatsApp <span className="text-steel font-normal">(Opsional)</span>
                   </label>
                   <input
@@ -198,17 +200,17 @@ export default function FeedbackSection() {
                     aria-invalid={invalidField === "kontak" || undefined}
                     aria-describedby={invalidField === "kontak" ? "feedback-error" : undefined}
                     onChange={(e) => updateField("kontak", e.target.value)}
-                    placeholder="contoh: warga@gmail.com / 0812xxx"
+                    placeholder="Email atau nomor WhatsApp"
                     maxLength={150}
-                    className="w-full rounded-[14px] border border-[#dee3e9] bg-[#ffffff] px-4 py-2.5 text-xs text-[#0a1317] placeholder:text-steel focus:border-[#0064e0] focus:outline-none transition-colors"
+                    className={inputStyle}
                   />
                 </div>
               </div>
 
               {/* Isi Kritik & Saran */}
-              <div className="pt-2 border-t border-[#f1f4f7]">
-                <label htmlFor="feedback-message" className="block text-xs font-bold uppercase tracking-wider text-[#0a1317] mb-1.5">
-                  Isi Kritik, Saran atau Laporan Lapangan <span aria-hidden="true" className="text-[#e41e3f]">*</span>
+              <div>
+                <label htmlFor="feedback-message" className="mb-1.5 block text-sm font-semibold text-ink-deep">
+                  Isi Kritik, Saran atau Laporan Lapangan <span aria-hidden="true" className="text-red-700">*</span>
                 </label>
                 <textarea
                   id="feedback-message"
@@ -220,10 +222,10 @@ export default function FeedbackSection() {
                   aria-invalid={invalidField === "pesan" || undefined}
                   aria-describedby={invalidField === "pesan" ? "feedback-error feedback-message-help" : "feedback-message-help"}
                   onChange={(e) => updateField("pesan", e.target.value)}
-                  placeholder="Tuliskan ulasan, kritik konstruktif, atau informasi kebutuhan perbaikan infrastruktur di wilayah Anda (minimal 10 karakter)..."
-                  className="w-full rounded-[16px] border border-[#dee3e9] bg-[#ffffff] p-4 text-xs text-[#0a1317] placeholder:text-steel focus:border-[#0064e0] focus:outline-none leading-relaxed transition-colors"
+                  placeholder="Tuliskan masukan atau kebutuhan perbaikan di wilayah Anda"
+                  className={inputStyle}
                 />
-                <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-steel">
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-steel">
                   <span id="feedback-message-help">Masukkan 10–3000 karakter.</span>
                   <span>{pesan.length}/3000 karakter</span>
                 </div>
@@ -234,16 +236,16 @@ export default function FeedbackSection() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#0064e0] px-6 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#0457cb] disabled:opacity-50 transition-colors"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-full bg-cobalt px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-cobalt-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt disabled:opacity-55"
                 >
                   {loading ? (
                     <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" />
                       <span>Mengirimkan...</span>
                     </>
                   ) : (
                     <>
-                      <Send className="h-3.5 w-3.5" />
+                      <Send aria-hidden="true" className="size-4" />
                       <span>Kirimkan Aspirasi</span>
                     </>
                   )}

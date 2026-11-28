@@ -1,138 +1,99 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Menu, X, LogIn, MessageSquareQuote } from "lucide-react";
+import { useRef, useState } from "react";
+import { LogIn, Menu, X } from "lucide-react";
 import { ASSETS, NAV_ITEMS } from "@/lib/landing-content";
 import SmartImage from "./ui/SmartImage";
 
-/**
- * Header sticky landing page.
- *
- * Mengikuti pola header situs resmi DPUPKP (lambang + nama instansi di kiri,
- * navigasi di kanan), namun memakai komponen pill dan palet aplikasi.
- */
+const navLink = "flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-charcoal transition-colors hover:bg-surface-soft hover:text-cobalt focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt";
+
 export default function LandingHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/30 bg-white/40 backdrop-blur-xl shadow-[0_1px_3px_rgba(20,22,26,0.06)]">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        {/* Logo + identitas instansi */}
+    <header
+      className="sticky top-0 z-50 border-b border-hairline-soft bg-canvas"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && mobileOpen) {
+          setMobileOpen(false);
+          menuButton.current?.focus();
+        }
+      }}
+    >
+      <div className="mx-auto flex min-h-17 max-w-7xl items-center justify-between gap-2.5 px-5 sm:gap-4 sm:px-8">
         <Link
           href="#beranda"
-          className="flex items-center gap-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2"
+          onClick={() => setMobileOpen(false)}
+          className="flex min-h-11 min-w-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt sm:gap-3"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center">
-            <SmartImage
-              src={ASSETS.logo}
-              alt="Lambang Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman Kota Yogyakarta"
-              className="h-full w-full object-contain"
-              width={36}
-              height={36}
-            />
-          </span>
-          <span className="flex flex-col leading-tight">
-            <span className="text-sm font-bold tracking-tight text-[#0a1317]">
-              DPUPKP Kota Yogyakarta
-            </span>
-            <span className="hidden text-[10px] font-medium uppercase tracking-[0.15em] text-[#8595a4] sm:block">
-              Sistem Arsip Pekerjaan
-            </span>
+          <SmartImage
+            src={ASSETS.logo}
+            alt=""
+            className="size-9 shrink-0 object-contain sm:size-10"
+            width={40}
+            height={40}
+          />
+          <span className="max-w-[16ch] text-sm leading-tight font-bold tracking-tight text-ink-deep sm:max-w-none">
+            DPUPKP Kota Yogyakarta
           </span>
         </Link>
 
-        {/* Navigasi desktop */}
-        <nav
-          aria-label="Navigasi utama"
-          className="hidden items-center gap-1 lg:flex"
-        >
-          {NAV_ITEMS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="rounded-full px-3.5 py-2 text-xs font-bold text-[#444950] transition-colors hover:bg-[#f1f4f7] hover:text-[#0a1317] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0]"
-            >
-              {item.label}
-            </a>
-          ))}
-
-          <Link
-            href="/login"
-            className="ml-2 inline-flex items-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#0457cb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2"
-          >
-            <LogIn className="h-3.5 w-3.5" />
-            Login
-          </Link>
+        <nav aria-label="Navigasi utama" className="ml-auto hidden lg:block">
+          <ul className="flex items-center gap-0.5">
+            {NAV_ITEMS.map((item) => (
+              <li key={item.href}><a href={item.href} className={navLink}>{item.label}</a></li>
+            ))}
+          </ul>
         </nav>
 
-        {/* Tombol mobile */}
-        <div className="flex items-center gap-2 lg:hidden">
-          <a
-            href="#aspirasi-warga"
-            className="inline-flex items-center gap-1 rounded-full border border-[#dee3e9] bg-[#f8fafc] px-2.5 py-1.5 text-xs font-bold text-[#0a1317] hover:border-[#0064e0] hover:text-[#0064e0] transition-colors"
-            title="Evaluasi dan Saran"
-          >
-            <MessageSquareQuote className="h-3.5 w-3.5 text-[#0064e0]" />
-            <span className="hidden sm:inline">Evaluasi & Saran</span>
-          </a>
-
+        <div className="flex shrink-0 items-center gap-1.5">
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#0064e0] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0457cb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2"
+            aria-label="Login Pegawai"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-hairline px-2.5 text-sm font-bold text-ink-deep transition-colors hover:border-cobalt hover:text-cobalt focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt sm:px-4"
           >
-            <LogIn className="h-3.5 w-3.5" />
-            Login
+            <LogIn aria-hidden="true" className="size-4 shrink-0" />
+            <span>Login<span className="hidden sm:inline"> Pegawai</span></span>
           </Link>
           <button
+            ref={menuButton}
             type="button"
-            onClick={() => setMobileOpen((v) => !v)}
+            onClick={() => setMobileOpen((open) => !open)}
             aria-expanded={mobileOpen}
             aria-controls="landing-mobile-nav"
             aria-label={mobileOpen ? "Tutup menu" : "Buka menu"}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#444950] transition-colors hover:bg-[#f1f4f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0]"
+            className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full text-ink-deep transition-colors hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt lg:hidden"
           >
-            {mobileOpen ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
+            {mobileOpen ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
           </button>
         </div>
       </div>
 
-      {/* Drawer navigasi mobile */}
-      {mobileOpen && (
-        <nav
-          id="landing-mobile-nav"
-          aria-label="Navigasi utama (mobile)"
-          className="border-t border-white/30 bg-white/60 px-4 py-3 backdrop-blur-xl lg:hidden"
-        >
-          <ul className="space-y-1">
-            {NAV_ITEMS.map((item) => (
-              <li key={item.href}>
-                <a
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="block rounded-full px-4 py-2.5 text-xs font-bold text-[#444950] transition-colors hover:bg-[#f1f4f7] hover:text-[#0a1317] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0]"
-                >
-                  {item.label}
-                </a>
-              </li>
-            ))}
-            <li className="pt-2 mt-1 border-t border-[#dee3e9]">
+      <nav
+        id="landing-mobile-nav"
+        aria-label="Navigasi utama"
+        hidden={!mobileOpen}
+        className="absolute inset-x-0 top-full max-h-[calc(100dvh-4.25rem)] overflow-y-auto overscroll-contain border-y border-hairline-soft bg-canvas px-5 py-3 shadow-lg lg:hidden"
+      >
+        <ul className="mx-auto max-w-7xl space-y-1">
+          {NAV_ITEMS.map((item) => (
+            <li key={item.href}>
               <a
-                href="#aspirasi-warga"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-center gap-2 rounded-full border border-[#0064e0]/30 bg-[#eff6ff] px-4 py-2.5 text-xs font-bold text-[#0064e0] transition-colors hover:bg-[#dbeafe]"
+                href={item.href}
+                onClick={() => {
+                  setMobileOpen(false);
+                  requestAnimationFrame(() => document.getElementById(item.href.slice(1))?.focus({ preventScroll: true }));
+                }}
+                className={navLink}
               >
-                <MessageSquareQuote className="h-4 w-4 text-[#0064e0]" />
-                <span>Evaluasi dan Saran</span>
+                {item.label}
               </a>
             </li>
-          </ul>
-        </nav>
-      )}
+          ))}
+        </ul>
+      </nav>
     </header>
   );
 }

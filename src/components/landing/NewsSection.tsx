@@ -1,67 +1,38 @@
-import { ExternalLink } from "lucide-react";
-import { ASSETS, BERITA } from "@/lib/landing-content";
+import { ArrowUpRight } from "lucide-react";
+import { BERITA } from "@/lib/landing-content";
 import SectionHeading from "./ui/SectionHeading";
-import SmartImage from "./ui/SmartImage";
 
-/**
- * Section "BERITA PROYEK" — dua kolom: gambar utama dan daftar berita
- * yang ditautkan ke sumber resmi.
- */
 export default function NewsSection() {
   return (
-    <section id="berita-proyek" className="bg-white py-16 sm:py-20">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section id="berita-proyek" tabIndex={-1} aria-labelledby="judul-berita-proyek" className="border-y border-hairline-soft bg-canvas py-13 sm:py-18">
+      <div className="mx-auto grid max-w-7xl items-start gap-7 px-5 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
         <SectionHeading
-          eyebrow="Publikasi Terkini"
+          id="judul-berita-proyek"
           title="Warta Proyek Pembangunan"
           description="Kabar dan publikasi resmi terkait pelaksanaan paket strategis DPUPKP Kota Yogyakarta."
         />
 
-        <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-10">
-          {/* Kolom kiri: gambar utama */}
-          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-[#dee3e9] bg-[#f1f4f7]">
-            <SmartImage
-              src={ASSETS.berita}
-              alt="Kegiatan pembangunan di lapangan DPUPKP Kota Yogyakarta"
-              fallback={ASSETS.placeholder}
-              fill
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              className="object-cover"
-            />
-          </div>
-
-          {/* Kolom kanan: daftar berita */}
-          <div>
-            <ul className="space-y-4">
-              {BERITA.map((berita) => (
-                <li key={berita.href}>
-                  <a
-                    href={berita.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group block rounded-2xl border border-[#dee3e9] bg-white p-5 transition-colors hover:border-[#0064e0] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="text-sm font-bold leading-snug text-[#0a1317] group-hover:text-[#0064e0]">
-                        {berita.judul}
-                      </h3>
-                      <ExternalLink
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[#8595a4] transition-colors group-hover:text-[#0064e0]"
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <p className="mt-2 text-xs leading-relaxed text-[#5d6c7b]">
-                      {berita.ringkasan}
-                    </p>
-                    <p className="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#8595a4]">
-                      {berita.sumber}
-                    </p>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
+        <ul className="divide-y divide-hairline-soft border-y border-hairline-soft">
+          {BERITA.map((berita) => (
+            <li key={berita.href}>
+              <a
+                href={berita.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 rounded-sm px-2 py-4 transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt sm:px-4 sm:py-5"
+              >
+                <div>
+                  <h3 className="text-pretty text-base leading-snug font-semibold text-ink-deep group-hover:text-cobalt">
+                    {berita.judul}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-charcoal">{berita.ringkasan}</p>
+                  <p className="mt-2.5 text-sm font-medium break-words text-steel">{berita.sumber}</p>
+                </div>
+                <ArrowUpRight aria-hidden="true" className="mt-0.5 size-5 text-cobalt" />
+              </a>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

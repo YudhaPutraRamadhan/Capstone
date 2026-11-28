@@ -1,76 +1,49 @@
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ASSETS } from "@/lib/landing-content";
 import SmartImage from "./ui/SmartImage";
 
-/**
- * Hero landing page.
- *
- * Mengikuti komposisi situs lama DPUPKP (foto montage dengan overlay gelap
- * dan teks terpusat), namun memakai gradasi dan tipografi aplikasi.
- */
 export default function LandingHero() {
   return (
     <section
       id="beranda"
-      className="relative isolate flex min-h-[calc(100svh_-_4rem)] items-center justify-center overflow-hidden"
+      tabIndex={-1}
+      aria-labelledby="judul-beranda"
+      className="relative isolate flex min-h-[31rem] items-end overflow-hidden bg-ink-deep text-white md:min-h-[36rem] md:items-center lg:min-h-[39rem]"
     >
-      {/* Foto latar (disediakan tim) */}
       <div className="absolute inset-0 -z-10">
         <SmartImage
           src={ASSETS.hero}
-          alt="Dokumentasi kegiatan konstruksi dan infrastruktur Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman Kota Yogyakarta"
+          alt="Kolase dokumentasi pekerjaan infrastruktur DPUPKP Kota Yogyakarta"
           fallback={ASSETS.placeholder}
           fill
           preload
           sizes="100vw"
-          className="object-cover"
+          className="object-cover object-[56%_center] md:object-[center_58%]"
         />
       </div>
-
-      {/* Overlay gelap */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-b from-[#0a1317]/85 via-[#0a1317]/70 to-[#0a1317]/90"
+        className="absolute inset-0 -z-10 bg-linear-to-t from-[#0c192b] via-[#0c192b]/90 via-53% to-[#0c192b]/25 md:bg-linear-to-r md:via-[#0c192b]/75 md:via-48% md:to-[#0c192b]/12"
       />
 
-      <div className="mx-auto w-full max-w-4xl px-4 py-20 text-center sm:px-6 lg:px-8">
-        {/* Judul utama */}
-        <h1 className="text-balance text-3xl font-bold leading-[1.1] tracking-tight text-white sm:text-4xl lg:text-5xl">
+      <div className="mx-auto w-full max-w-7xl px-5 pt-27 pb-11 sm:px-8 md:py-20">
+        <h1
+          id="judul-beranda"
+          className="max-w-[15ch] text-balance text-[clamp(2.375rem,1.45rem+3.9vw,4.5rem)] leading-[1.03] font-semibold tracking-[-0.038em]"
+        >
           Sistem Digitalisasi Arsip Pekerjaan
         </h1>
-
-        {/* Sub judul instansi */}
-        <p className="mt-4 text-base font-semibold leading-relaxed text-white/90 sm:text-lg">
-          Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman
+        <p className="mt-5 max-w-[39ch] text-pretty text-base leading-relaxed text-white/85 md:text-lg">
+          Dinas Pekerjaan Umum Perumahan dan Kawasan Permukiman Kota Yogyakarta
         </p>
-        <p className="mt-1 text-lg font-bold tracking-tight text-white sm:text-xl">
-          Kota Yogyakarta
-        </p>
-
-        {/* Caption */}
-        <p className="mx-auto mt-6 max-w-2xl text-sm leading-relaxed text-white/70">
-          Digitalisasi Arsip Paket Strategis DPUPKP Kota Yogyakarta
-        </p>
-
-        {/* Shortcut Button Evaluasi dan Saran */}
-        <div className="mt-8 flex items-center justify-center">
-          <Link
-            href="/arsip"
-            className="inline-flex items-center gap-2 rounded-full bg-[#0064e0] px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-md transition-all hover:bg-[#0457cb] hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0]"
-          >
-            <span>Jelajahi Katalog Arsip Publik</span>
-          </Link>
-        </div>
-
-        {/* Petunjuk gulir */}
-        <a
-          href="#ringkasan"
-          aria-label="Gulir ke ringkasan"
-          className="mt-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
+        <Link
+          href="/arsip"
+          className="mt-7 inline-flex min-h-12 items-center gap-2.5 rounded-full bg-cobalt px-5 py-2.5 text-sm leading-tight font-bold text-white transition-colors hover:bg-cobalt-deep focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white md:mt-9"
         >
-          <ChevronDown className="h-5 w-5 motion-safe:animate-bounce" />
-        </a>
+          Jelajahi Katalog Arsip Publik
+          <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+        </Link>
       </div>
     </section>
   );

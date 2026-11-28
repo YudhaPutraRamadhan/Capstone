@@ -1,75 +1,49 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { PAKET_STRATEGIS } from "@/lib/landing-content";
 import SectionHeading from "./ui/SectionHeading";
 import SmartImage from "./ui/SmartImage";
 
-/**
- * Sorotan enam Paket Strategis.
- *
- * Susunan foto dan teks berselang-seling mengikuti pola situs lama DPUPKP,
- * dengan kartu berounded dan warna khas aplikasi.
- */
 export default function HighlightGrid() {
   return (
-    <section id="paket-strategis" className="bg-white py-16 sm:py-20">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section id="paket-strategis" tabIndex={-1} aria-labelledby="judul-paket-strategis" className="bg-background py-13 sm:py-18">
+      <div className="mx-auto max-w-7xl px-5 sm:px-8">
         <SectionHeading
-          eyebrow="Sorotan"
+          id="judul-paket-strategis"
           title="Paket Strategis"
           description="Enam paket strategis yang menjadi sorotan pada periode ini. Seluruh metadata dan lampiran dokumennya kini dapat diakses melalui sistem arsip terpadu."
         />
 
-        <div className="mt-12 space-y-12 sm:space-y-16">
-          {PAKET_STRATEGIS.map((paket, index) => {
-            const isImageLeft = index % 2 === 0;
-
-            return (
-              <article
-                key={paket.title}
-                className="grid grid-cols-1 items-center gap-6 md:grid-cols-2 md:gap-10"
-              >
-                {/* Foto */}
-                <div
-                  className={`relative aspect-[4/3] overflow-hidden rounded-2xl border border-[#dee3e9] bg-[#f1f4f7] ${
-                    isImageLeft ? "" : "md:order-2"
-                  }`}
+        <div className="mt-7 grid gap-x-6 gap-y-8 sm:mt-9 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-8 lg:gap-y-10">
+          {PAKET_STRATEGIS.map((paket) => (
+            <article key={paket.title} className="flex min-w-0 flex-col border-b border-hairline pb-3">
+              <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-surface-soft">
+                <SmartImage
+                  src={paket.image}
+                  alt={paket.imageAlt}
+                  fill
+                  sizes="(min-width: 1280px) 384px, (min-width: 1024px) calc((100vw - 128px) / 3), (min-width: 640px) calc((100vw - 88px) / 2), calc(100vw - 40px)"
+                  className="object-cover"
+                />
+              </div>
+              <h3 className="mt-4 text-pretty text-xl leading-tight font-semibold tracking-tight text-ink-deep">
+                {paket.title}
+              </h3>
+              <p className="mt-2 text-[0.9375rem] leading-relaxed text-charcoal">
+                {paket.description}
+              </p>
+              <div className="mt-auto pt-2">
+                <Link
+                  href={`/arsip?search=${encodeURIComponent(paket.title)}`}
+                  aria-label={`Cari arsip paket ini, ${paket.title}`}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-cobalt underline-offset-4 hover:text-cobalt-deep hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt"
                 >
-                  <SmartImage
-                    src={paket.image}
-                    alt={paket.imageAlt}
-                    fallback="/landing/placeholder.svg"
-                    fill
-                    sizes="(min-width: 768px) 50vw, 100vw"
-                    className="object-cover transition-transform duration-500 hover:scale-[1.03]"
-                  />
-                </div>
-
-                {/* Teks */}
-                <div className={isImageLeft ? "" : "md:order-1"}>
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#0064e0]">
-                    Paket {String(index + 1).padStart(2, "0")}
-                  </span>
-
-                  <h3 className="mt-2 text-xl font-bold tracking-tight text-[#0a1317] sm:text-2xl">
-                    {paket.title}
-                  </h3>
-
-                  <p className="mt-3 text-sm leading-relaxed text-[#444950]">
-                    {paket.description}
-                  </p>
-
-                  <Link
-                    href={`/arsip?search=${encodeURIComponent(paket.title)}`}
-                    className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-[#ced0d4] px-4 py-2 text-xs font-bold text-[#0a1317] transition-colors hover:border-[#0064e0] hover:bg-[#0064e0] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0064e0] focus-visible:ring-offset-2"
-                  >
-                    Cari arsip paket ini
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
+                  Cari arsip paket ini
+                  <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+                </Link>
+              </div>
+            </article>
+          ))}
         </div>
       </div>
     </section>
