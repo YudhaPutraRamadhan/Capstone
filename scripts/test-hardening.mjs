@@ -18,6 +18,7 @@ const db = new Client({ connectionString: database.toString() });
 await db.connect();
 const Cookie = cookieFrom(await loginFixture(base));
 const ids = new Set();
+let divisionId;
 let child;
 let rateKey;
 
@@ -62,6 +63,31 @@ async function start() {
 }
 
 try {
+  const legacyDivisions = await db.query("SELECT code FROM divisions WHERE id BETWEEN 6 AND 9 ORDER BY id");
+  assert.deepEqual(legacyDivisions.rows.map(({ code }) => code), ["UPTPAL", "UPTPJU", "UPTRUSUN", "SEK"]);
+  const letters = "QA" + randomBytes(4).toString("hex").replace(/[0-9]/g, (digit) => "GHIJKLMNOP"[Number(digit)]).toUpperCase();
+  const division = { division_name: "Bidang Uji 2", type: "Bidang" };
+  const invalidCodes = ["QA2", "2QA", "Q-A", "Q A", "124", "Q", "ABCDEFGHIJK", "ßZ", null, true, ["QA"]];
+  for (const code of invalidCodes) {
+    const response = await postJson(base, "/api/divisions", { ...division, code }, Cookie);
+    assert.equal(response.status, 400, `Invalid division code on create: ${JSON.stringify(code)}`);
+  }
+  const createdDivision = await postJson(base, "/api/divisions", { ...division, code: letters.toLowerCase() }, Cookie);
+  assert.equal(createdDivision.status, 201);
+  const saved = (await createdDivision.json()).division;
+  divisionId = saved.id;
+  assert.equal(saved.code, letters);
+  for (const code of invalidCodes) {
+    const response = await postJson(base, `/api/divisions/${divisionId}`, { code }, Cookie, "PUT");
+    assert.equal(response.status, 400, `Invalid division code on edit: ${JSON.stringify(code)}`);
+  }
+  const updatedDivision = await postJson(base, `/api/divisions/${divisionId}`, { code: letters.slice(1).toLowerCase() }, Cookie, "PUT");
+  assert.equal(updatedDivision.status, 200);
+  assert.equal((await updatedDivision.json()).division.code, letters.slice(1));
+  await assert.rejects(db.query("UPDATE divisions SET code = $1 WHERE id = $2", ["QA2", divisionId]),
+    { code: "23514", constraint: "divisions_code_letters_check" });
+  console.log("[PASS] Division migration, letters-only create/edit validation, uppercase normalization, and database check.");
+
   // New codes stay manual; the database decides concurrent create/update races.
   const code = freshCode();
   const attempts = await Promise.all(Array.from({ length: 16 }, (_, i) => create(i % 2 ? code.toLowerCase() : code)));
@@ -167,6 +193,7 @@ try {
   console.log("[PASS] Atomic 20-request login burst, Retry-After, persistence across restart, expiry and configured origin.");
 } finally {
   await stop();
+  if (divisionId) await db.query("DELETE FROM divisions WHERE id = $1", [divisionId]);
   for (const id of ids) {
     const removed = await postJson(base, `/api/projects/${id}?permanent=true`, { version: await archiveVersion(base, id, Cookie) }, Cookie, "DELETE");
     assert.equal(removed.status, 200, "Cannot clean up concurrent archive fixture.");

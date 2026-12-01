@@ -32,7 +32,8 @@ CREATE TABLE divisions (
     id SERIAL PRIMARY KEY,
     division_name VARCHAR(255) NOT NULL,
     type VARCHAR(50) NOT NULL,
-    code VARCHAR(50) NOT NULL UNIQUE
+    code VARCHAR(50) NOT NULL UNIQUE,
+    CONSTRAINT divisions_code_letters_check CHECK (code COLLATE "C" ~ '^[A-Z]{2,10}$')
 );
 
 -- -----------------------------------------------------------------------------
@@ -176,10 +177,10 @@ INSERT INTO divisions (id, division_name, type, code) VALUES (2, 'Bidang Sumber 
 INSERT INTO divisions (id, division_name, type, code) VALUES (3, 'Bidang Perumahan & Kawasan Permukiman', 'Bidang', 'PKP');
 INSERT INTO divisions (id, division_name, type, code) VALUES (4, 'Bidang Penataan Bangunan & Gedung Daerah', 'Bidang', 'PB');
 INSERT INTO divisions (id, division_name, type, code) VALUES (5, 'Bidang Pengawasan & Regulasi Jasa Konstruksi', 'Bidang', 'WAS');
-INSERT INTO divisions (id, division_name, type, code) VALUES (6, 'UPT Pengelolaan Air Limbah (PAL)', 'UPT', 'UPT-PAL');
-INSERT INTO divisions (id, division_name, type, code) VALUES (7, 'UPT Penerangan Jalan Umum (PJU)', 'UPT', 'UPT-PJU');
-INSERT INTO divisions (id, division_name, type, code) VALUES (8, 'UPT Rumah Susun Sederhana Sewa (Rusunawa)', 'UPT', 'UPT-RUSUN');
-INSERT INTO divisions (id, division_name, type, code) VALUES (9, 'Sekretariat DPUPKP Kota Yogyakarta', 'Sekretariat', 'SEKRETARIAT');
+INSERT INTO divisions (id, division_name, type, code) VALUES (6, 'UPT Pengelolaan Air Limbah (PAL)', 'UPT', 'UPTPAL');
+INSERT INTO divisions (id, division_name, type, code) VALUES (7, 'UPT Penerangan Jalan Umum (PJU)', 'UPT', 'UPTPJU');
+INSERT INTO divisions (id, division_name, type, code) VALUES (8, 'UPT Rumah Susun Sederhana Sewa (Rusunawa)', 'UPT', 'UPTRUSUN');
+INSERT INTO divisions (id, division_name, type, code) VALUES (9, 'Sekretariat DPUPKP Kota Yogyakarta', 'Sekretariat', 'SEK');
 
 -- Akun diisi setelah migrasi melalui perintah administrasi aplikasi.
 -- Sequence ID disinkronkan dengan data yang ada.

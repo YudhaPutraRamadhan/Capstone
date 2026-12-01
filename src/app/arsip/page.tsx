@@ -16,10 +16,10 @@ const DPUPKP_DIVISIONS = [
   { id: 3, name: "Bidang Perumahan & Kawasan Permukiman", code: "PKP" },
   { id: 4, name: "Bidang Penataan Bangunan & Gedung Daerah", code: "PB" },
   { id: 5, name: "Bidang Pengawasan & Regulasi Jasa Konstruksi", code: "WAS" },
-  { id: 6, name: "UPT Pengelolaan Air Limbah (PAL)", code: "UPT-PAL" },
-  { id: 7, name: "UPT Penerangan Jalan Umum (PJU)", code: "UPT-PJU" },
-  { id: 8, name: "UPT Rumah Susun Sederhana Sewa (Rusunawa)", code: "UPT-RUSUN" },
-  { id: 9, name: "Sekretariat DPUPKP Kota Yogyakarta", code: "SEKRETARIAT" },
+  { id: 6, name: "UPT Pengelolaan Air Limbah (PAL)", code: "UPTPAL" },
+  { id: 7, name: "UPT Penerangan Jalan Umum (PJU)", code: "UPTPJU" },
+  { id: 8, name: "UPT Rumah Susun Sederhana Sewa (Rusunawa)", code: "UPTRUSUN" },
+  { id: 9, name: "Sekretariat DPUPKP Kota Yogyakarta", code: "SEK" },
 ];
 
 const PAGE_SIZES = [10, 15, 25, 50];

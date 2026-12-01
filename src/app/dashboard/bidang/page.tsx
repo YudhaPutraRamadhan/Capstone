@@ -6,6 +6,8 @@ import { useUser } from "@/lib/UserContext";
 import PageHeader from "@/components/dashboard/PageHeader";
 import type { Division } from "@/types";
 import {
+  DIVISION_CODE_MAX_LENGTH,
+  DIVISION_CODE_PATTERN,
   DIVISION_TYPES,
   capitalizeWords,
   generateDivisionCode,
@@ -142,9 +144,8 @@ export default function DivisionsManagementPage() {
 
   const handleCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setIsAutoCode(false);
-    // Hanya huruf kapital, angka, dan tanda hubung (-), maksimal 10 karakter
-    const sanitized = e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 10);
-    setDivisionForm((prev) => ({ ...prev, code: sanitized }));
+    const code = e.target.value;
+    setDivisionForm((prev) => ({ ...prev, code }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -371,21 +372,24 @@ export default function DivisionsManagementPage() {
             {/* Kode Bidang */}
             <div>
               <div className="mb-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="division-code" className="block text-xs font-semibold text-slate-700">
                   Kode Bidang / UPT <span className="text-red-500">*</span>
                 </label>
               </div>
               <input
+                id="division-code"
                 type="text"
                 placeholder="Contoh: BM, SDA, PAL"
                 value={divisionForm.code}
                 onChange={handleCodeChange}
-                maxLength={10}
+                pattern={DIVISION_CODE_PATTERN}
+                maxLength={DIVISION_CODE_MAX_LENGTH}
+                aria-describedby="division-code-rules"
                 className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm font-mono uppercase font-bold focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                 required
               />
-              <p className="text-[10px] text-slate-500 mt-1">
-                Maksimal 10 karakter huruf kapital/angka/strip (tanpa simbol acak).
+              <p id="division-code-rules" className="mt-1 text-xs text-slate-600">
+                Gunakan 2–10 huruf (A–Z). Kode disimpan dalam huruf kapital.
               </p>
             </div>
 

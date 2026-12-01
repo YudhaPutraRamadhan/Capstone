@@ -258,6 +258,16 @@ try {
     await until("document.activeElement === document.querySelector('th[scope=row] button')");
     await call("Emulation.clearDeviceMetricsOverride");
     await call("Network.setCookie", { name: "dpupkp_session", value: archiveCookie.slice("dpupkp_session=".length), url: base, httpOnly: true, sameSite: "Lax" });
+    await call("Page.navigate", { url: `${base}/dashboard/bidang` });
+    await until("!!document.querySelector('#division-code') && document.body.innerText.includes('UPT Pengelolaan Air Limbah (PAL)')");
+    await fill('input[placeholder^="Contoh: Bina Marga"]', "Bina Marga 2");
+    await until("document.querySelector('#division-code').value === 'BM'");
+    for (const value of ["BM2", "B-M"]) {
+      await fill("#division-code", value);
+      assert.equal(await evaluate("document.querySelector('#division-code').validity.patternMismatch"), true);
+    }
+    await fill("#division-code", "bm");
+    assert.equal(await evaluate("document.querySelector('#division-code').validity.valid"), true);
     await call("Page.navigate", { url: `${base}/dashboard` });
     await until("document.querySelector('table tbody tr button') !== null");
     assert.equal(await evaluate("performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname === '/api/auth/me')"), false);

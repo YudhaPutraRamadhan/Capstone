@@ -41,7 +41,7 @@ export default function LandingHero() {
           href="/arsip"
           className="mt-7 inline-flex min-h-12 items-center gap-2.5 rounded-full bg-cobalt px-5 py-2.5 text-sm leading-tight font-bold text-white transition-colors hover:bg-cobalt-deep focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white md:mt-9"
         >
-          Jelajahi Katalog Arsip Publik
+          Lihat Arsip Publik
           <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
         </Link>
       </div>

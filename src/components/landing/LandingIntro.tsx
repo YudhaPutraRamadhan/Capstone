@@ -3,7 +3,7 @@ import { ArrowRight, Files, LogIn, MessageSquareQuote } from "lucide-react";
 import SectionHeading from "./ui/SectionHeading";
 
 const services = [
-  { href: "/arsip", label: "Katalog Arsip Publik", icon: Files },
+  { href: "/arsip", label: "Lihat Arsip Publik", icon: Files },
   { href: "#aspirasi-warga", label: "Kirim Aspirasi & Evaluasi", icon: MessageSquareQuote },
   { href: "/login", label: "Login Pegawai", icon: LogIn },
 ];

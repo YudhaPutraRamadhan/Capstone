@@ -611,6 +611,9 @@ export function validateUsername(value: string | null | undefined): { valid: boo
  */
 export const DIVISION_TYPES = ["Bidang", "UPT", "Sekretariat"] as const;
 export type DivisionType = (typeof DIVISION_TYPES)[number];
+export const DIVISION_CODE_MAX_LENGTH = 10;
+export const DIVISION_CODE_PATTERN = `[A-Za-z]{2,${DIVISION_CODE_MAX_LENGTH}}`;
+const divisionCodeRegex = new RegExp(`^${DIVISION_CODE_PATTERN}$`);
 
 /**
  * Otomatis kapitalisasi huruf awal setiap kata
@@ -630,7 +633,7 @@ export function generateDivisionCode(name: string): string {
   if (!name.trim()) return "";
   const stopWords = new Set(["dan", "di", "ke", "dari", "yang", "untuk", "pada", "oleh", "dgn", "dengan", "kota", "dpupkp"]);
   const words = name
-    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .replace(/[^A-Za-z\s]/g, " ")
     .split(/\s+/)
     .filter((w) => w.length > 0 && !stopWords.has(w.toLowerCase()));
 
@@ -638,7 +641,7 @@ export function generateDivisionCode(name: string): string {
   if (words.length === 1) {
     return words[0].slice(0, 4).toUpperCase();
   }
-  return words.map((w) => w[0].toUpperCase()).join("").slice(0, 10);
+  return words.map((w) => w[0].toUpperCase()).join("").slice(0, DIVISION_CODE_MAX_LENGTH);
 }
 
 /**
@@ -673,26 +676,13 @@ export function validateDivisionName(name: string | null | undefined): { valid: 
   return { valid: true, message: "Nama bidang/UPT valid." };
 }
 
-/**
- * Validasi kode bidang / UPT:
- * - Tidak boleh kosong
- * - Panjang 2 - 10 karakter
- * - Huruf kapital, angka, dan tanda hubung (-) saja
- * - Harus memuat huruf (tidak boleh murni angka atau simbol)
- */
 export function validateDivisionCode(code: string | null | undefined): { valid: boolean; message: string } {
-  const trimmed = (code ?? "").trim().toUpperCase();
+  const trimmed = (code ?? "").trim();
   if (!trimmed) {
     return { valid: false, message: "Kode bidang/UPT wajib diisi." };
   }
-  if (trimmed.length < 2 || trimmed.length > 10) {
-    return { valid: false, message: "Kode bidang/UPT harus antara 2 sampai 10 karakter." };
-  }
-  if (!/^[A-Z0-9-]+$/.test(trimmed)) {
-    return { valid: false, message: "Kode bidang/UPT hanya boleh memuat huruf kapital, angka, dan tanda hubung (-)." };
-  }
-  if (!/[A-Z]/.test(trimmed)) {
-    return { valid: false, message: "Kode bidang/UPT harus memuat minimal 1 huruf kapital." };
+  if (!divisionCodeRegex.test(trimmed)) {
+    return { valid: false, message: "Kode bidang/UPT harus terdiri dari 2–10 huruf (A–Z)." };
   }
   return { valid: true, message: "Kode bidang/UPT valid." };
 }
