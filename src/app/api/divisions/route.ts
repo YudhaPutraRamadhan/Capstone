@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const division_name = String(body.division_name || "").trim();
     const type = String(body.type || "").trim();
-    const code = String(body.code || "").trim().toUpperCase();
+    const codeInput = typeof body.code === "string" ? body.code.trim() : "";
 
     const nameCheck = validateDivisionName(division_name);
     if (!nameCheck.valid) {
@@ -63,11 +63,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: typeCheck.message }, { status: 400 });
     }
 
-    const codeCheck = validateDivisionCode(code);
+    const codeCheck = validateDivisionCode(codeInput);
     if (!codeCheck.valid) {
       return NextResponse.json({ error: codeCheck.message }, { status: 400 });
     }
 
+    const code = codeInput.toUpperCase();
     const duplicate = await queryOne(
       "SELECT id FROM divisions WHERE code = $1",
       [code]

@@ -16,6 +16,7 @@
  */
 export const ASSETS = {
   logo: "/landing/logo_dpupkp.png",
+  tiUmyLogo: "/landing/logo-ti-umy-putih.png",
   hero: "/landing/gambar_landingpage.jpg",
   placeholder: "/landing/placeholder.svg",
   paket: [

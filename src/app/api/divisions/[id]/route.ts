@@ -51,7 +51,9 @@ export async function PUT(request: Request, context: RouteContext) {
         ? String(body.division_name).trim()
         : existing.division_name;
     const type = body.type !== undefined ? String(body.type).trim() : existing.type;
-    const code = body.code !== undefined ? String(body.code).trim().toUpperCase() : existing.code;
+    const codeInput = body.code === undefined
+      ? existing.code
+      : typeof body.code === "string" ? body.code.trim() : "";
 
     const nameCheck = validateDivisionName(division_name);
     if (!nameCheck.valid) {
@@ -63,11 +65,12 @@ export async function PUT(request: Request, context: RouteContext) {
       return NextResponse.json({ error: typeCheck.message }, { status: 400 });
     }
 
-    const codeCheck = validateDivisionCode(code);
+    const codeCheck = validateDivisionCode(codeInput);
     if (!codeCheck.valid) {
       return NextResponse.json({ error: codeCheck.message }, { status: 400 });
     }
 
+    const code = codeInput.toUpperCase();
     if (code !== existing.code) {
       const duplicate = await queryOne(
         "SELECT id FROM divisions WHERE code = $1 AND id != $2",

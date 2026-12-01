@@ -214,7 +214,7 @@ erDiagram
         SERIAL id PK
         VARCHAR division_name "Nama Bidang / UPT / Sekretariat"
         VARCHAR type "Bidang, UPT, Sekretariat"
-        VARCHAR code UK "Kode singkat, mis. BM, SDA, UPT-PAL"
+        VARCHAR code UK "2–10 huruf kapital, mis. BM, SDA, UPTPAL"
     }
 
     USERS {

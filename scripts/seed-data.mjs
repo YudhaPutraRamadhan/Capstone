@@ -50,25 +50,25 @@ export const DIVISIONS = [
     "id": 6,
     "division_name": "UPT Pengelolaan Air Limbah (PAL)",
     "type": "UPT",
-    "code": "UPT-PAL"
+    "code": "UPTPAL"
   },
   {
     "id": 7,
     "division_name": "UPT Penerangan Jalan Umum (PJU)",
     "type": "UPT",
-    "code": "UPT-PJU"
+    "code": "UPTPJU"
   },
   {
     "id": 8,
     "division_name": "UPT Rumah Susun Sederhana Sewa (Rusunawa)",
     "type": "UPT",
-    "code": "UPT-RUSUN"
+    "code": "UPTRUSUN"
   },
   {
     "id": 9,
     "division_name": "Sekretariat DPUPKP Kota Yogyakarta",
     "type": "Sekretariat",
-    "code": "SEKRETARIAT"
+    "code": "SEK"
   }
 ];
 export const USERS = [

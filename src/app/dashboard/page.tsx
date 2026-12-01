@@ -50,10 +50,10 @@ const DPUPKP_DIVISIONS = [
   { id: 3, name: "Bidang Perumahan & Kawasan Permukiman", code: "PKP" },
   { id: 4, name: "Bidang Penataan Bangunan & Gedung Daerah", code: "PB" },
   { id: 5, name: "Bidang Pengawasan & Regulasi Jasa Konstruksi", code: "WAS" },
-  { id: 6, name: "UPT Pengelolaan Air Limbah (PAL)", code: "UPT-PAL" },
-  { id: 7, name: "UPT Penerangan Jalan Umum (PJU)", code: "UPT-PJU" },
-  { id: 8, name: "UPT Rumah Susun Sederhana Sewa (Rusunawa)", code: "UPT-RUSUN" },
-  { id: 9, name: "Sekretariat DPUPKP Kota Yogyakarta", code: "SEKRETARIAT" },
+  { id: 6, name: "UPT Pengelolaan Air Limbah (PAL)", code: "UPTPAL" },
+  { id: 7, name: "UPT Penerangan Jalan Umum (PJU)", code: "UPTPJU" },
+  { id: 8, name: "UPT Rumah Susun Sederhana Sewa (Rusunawa)", code: "UPTRUSUN" },
+  { id: 9, name: "Sekretariat DPUPKP Kota Yogyakarta", code: "SEK" },
 ];
 
 function DashboardPageContent() {
@@ -942,7 +942,7 @@ function DashboardPageContent() {
                       <td className="px-3.5 py-3.5">
                         <div className="flex items-center gap-1.5">
                           <span className="rounded-full bg-[#f1f4f7] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0a1317] border border-[#dee3e9] shrink-0">
-                            {project.division_code || `DIV-${project.division_id}`}
+                            {project.division_code || "—"}
                           </span>
                           <span
                             className="truncate text-[11px] text-[#5d6c7b] max-w-[140px]"

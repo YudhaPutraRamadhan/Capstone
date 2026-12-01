@@ -178,7 +178,7 @@ function LoginForm() {
               href="/arsip"
               className="inline-flex min-h-11 items-center gap-2 rounded-sm py-2 text-sm font-semibold text-cobalt underline decoration-cobalt/40 underline-offset-4 hover:text-cobalt-deep hover:decoration-cobalt-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
             >
-              Buka Katalog Arsip Publik
+              Lihat Arsip Publik
               <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
             </Link>
             <p className="text-sm leading-snug text-steel">Pengunjung cukup mengisi buku tamu di katalog.</p>

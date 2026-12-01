@@ -97,23 +97,39 @@ export default function LandingFooter() {
 
       {/* Baris bawah */}
       <div className="border-t border-white/10">
-        <div className="mx-auto max-w-7xl px-5 py-5 text-xs leading-relaxed text-white/85 sm:px-8">
-          <p>
-            © {new Date().getFullYear()} Pemerintah Kota Yogyakarta · Dinas
-            Pekerjaan Umum Perumahan dan Kawasan Permukiman
-          </p>
-          <p className="mt-1">
-            Prototipe Capstone — Universitas Muhammadiyah Yogyakarta. Website
-            resmi dinas:{" "}
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-5 py-5 sm:px-8 md:grid-cols-2 md:items-center md:gap-10">
+          <div className="min-w-0 text-xs leading-relaxed text-white/85">
+            <p>
+              © {new Date().getFullYear()} Pemerintah Kota Yogyakarta · Dinas
+              Pekerjaan Umum Perumahan dan Kawasan Permukiman
+            </p>
             <a
               href={`https://${KONTAK.website}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-white underline decoration-white/50 underline-offset-4 hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+              className="mt-1 inline-flex min-h-6 items-center text-white underline decoration-white/50 underline-offset-4 hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
             >
-              {KONTAK.website}
+              Situs resmi DPUPKP
             </a>
-          </p>
+          </div>
+
+          <div className="flex min-w-0 items-center gap-2 justify-self-center md:justify-self-start">
+            {/* Bingkai hanya memotong ruang transparan di tepi logo. */}
+            <div className="flex h-16 w-12 shrink-0 items-center justify-center overflow-clip">
+              <SmartImage
+                src={ASSETS.tiUmyLogo}
+                alt=""
+                width={80}
+                height={80}
+                className="size-20 max-w-none shrink-0"
+              />
+            </div>
+            <div className="min-w-0 text-xs leading-snug text-white/85">
+              <p className="font-semibold text-white">Dikembangkan oleh Tim Capstone</p>
+              <p className="mt-1">Program Studi Teknologi Informasi</p>
+              <p>Universitas Muhammadiyah Yogyakarta</p>
+            </div>
+          </div>
         </div>
       </div>
     </footer>
