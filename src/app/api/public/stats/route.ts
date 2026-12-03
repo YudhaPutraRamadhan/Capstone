@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
+import { getGuestVisitStats } from "@/lib/guest-visits";
 
 export interface PublicStats {
   total_arsip: number;
@@ -83,29 +84,7 @@ export async function GET() {
        LIMIT 5`
     );
 
-    // Statistik Kunjungan / Akses 1 Tahun Terakhir
-    const trafficRow = await queryOne<{ total: string | number; unique_ip: string | number }>(
-      `SELECT COUNT(*) as total, NULL::bigint as unique_ip
-       FROM guest_books
-       WHERE created_at >= NOW() - INTERVAL '1 year'`
-    );
-
-    const monthlyTraffic = await query<{
-      month_key: string;
-      month_label: string;
-      total_akses: string | number;
-      unique_visitors: string | number;
-    }>(
-      `SELECT 
-         TO_CHAR(created_at, 'YYYY-MM') as month_key,
-         TO_CHAR(created_at, 'Mon YYYY') as month_label,
-         COUNT(*) as total_akses,
-         NULL::bigint as unique_visitors
-       FROM guest_books
-       WHERE created_at >= NOW() - INTERVAL '1 year'
-       GROUP BY month_key, month_label
-       ORDER BY month_key ASC`
-    );
+    const visits = await getGuestVisitStats();
 
     const stats: PublicStats = {
       total_arsip: Number(totalRow?.count || 0),
@@ -125,13 +104,7 @@ export async function GET() {
         tahun: Number(r.tahun),
         count: Number(r.count),
       })),
-      total_kunjungan_tahunan: Number(trafficRow?.total || 0),
-      pengunjung_unik_tahunan: null,
-      tren_kunjungan_tahunan: monthlyTraffic.map((m) => ({
-        month_label: m.month_label,
-        total_akses: Number(m.total_akses),
-        unique_visitors: null,
-      })),
+      ...visits,
     };
 
     return NextResponse.json(stats, {

@@ -1,4 +1,5 @@
 import { checkMutationOrigin } from "@/lib/csrf";
+import { readJsonBody } from "@/lib/json-body";
 import { NextResponse } from "next/server";
 import { execute } from "@/lib/db";
 
@@ -6,7 +7,9 @@ export async function POST(request: Request) {
   const csrfError = checkMutationOrigin(request);
   if (csrfError) return csrfError;
   try {
-    const body = await request.json().catch(() => ({}));
+    const json = await readJsonBody(request, { allowEmpty: true });
+    if (!json.ok) return json.response;
+    const { body } = json;
     const rawPath = ["/", "/arsip"].includes(body.path) ? body.path : "/other";
 
     // Ignore asset & API paths

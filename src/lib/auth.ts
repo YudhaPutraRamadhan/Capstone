@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { getSessionUser } from "@/lib/sessionUser";
 import type { SessionUser } from "@/types";
-import { queryOne } from "@/lib/db";
+import { execute, queryOne } from "@/lib/db";
 import { canArchive, isArchiveAdministrator, isArchiveStaff } from "./archive-authorization";
 import {
   SESSION_COOKIE_NAME,
@@ -9,21 +9,39 @@ import {
   signSession,
   verifySessionToken,
   type SessionState,
+  type VerifiedSession,
 } from "@/lib/session";
 
-export async function readSessionCookie(): Promise<SessionState | null> {
+export async function readSessionCookie(): Promise<VerifiedSession | null> {
   return verifySessionToken((await cookies()).get(SESSION_COOKIE_NAME)?.value);
 }
 
-export async function getPasswordChangeAccount() {
-  const session = await readSessionCookie();
+export async function getPasswordChangeAccount(verifiedSession?: VerifiedSession) {
+  const session = verifiedSession ?? await readSessionCookie();
   if (!session?.must_change_password) return null;
 
-  return queryOne<SessionState & { username: string; password: string }>(
+  const account = await queryOne<SessionState & { username: string; password: string }>(
     `SELECT id, username, password, password_version, must_change_password
        FROM users
-      WHERE id = $1 AND password_version = $2 AND must_change_password`,
-    [session.id, session.password_version],
+      WHERE id = $1 AND password_version = $2 AND must_change_password
+        AND NOT EXISTS (SELECT 1 FROM auth_session_revocations WHERE token_hash = $3)`,
+    [session.id, session.password_version, session.tokenHash],
+  );
+  return account ? { ...account, tokenHash: session.tokenHash } : null;
+}
+
+export async function revokeSession(session: VerifiedSession): Promise<void> {
+  await execute(
+    `WITH expired AS (
+       SELECT token_hash FROM auth_session_revocations
+        WHERE expires_at < NOW() - INTERVAL '5 minutes'
+        ORDER BY expires_at, token_hash LIMIT 100
+     ), pruned AS (
+       DELETE FROM auth_session_revocations WHERE token_hash IN (SELECT token_hash FROM expired)
+     )
+     INSERT INTO auth_session_revocations (token_hash, expires_at) VALUES ($1, $2)
+     ON CONFLICT DO NOTHING`,
+    [session.tokenHash, new Date(session.expiresAt)],
   );
 }
 

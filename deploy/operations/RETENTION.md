@@ -17,6 +17,8 @@ Nama/alias tamu baru opsional, wilayah hanya pilihan kasar termasuk “Tidak dic
 
 Daftar/ekspor buku tamu hanya untuk Super Admin. Nomor telepon/IP tidak diekspor; alamat rinci dan keperluan bebas historis disamarkan. Statistik menghitung **kunjungan**, bukan orang unik: metrik orang unik bernilai null karena aplikasi tidak lagi mengidentifikasi pengunjung lewat nomor telepon. Tidak ada angka contoh sebagai pengganti kunjungan kosong.
 
+Statistik sejak migrasi 011 menghitung satu kunjungan per alamat jaringan dalam jendela 10 menit, dengan batas 10 pengisian buku tamu per jendela. Pengunjung yang berbagi alamat jaringan juga berbagi jendela dan kuota. Gunakan `X-Real-IP` yang ditimpa IIS atau Nginx. Aplikasi menyimpan HMAC alamat sebagai kunci kuota di tabel sementara terpisah dari buku tamu. Kunci kedaluwarsa dibersihkan berkala dan dikecualikan dari backup.
+
 ## Akun dan pemasangan job
 
 1. Jalankan `scripts/provision-retention-role.sql` sekali sebagai DBA untuk membuat `dpupkp_retention` dan kata sandinya secara lokal. Jalankan `npm run db:migrate` sebagai pemilik skema untuk memasang izin kolom serta RLS akun ini. Jangan memasukkan kredensial pemilik skema ke job terjadwal.

@@ -44,6 +44,10 @@ Paket ini membawa tabel aplikasi dan berkas disk. Periksa secara terpisah jika i
 
 ## 3. Build dan jalankan paket
 
+Rilis yang mencabut sesi saat logout dan melacak unggahan sementara memerlukan migrasi `009-session-revocation.sql` dan `010-pending-uploads.sql`. Terapkan melalui `npm run db:migrate` sebelum menyalakan layanan. Hentikan layanan versi lama sebelum migrasi agar setiap unggahan baru tercatat.
+
+Migrasi `011-guest-visit-deduplication.sql` memulai hitungan kunjungan dengan aturan baru. Catatan buku tamu historis tetap bisa ditinjau melalui menu Buku Tamu. Statistik publik dan dashboard menghitung kunjungan tercatat sejak migrasi 011.
+
 Sebelum menjalankan rilis yang memakai rate limit PostgreSQL, jalankan `npm run db:migrate` sebagai pemilik skema. Migrasi `005-archive-auth-security.sql` menambahkan tabel `auth_rate_limits` dan unique index kode arsip yang mengabaikan perbedaan huruf besar/kecil serta spasi luar. Jika kode lama bertabrakan setelah normalisasi, migrasi berhenti tanpa mengubah identitas arsip. Operator perlu memeriksa dan menyelesaikan kode duplikat bersama penanggung jawab arsip, lalu mengulang migrasi. Jangan mengubah isi migrasi yang sudah diterapkan. Data rate limit ikut dump/restore dan pemeriksaan jumlah baris backup; snapshot sebelum tabel ini ada tetap didukung.
 
 Tetapkan `APP_ORIGIN` ke origin HTTPS kanonis, misalnya `https://arsip.dpupkp.local`, tanpa path dan sesuai DNS/sertifikat sebenarnya. Seluruh POST/PUT/PATCH/DELETE, termasuk login, logout, unggahan dan formulir publik, memerlukan Origin yang sama atau Referer yang sesuai jika Origin tidak tersedia. Klien skrip perlu mengirim header tersebut. Origin `null`, lintas origin, atau request tanpa keduanya ditolak 403. Jika `APP_ORIGIN` kosong, pemeriksaan memakai Host dan protokol yang dipertahankan proxy; karena itu tetap gunakan proxy yang memvalidasi Host dan mengganti header protokol, serta bind Node ke loopback. `X-Forwarded-Host` tidak menjadi dasar izin CSRF.
@@ -69,6 +73,10 @@ Aktifkan ClamAV lokal dengan contoh [konfigurasi clamd](deploy/clamav/dpupkp.con
 ## 4. Backup rutin dan uji pemulihan
 
 Backup menghasilkan satu folder snapshot berisi `database.dump` dalam format custom PostgreSQL, salinan berkas unggahan, dan manifest checksum SHA-256. Pada database yang sudah dimigrasikan, dump mencakup skema `public`, ledger migrasi, dan antrean pembersihan. Jumlah baris dicatat dari snapshot PostgreSQL yang sama dengan `pg_dump`.
+
+Setelah migrasi 010, backup melewati unggahan bernama UUID yang dibuat aplikasi dan belum dirujuk oleh arsip, termasuk unggahan lama dengan pola tersebut. Referensi pada kotak sampah tetap ikut backup. Snapshot menyertakan skema tabel unggahan sementara serta catatan pencabutan sesi. Isi tabel unggahan sementara dikecualikan agar restore dapat mulai dengan kuota kosong.
+
+Backup menyertakan catatan buku tamu dan penanda kunjungan. Isi tabel penghitung sementara `guest_visit_windows` dikecualikan.
 
 Selama penyalinan lampiran, backup memegang advisory lock yang dipakai perubahan arsip. Penulisan arsip dan proses pensiun lampiran menunggu lock tersebut. Lampiran yang sudah dipensiunkan dikecualikan. Unggahan baru memakai nama unik dan baru dapat dirujuk arsip setelah lock dilepas. Untuk sumber lama yang belum memiliki migrasi 002, hentikan penulisan dan perubahan berkas selama backup.
 
@@ -118,6 +126,10 @@ npm run archive:drill -- "<path-absolut-snapshot>"
 
 Buat role aplikasi sebelum restore dan jalankan `db:migrate` setelah restore untuk memasang kembali grant. Jalankan aplikasi uji dengan database dan lampiran hasil pemulihan, lalu periksa login serta unduhan beberapa berkas nyata dari setiap divisi. Catat durasi proses untuk menetapkan target waktu pemulihan kantor. Jadwal harian memberikan jarak snapshot sekitar 24 jam selama job berhasil.
 
+Sebelum mengalihkan pengguna ke database hasil pemulihan, buat `SESSION_SECRET` baru agar sesi dari sebelum pemulihan wajib login kembali. Snapshot hanya menyimpan pencabutan yang tercatat hingga waktu backup.
+
 Untuk pengujian otomatis pada PostgreSQL sementara di loopback, siapkan role `dpupkp_app` sebagaimana provisioning database, tetapkan `BACKUP_TEST_ADMIN_URL` dan `PG_BIN`, jalankan `npm run build`, lalu `npm run test:backup`. Pengujian membuat database dengan prefix `dpupkp_dr_`, menguji retensi dan penolakan job paralel, memulihkan database/lampiran, lalu menguji login serta unduhan melalui aplikasi standalone menggunakan role turunan aplikasi berizin minimum. Database, role uji, dan direktori fixture dibersihkan setelah selesai.
 
 Lampiran yang dilepas atau dihapus permanen dibersihkan setelah transaksi database selesai, apabila tidak dipakai arsip lain. Jalankan `npm run archive:cleanup` dengan `DATABASE_URL` role aplikasi dan `UPLOAD_DIR` absolut untuk mencoba ulang pembersihan yang tertunda.
+
+Unggahan sementara berlaku 24 jam setelah unggah selesai. Kuota untuk unggahan yang sedang diproses atau menunggu penautan adalah 8 GiB dan 64 berkas per akun, serta 32 GiB dan 1.024 berkas untuk seluruh layanan. Kuota berkurang ketika lampiran ditautkan atau setelah berkas sementara berhasil dibersihkan. Layanan memeriksa kedaluwarsa setiap lima menit. Berkas lama tanpa catatan unggahan tetap berada di volume sumber untuk pemeriksaan operator.

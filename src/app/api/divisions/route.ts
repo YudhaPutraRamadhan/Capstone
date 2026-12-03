@@ -1,4 +1,5 @@
 import { checkMutationOrigin } from "@/lib/csrf";
+import { readJsonBody } from "@/lib/json-body";
 import { NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
@@ -48,7 +49,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const json = await readJsonBody(request);
+    if (!json.ok) return json.response;
+    const { body } = json;
     const division_name = String(body.division_name || "").trim();
     const type = String(body.type || "").trim();
     const codeInput = typeof body.code === "string" ? body.code.trim() : "";

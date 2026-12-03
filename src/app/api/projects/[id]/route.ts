@@ -1,4 +1,5 @@
 import { checkMutationOrigin } from "@/lib/csrf";
+import { readJsonBody } from "@/lib/json-body";
 import { logActivity } from "@/lib/audit";
 import { NextResponse } from "next/server";
 import { queryOne, getPgPool } from "@/lib/db";
@@ -109,7 +110,9 @@ export async function PUT(
     // RBAC: only Super Admin or users belonging to this project's division can edit
     requireArchiveAccess(user, "edit", existingProject);
 
-    const body = await request.json();
+    const json = await readJsonBody(request);
+    if (!json.ok) return json.response;
+    const { body } = json;
     const expectedVersion = requireArchiveVersion(body);
     assertArchiveVersion(expectedVersion, existingProject);
     if (!isSuperAdmin(user) && body.division_id !== undefined && Number(body.division_id) !== existingProject.division_id) {
@@ -333,7 +336,9 @@ export async function DELETE(
     }
 
     const isPermanent = new URL(request.url).searchParams.get("permanent") === "true";
-    const body = await request.json().catch(() => ({}));
+    const json = await readJsonBody(request, { allowEmpty: true });
+    if (!json.ok) return json.response;
+    const { body } = json;
     const expectedVersion = requireArchiveVersion(body);
     const reasonText = body.reason ? String(body.reason).trim() : "";
 

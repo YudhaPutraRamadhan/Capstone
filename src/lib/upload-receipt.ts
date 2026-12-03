@@ -3,12 +3,16 @@ import { requireSessionSecret } from "./sessionSecret.cjs";
 import { canArchive, isArchiveAdministrator, type ArchiveActor } from "./archive-authorization";
 
 const TTL_MS = 24 * 60 * 60 * 1000;
-interface UploadReceipt { filename: string; uploaderId: number; divisionId: number | null; expiresAt: number }
+interface UploadReceipt { filename: string; uploaderId: number; divisionId: number | null; expiresAt: number; tracked?: true }
 const signature = (payload: string) => createHmac("sha256", requireSessionSecret()).update("archive-upload-v1:" + payload).digest();
 
-export function issueUploadReceipt(actor: NonNullable<ArchiveActor>, filename: string): string {
+export function issueUploadReceipt(actor: NonNullable<ArchiveActor>, filename: string, trackedExpiry?: number): string {
   if (!canArchive(actor, "upload")) throw new Error("Unauthorized upload receipt");
-  const receipt: UploadReceipt = { filename, uploaderId: actor.id, divisionId: actor.division_id, expiresAt: Date.now() + TTL_MS };
+  const receipt: UploadReceipt = {
+    filename, uploaderId: actor.id, divisionId: actor.division_id,
+    expiresAt: trackedExpiry ?? Date.now() + TTL_MS,
+    ...(trackedExpiry !== undefined ? { tracked: true } : {}),
+  };
   const payload = Buffer.from(JSON.stringify(receipt)).toString("base64url");
   return payload + "." + signature(payload).toString("hex");
 }

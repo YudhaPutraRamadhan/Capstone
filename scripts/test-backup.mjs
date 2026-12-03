@@ -186,19 +186,33 @@ try {
     "INSERT INTO users (name, username, password, role_id) VALUES ('Admin DR', 'restore_admin', $1, 1) RETURNING id",
     [passwordHash],
   );
+  const linkedUploadName = randomUUID() + "_second.pdf";
   await source.query(
     `INSERT INTO project_data (kode_arsip, tahun, division_id, program, kegiatan, sub_kegiatan,
        lokasi, nilai_proyek, nama_proyek, file_spk, file_spmk, uploaded_by)
      VALUES ('DR-TEST', 2026, 1, 'Program', 'Kegiatan', 'Sub kegiatan', 'Kantor', 1000,
-       'Arsip Uji Restore', '/docs/restore-check.pdf', '/docs/second.pdf', $1)`, [user.id],
+       'Arsip Uji Restore', '/docs/restore-check.pdf', $2, $1)`, [user.id, `/docs/${linkedUploadName}`],
   );
   const pdf = Buffer.alloc(8 * 1024 ** 2, 65);
   pdf.write("%PDF-1.4\n");
   await writeFile(join(sourceUploads, "restore-check.pdf"), pdf);
-  for (const name of ["second.pdf", "spare.pdf", "retired.pdf"]) {
+  for (const name of [linkedUploadName, "spare.pdf", "retired.pdf"]) {
     await writeFile(join(sourceUploads, name), "%PDF-1.4\nfixture\n");
   }
   await source.query("INSERT INTO archive_file_cleanup (filename, retired_at) VALUES ('retired.pdf', now())");
+  const pendingId = randomUUID();
+  const pendingName = pendingId + "_pending.pdf";
+  const legacyPendingName = randomUUID() + "_pending-legacy.pdf";
+  const pendingFile = "%PDF-1.4\npending fixture\n";
+  await writeFile(join(sourceUploads, pendingName), pendingFile);
+  await writeFile(join(sourceUploads, legacyPendingName), pendingFile);
+  await source.query(
+    `INSERT INTO archive_pending_uploads (id, uploader_id, filename, size_bytes, ready, expires_at)
+      VALUES ($1, $2, $3, $4, TRUE, now() + INTERVAL '24 hours')`,
+    [pendingId, user.id, pendingName, Buffer.byteLength(pendingFile)],
+  );
+  await source.query("INSERT INTO auth_session_revocations (token_hash, expires_at) VALUES ($1, now() + INTERVAL '1 hour')", ["b".repeat(64)]);
+  await source.query("INSERT INTO guest_visit_windows (source_key, submissions, expires_at) VALUES ($1, 1, now() + INTERVAL '10 minutes')", ["c".repeat(64)]);
   await source.query("INSERT INTO auth_rate_limits (key_hash, attempts, blocked_until, expires_at, attempt_token) VALUES ($1, 5, now() + interval '10 minutes', now() + interval '20 minutes', $2)", ["a".repeat(64), randomUUID()]);
   await source.query("INSERT INTO activity_logs(user_name,user_role,action,entity_type,description,created_at) VALUES('Staf Fixture','Admin','LOGIN','AUTH','DR audit fixture',now()-interval '400 days')");
   await runRetention({ MODE: "apply", APPROVAL_REFERENCE: "TEST-ONLY-DR-REFERENCE", ARCHIVE_DIR: sourceAudits }, databaseUrl(sourceName));
@@ -241,9 +255,14 @@ try {
   assert.equal(checked.manifest.version, 2);
   assert.equal(checked.manifest.rowCounts.project_data, "1");
   assert.equal(checked.manifest.rowCounts.auth_rate_limits, "1");
+  assert.equal(checked.manifest.rowCounts.auth_session_revocations, "1");
   assert.equal(checked.manifest.auditArchives.length, 1);
   assert.equal(checked.names.length, 3);
+  assert.ok(checked.names.includes(linkedUploadName));
   assert.ok(!checked.names.includes("retired.pdf"));
+  assert.ok(!checked.names.includes(pendingName));
+  assert.ok(!checked.names.includes(legacyPendingName));
+  assert.equal(await readFile(join(sourceUploads, pendingName), "utf8"), pendingFile);
   const beforeFailure = await readdir(destination);
   process.env.UPLOAD_DIR = join(directory, "unavailable");
   await assert.rejects(backup({ retention: true }), /ENOENT/);
@@ -252,7 +271,7 @@ try {
 
   const damaged = join(directory, "damaged");
   await cp(snapshot, damaged, { recursive: true });
-  await appendFile(join(damaged, "uploads/second.pdf"), "damaged");
+  await appendFile(join(damaged, "uploads", linkedUploadName), "damaged");
   await assert.rejects(verify(damaged), /Checksum lampiran/);
   await appendFile(join(damaged, "database.dump"), "damaged");
   await assert.rejects(verify(damaged), /checksum database/);
@@ -275,6 +294,9 @@ try {
   const report = await drill(snapshot);
   assert.equal(report.status, "passed");
   assert.equal(report.attachments, 3);
+  assert.equal((await restored.query("SELECT 1 FROM archive_pending_uploads")).rowCount, 0);
+  assert.equal((await restored.query("SELECT 1 FROM auth_session_revocations")).rowCount, 1);
+  assert.equal((await restored.query("SELECT 1 FROM guest_visit_windows")).rowCount, 0);
   const auditFolder = checked.manifest.auditArchives[0].folder;
   assert.deepEqual(await readFile(join(sourceAudits, auditFolder, "audit.jsonl.gz")), await readFile(join(restoredAudits, auditFolder, "audit.jsonl.gz")));
   const { rows: [restoredUser] } = await restored.query("SELECT name, password FROM users WHERE id = $1", [user.id]);

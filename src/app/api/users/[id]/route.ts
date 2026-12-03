@@ -1,4 +1,5 @@
 import { checkMutationOrigin } from "@/lib/csrf";
+import { readJsonBody } from "@/lib/json-body";
 import { NextResponse } from "next/server";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 import { deleteUser, getUserPublicById, updateUser } from "@/lib/userService";
@@ -85,7 +86,9 @@ export async function PUT(request: Request, context: RouteContext) {
       );
     }
 
-    const body = await request.json();
+    const json = await readJsonBody(request);
+    if (!json.ok) return json.response;
+    const { body } = json;
     const result = await updateUser(auth.user, userId, body);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });

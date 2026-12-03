@@ -2,7 +2,9 @@
  * Layanan tingkat aplikasi untuk pengelolaan pengguna (PostgreSQL / Supabase).
  */
 
-import { query, queryOne, execute } from "@/lib/db";
+import type { PoolClient } from "pg";
+import { getPgPool, query, queryOne, withTransaction } from "@/lib/db";
+import { writeActorActivity } from "@/lib/audit";
 import { hashPassword, newPasswordError } from "@/lib/password";
 import type { SessionUser } from "@/types";
 
@@ -49,8 +51,9 @@ export type ServiceResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: string; status: number };
 
-export async function getUserPublicById(id: number): Promise<UserPublic | null> {
-  return queryOne<UserPublic>(`${USER_PUBLIC_SELECT} WHERE u.id = $1`, [id]);
+export async function getUserPublicById(id: number, db: Pick<PoolClient, "query"> = getPgPool()): Promise<UserPublic | null> {
+  const result = await db.query<UserPublic>(`${USER_PUBLIC_SELECT} WHERE u.id = $1`, [id]);
+  return result.rows[0] ?? null;
 }
 
 export async function listUsersPublic(): Promise<UserPublic[]> {
@@ -187,48 +190,36 @@ export async function updateUser(
   const rawPassword = input.password !== undefined ? String(input.password).trim() : "";
   const wantsPasswordChange = rawPassword.length > 0;
 
-  if (wantsPasswordChange) {
-    const passwordError = newPasswordError(rawPassword);
-    if (passwordError) {
-      return { ok: false, error: passwordError, status: 400 };
+  const passwordError = wantsPasswordChange ? newPasswordError(rawPassword) : null;
+  if (passwordError) return { ok: false, error: passwordError, status: 400 };
+  const hashedPassword = wantsPasswordChange ? await hashPassword(rawPassword) : null;
+
+  return withTransaction(async (client) => {
+    const result = await client.query(
+      `UPDATE users
+          SET name = $1, username = $2, identity_type = $3, role_id = $4, division_id = $5,
+              password = COALESCE($7, password),
+              must_change_password = must_change_password OR $7 IS NOT NULL,
+              password_version = password_version + CASE WHEN $7 IS NULL THEN 0 ELSE 1 END
+        WHERE id = $6`,
+      [newName, newUsername, newIdentityType, newRoleId, finalDivisionId, targetId, hashedPassword],
+    );
+    if (!result.rowCount) return { ok: false, error: "Pengguna tidak ditemukan", status: 404 };
+
+    await writeActorActivity(client, currentUser, {
+      action: "UPDATE_USER", entityType: "USER", entityId: targetId,
+      description: `Memperbarui akun pengguna. Peran ${newRoleId}, bidang ${finalDivisionId ?? "-"}.`,
+    });
+    if (wantsPasswordChange) {
+      await writeActorActivity(client, currentUser, {
+        action: "RESET_USER_PASSWORD", entityType: "USER", entityId: targetId,
+        description: "Mereset kata sandi akun pengguna.",
+      });
     }
-    const hashedPassword = await hashPassword(rawPassword);
-    await execute(
-      `
-      UPDATE users SET
-        name = $1,
-        username = $2,
-        identity_type = $3,
-        password = $4,
-        must_change_password = TRUE,
-        password_version = password_version + 1,
-        role_id = $5,
-        division_id = $6
-      WHERE id = $7
-      `,
-      [newName, newUsername, newIdentityType, hashedPassword, newRoleId, finalDivisionId, targetId]
-    );
-  } else {
-    await execute(
-      `
-      UPDATE users SET
-        name = $1,
-        username = $2,
-        identity_type = $3,
-        role_id = $4,
-        division_id = $5
-      WHERE id = $6
-      `,
-      [newName, newUsername, newIdentityType, newRoleId, finalDivisionId, targetId]
-    );
-  }
-
-  const updated = await getUserPublicById(targetId);
-  if (!updated) {
-    return { ok: false, error: "Pengguna tidak ditemukan", status: 404 };
-  }
-
-  return { ok: true, data: updated };
+    const updated = await getUserPublicById(targetId, client);
+    if (!updated) throw new Error("Data pengguna yang diperbarui tidak ditemukan.");
+    return { ok: true, data: updated };
+  });
 }
 
 /**
@@ -280,7 +271,13 @@ export async function deleteUser(
     };
   }
 
-  await execute("DELETE FROM users WHERE id = $1", [targetId]);
-
-  return { ok: true, data: { id: targetId } };
+  return withTransaction(async (client) => {
+    const result = await client.query("DELETE FROM users WHERE id = $1", [targetId]);
+    if (!result.rowCount) return { ok: false, error: "Pengguna tidak ditemukan", status: 404 };
+    await writeActorActivity(client, currentUser, {
+      action: "DELETE_USER", entityType: "USER", entityId: targetId,
+      description: "Menghapus akun pengguna.",
+    });
+    return { ok: true, data: { id: targetId } };
+  });
 }

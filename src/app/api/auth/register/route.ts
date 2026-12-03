@@ -1,16 +1,19 @@
 import { checkMutationOrigin } from "@/lib/csrf";
+import { readJsonBody } from "@/lib/json-body";
 import { NextResponse } from "next/server";
-import { queryOne } from "@/lib/db";
+import { queryOne, withTransaction } from "@/lib/db";
 import { hashPassword, isRetiredDemoPassword } from "@/lib/password";
 import { createSessionCookie } from "@/lib/auth";
-import { logActivity } from "@/lib/audit";
+import { writeActivity } from "@/lib/audit";
 import type { SessionUser } from "@/types";
 
 export async function POST(request: Request) {
   const csrfError = checkMutationOrigin(request);
   if (csrfError) return csrfError;
   try {
-    const body = await request.json();
+    const json = await readJsonBody(request);
+    if (!json.ok) return json.response;
+    const { body } = json;
     const { name, username, password, instansi } = body;
 
     // 1. Validasi input
@@ -64,42 +67,36 @@ export async function POST(request: Request) {
     const hashedPassword = await hashPassword(password);
     const cleanInstansi = typeof instansi === "string" && instansi.trim() ? instansi.trim() : "Masyarakat Umum";
 
-    // 4. Masukkan ke database (role_id = 3: Pengguna Eksternal)
-    const newUser = await queryOne<{
-      id: number;
-      name: string;
-      username: string;
-      password_version: number;
-      must_change_password: boolean;
-    }>(
-      `
-      INSERT INTO users (name, username, password, role_id, division_id)
-      VALUES ($1, $2, $3, 3, NULL)
-      RETURNING id, name, username, password_version, must_change_password
-      `,
-      [name.trim(), cleanUsername, hashedPassword]
-    );
-
-    if (!newUser) {
-      throw new Error("Gagal menyimpan data pengguna ke basis data");
-    }
-
     const ip =
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
       request.headers.get("x-real-ip") ??
       null;
 
-    // 5. Catat ke Audit Trail
-    await logActivity({
-      userId: newUser.id,
-      userName: newUser.name,
-      userRole: "Pengguna Eksternal",
-      divisionName: cleanInstansi,
-      action: "CREATE_USER",
-      entityType: "USER",
-      entityId: newUser.id,
-      description: `Pendaftaran akun masyarakat/eksternal baru (${cleanUsername}) dari ${cleanInstansi}`,
-      ipAddress: ip,
+    const newUser = await withTransaction(async (client) => {
+      const { rows: [created] } = await client.query<{
+        id: number;
+        name: string;
+        username: string;
+        password_version: number;
+        must_change_password: boolean;
+      }>(
+        `INSERT INTO users (name, username, password, role_id, division_id)
+         VALUES ($1, $2, $3, 3, NULL)
+         RETURNING id, name, username, password_version, must_change_password`,
+        [name.trim(), cleanUsername, hashedPassword],
+      );
+      await writeActivity(client, {
+        userId: created.id,
+        userName: created.name,
+        userRole: "Pengguna Eksternal",
+        divisionName: cleanInstansi,
+        action: "CREATE_USER",
+        entityType: "USER",
+        entityId: created.id,
+        description: "Mendaftarkan akun pengguna eksternal.",
+        ipAddress: ip,
+      });
+      return created;
     });
 
     // 6. Buat sesi aktif agar pengguna langsung login

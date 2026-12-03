@@ -23,6 +23,8 @@
     "db:migrate": "node scripts/migrate-db.mjs",
     "db:seed": "node scripts/seed-ci.mjs",
     "db:account": "node scripts/manage-account.mjs",
+    "test:unit": "jest",
+    "test:functional": "node scripts/test-functional.mjs",
     "test:auth": "node scripts/test-auth-onboarding.mjs",
     "test:health": "node scripts/test-health.mjs",
     "test:hardening": "node scripts/test-hardening.mjs",
@@ -50,6 +52,8 @@
     "yauzl": "3.3.1"
   },
   "devDependencies": {
+    "@jest/globals": "^30.5.2",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "^4",
     "@types/busboy": "1.5.4",
     "@types/node": "^26.6.5",
@@ -58,6 +62,7 @@
     "@types/yauzl": "2.10.3",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "jest": "^30.5.2",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

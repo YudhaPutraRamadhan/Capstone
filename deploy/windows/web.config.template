@@ -6,8 +6,8 @@
     <urlCompression doStaticCompression="false" doDynamicCompression="false" />
     <security>
       <requestFiltering>
-        <!-- 1 GiB file + 1 MiB multipart overhead, matching Nginx 1025m. -->
-        <requestLimits maxAllowedContentLength="1074790400" />
+        <!-- Match the application's JSON body limit and the Nginx default. -->
+        <requestLimits maxAllowedContentLength="65536" />
       </requestFiltering>
     </security>
     <httpProtocol>
@@ -45,4 +45,14 @@
       </rules>
     </rewrite>
   </system.webServer>
+  <location path="api/upload">
+    <system.webServer>
+      <security>
+        <requestFiltering>
+          <!-- 1 GiB file plus 1 MiB for multipart overhead. -->
+          <requestLimits maxAllowedContentLength="1074790400" />
+        </requestFiltering>
+      </security>
+    </system.webServer>
+  </location>
 </configuration>

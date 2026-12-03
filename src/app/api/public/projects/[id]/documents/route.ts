@@ -1,11 +1,10 @@
-import { lstat } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { extname } from "node:path";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { ARCHIVE_FILE_FIELDS, canArchive, type ArchiveFileField } from "@/lib/archive-authorization";
 import { attachmentFilename } from "@/lib/attachment-access";
 import { queryOne } from "@/lib/db";
-import { getUploadDirectory } from "@/lib/upload-storage";
+import { getUploadDirectory, hasStoredUpload } from "@/lib/upload-storage";
 import { getAllowedExtensionsForDocType } from "@/lib/utils";
 
 type DocumentStatus = "found" | "recorded" | "unrecorded";
@@ -18,9 +17,7 @@ async function documentStatus(directory: string, field: ArchiveFileField, refere
     return "recorded";
   }
 
-  // Only count regular files in uploads. Do not follow symlinks or read contents.
-  const stats = await lstat(/* turbopackIgnore: true */ join(directory, filename)).catch(() => null);
-  return stats?.isFile() && stats.size > 0 ? "found" : "recorded";
+  return await hasStoredUpload(directory, filename) ? "found" : "recorded";
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {

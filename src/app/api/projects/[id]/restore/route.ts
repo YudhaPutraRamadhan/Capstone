@@ -1,4 +1,5 @@
 import { checkMutationOrigin } from "@/lib/csrf";
+import { readJsonBody } from "@/lib/json-body";
 import { NextResponse } from "next/server";
 import { logActivity } from "@/lib/audit";
 import { getSession } from "@/lib/auth";
@@ -32,7 +33,9 @@ export async function POST(
       );
     }
 
-    const expectedVersion = requireArchiveVersion(await request.json().catch(() => ({})));
+    const json = await readJsonBody(request, { allowEmpty: true });
+    if (!json.ok) return json.response;
+    const expectedVersion = requireArchiveVersion(json.body);
     const existingProject = await withArchiveWrite(async (client) => {
       const project = (await client.query<ProjectData>(
         "SELECT * FROM project_data WHERE id = $1 FOR UPDATE", [projectId])).rows[0];

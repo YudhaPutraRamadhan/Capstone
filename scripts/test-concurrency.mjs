@@ -4,7 +4,7 @@ import { access, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { Client } from "pg";
-import { apiFetch, cookieFrom, loginFixture, postJson } from "./test-auth-helpers.mjs";
+import { apiFetch, archiveAttachmentPayload, cookieFrom, loginFixture, postJson } from "./test-auth-helpers.mjs";
 
 const database = new URL(process.env.MIGRATION_DATABASE_URL);
 assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(database.hostname));
@@ -34,10 +34,8 @@ async function change(id, method, payload, cookie = admin, suffix = "") {
   const response = await postJson(base, `/api/projects/${id}${suffix}`, payload, cookie, method);
   return { status: response.status, data: await response.json() };
 }
-async function create(file) {
-  const response = await postJson(base, "/api/projects", { ...body(), ...(file ? {
-    file_spk: file.filePath, uploadReceipts: { file_spk: file.uploadReceipt },
-  } : {}) }, admin);
+async function create(files = {}) {
+  const response = await postJson(base, "/api/projects", { ...body(), ...archiveAttachmentPayload(files) }, admin);
   const data = await response.json();
   equal(response.status, 201, JSON.stringify(data));
   ids.add(data.project.id);
@@ -69,7 +67,7 @@ function conflict(result, version) {
 
 try {
   const originalFile = await upload();
-  const project = await create(originalFile);
+  const project = await create({ file_spk: originalFile, file_spmk: await upload(), file_ba: await upload() });
   const a = await read(project.id, staff);
   const b = await read(project.id, admin);
   equal(a.version, b.version, "Both editors open the same revision");
@@ -126,7 +124,7 @@ try {
   equal(reviewSave.status, 200, "A reviewed fresh snapshot can be saved");
 
   // Eight simultaneous requests, including partial edits, must have exactly one winner.
-  const race = await create();
+  const race = await create({ file_spk: await upload(), file_spmk: await upload(), file_ba: await upload() });
   const contenders = Array.from({ length: 8 }, (_, i) => ({ version: race.version, nilai_proyek: 20000000 + i,
     nama_proyek: `Pemeliharaan Jalan Sisi ${String.fromCharCode(65 + i)}` }));
   const results = await Promise.all(contenders.map((payload, i) => change(race.id, "PUT", payload, i % 2 ? staff : admin)));

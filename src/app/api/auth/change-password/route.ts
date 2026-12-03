@@ -1,4 +1,5 @@
 import { checkMutationOrigin } from "@/lib/csrf";
+import { readJsonBody } from "@/lib/json-body";
 import { NextResponse } from "next/server";
 import { createSessionCookie, getPasswordChangeAccount } from "@/lib/auth";
 import { queryOne } from "@/lib/db";
@@ -15,7 +16,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Sesi perubahan kata sandi berakhir. Silakan masuk kembali." }, { status: 401 });
     }
 
-    const body = await request.json().catch(() => null);
+    const json = await readJsonBody(request, { allowEmpty: true });
+    if (!json.ok) return json.response;
+    const { body } = json;
     if (typeof body?.currentPassword !== "string" || typeof body?.newPassword !== "string") {
       return NextResponse.json({ error: "Isi kata sandi sementara dan kata sandi baru." }, { status: 400 });
     }
@@ -44,8 +47,9 @@ export async function POST(request: Request) {
       `UPDATE users
           SET password = $1, must_change_password = FALSE, password_version = password_version + 1
         WHERE id = $2 AND password_version = $3 AND must_change_password
+          AND NOT EXISTS (SELECT 1 FROM auth_session_revocations WHERE token_hash = $4)
         RETURNING id, password_version, must_change_password`,
-      [await hashPassword(body.newPassword), account.id, account.password_version],
+      [await hashPassword(body.newPassword), account.id, account.password_version, account.tokenHash],
     );
     if (!updated) {
       return NextResponse.json({ error: "Kata sandi sudah berubah. Silakan masuk kembali." }, { status: 409 });
