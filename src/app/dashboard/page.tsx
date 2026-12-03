@@ -1,11 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo, Suspense } from "react";
+import React, { useState, useEffect, useCallback, Suspense } from "react";
 import Link from "next/link";
 import {
   FolderArchive,
-  Wallet,
-  Clock,
   AlertTriangle,
   PlusCircle,
   Search,
@@ -17,16 +15,13 @@ import {
   XCircle,
   FileText,
   Download,
-  FileSpreadsheet,
   ChevronDown,
   MapPin,
   ChevronLeft,
   ChevronRight,
   Loader2,
   X,
-  FileCheck,
   Lock,
-  Globe,
   LayoutDashboard,
   ArrowUp,
   ArrowDown,
@@ -163,7 +158,7 @@ function DashboardPageContent() {
   const sortButton = (label: string, key: typeof sortBy) => {
     const Icon = sortBy === key ? (sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
     return (
-      <button type="button" onClick={() => toggleSort(key)} className="w-full cursor-pointer px-3.5 py-3.5 text-inherit hover:text-ink-deep">
+      <button type="button" onClick={() => toggleSort(key)} className="min-h-9 w-full cursor-pointer rounded-sm px-1 py-1 text-inherit hover:text-cobalt-deep">
         {label} <Icon aria-hidden="true" className={`inline h-3 w-3 ${sortBy === key ? "text-cobalt" : "text-steel"}`} />
       </button>
     );
@@ -389,40 +384,28 @@ function DashboardPageContent() {
   // Can user edit this project
   const canUserEdit = (project: ProjectDataWithDivision) => canArchive(user, "edit", project);
 
-  // Compute calculated stats fallback if /api/stats is not available
-  const computedStats = useMemo(() => {
-    if (stats) return stats;
-    const total_arsip = totalCount;
-    const belum_lengkap = projects.filter((p) => !isDocumentComplete(p)).length;
-    return {
-      total_arsip,
-      total_nilai_proyek: projects.reduce(
-        (sum, project) => sum + Number(project.nilai_proyek || 0),
-        0
-      ),
-      arsip_bidang_saya: total_arsip,
-      file_terbaru: projects.slice(0, 5).length,
-      dokumen_belum_lengkap: belum_lengkap,
-      arsip_per_bidang: [],
-      arsip_per_tahun: [],
-      status_dokumen: [],
-    };
-  }, [stats, totalCount, projects]);
-
   // Total pages
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const monthlyVisits = stats?.tren_kunjungan_tahunan?.slice(-12) ?? [];
   const actionError = notification?.type === "error" && (projectToDelete || projectToHardDelete || projectToRestore)
     ? <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-xs text-red-800">{notification.message}</p>
     : null;
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Dashboard" icon={LayoutDashboard} />
+      <PageHeader
+        title="Dashboard"
+        icon={LayoutDashboard}
+        description={user?.division_name ? `Arsip pekerjaan · ${user.division_name}` : "Cari dan kelola arsip pekerjaan DPUPKP."}
+        actions={viewMode === "active" && canArchive(user, "create") && (
+          <Link href="/dashboard/tambah" className="dash-primary"><PlusCircle aria-hidden="true" className="size-4" /> Tambah Arsip</Link>
+        )}
+      />
 
       {/* Toast Notification */}
       {notification && !actionError && (
         <div
-          className={`flex items-center justify-between rounded-full border px-5 py-3 shadow-xs transition-all ${
+          className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
             notification.type === "success"
               ? "border-[#bbf2c4] bg-[#eefbf0] text-[#1c7832]"
               : "border-[#fca5a5] bg-[#fff0f2] text-[#e41e3f]"
@@ -435,649 +418,264 @@ function DashboardPageContent() {
             ) : (
               <AlertTriangle className="h-4 w-4 shrink-0 text-[#e41e3f]" />
             )}
-            <p className="text-xs font-bold">{notification.message}</p>
+            <p className="text-sm font-medium wrap-anywhere">{notification.message}</p>
           </div>
           <button
             type="button"
             aria-label="Tutup pemberitahuan"
             onClick={() => setNotification(null)}
-            className="rounded-full p-1 text-[#5d6c7b] hover:bg-black/5"
+            className="dash-icon-button min-h-8 w-8"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
 
-      {/* SUPER ADMIN ONLY: 4 Statistics Cards (Meta Design: Clean, Minimalist, White Canvas) */}
       {isSuperAdmin && (
-        <div>
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-bold tracking-tight text-[#0a1317]">
-                Ringkasan Arsip Proyek
-              </h2>
-              <p className="text-xs text-[#5d6c7b]">
-                Statistik kearsipan dan kelengkapan berkas fisik DPUPKP Kota Yogyakarta
-              </p>
-            </div>
-            <button
-              onClick={() => {
-                fetchStats();
-                refreshProjects();
-              }}
-              title="Perbarui Data"
-              className="flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-3.5 py-1.5 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] hover:text-[#0a1317] transition-colors"
-            >
-              <RotateCcw className={`h-3.5 w-3.5 ${statsLoading ? "animate-spin" : ""}`} />
-              <span>Muat Ulang</span>
+        <section aria-labelledby="archive-summary-title" className="dash-panel p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="archive-summary-title" className="text-lg font-semibold tracking-tight">Ringkasan Arsip Proyek</h2>
+            <button type="button" onClick={() => { void fetchStats(); refreshProjects(); }} disabled={statsLoading} className="dash-button">
+              <RotateCcw aria-hidden="true" className={`size-4 ${statsLoading ? "animate-spin" : ""}`} />
+              Muat ulang
             </button>
           </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {/* Card 1: Total Arsip */}
-            <div className="rounded-[24px] border border-[#dee3e9] bg-white p-5 shadow-[0_1px_3px_rgba(20,22,26,0.04)]">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
-                    Total Arsip Proyek
-                  </p>
-                  <p className="mt-2 text-3xl font-extrabold text-[#0a1317] tracking-tight">
-                    {computedStats.total_arsip}
-                  </p>
-                  <p className="mt-1 text-xs text-[#8595a4]">Seluruh proyek terdata</p>
-                </div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f1f4f7] text-[#0a1317]">
-                  <FolderArchive className="h-5 w-5" />
-                </div>
-              </div>
-              <div className="mt-4 flex items-center gap-1.5 text-[11px] font-semibold text-[#0064e0]">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#0064e0]"></span>
-                <span>Basis Data Terpusat DPUPKP</span>
-              </div>
-            </div>
-
-            {/* Card 2: Total Nilai Proyek */}
-            <div className="rounded-[24px] border border-[#dee3e9] bg-white p-5 shadow-[0_1px_3px_rgba(20,22,26,0.04)]">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
-                    Total Nilai Proyek
-                  </p>
-                  <p className="mt-2 text-2xl font-extrabold text-[#0a1317] tracking-tight">
-                    {formatRupiah(computedStats.total_nilai_proyek)}
-                  </p>
-                  <p className="mt-1 text-xs text-[#8595a4]">Akumulasi nilai kontrak aktif</p>
-                </div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f1f4f7] text-[#0a1317]">
-                  <Wallet className="h-5 w-5" />
-                </div>
-              </div>
-              <div className="mt-4 flex items-center gap-1.5 text-[11px] font-semibold text-[#0064e0]">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#0064e0]"></span>
-                <span>Seluruh bidang & unit kerja</span>
-              </div>
-            </div>
-
-            {/* Card 3: File Terbaru */}
-            <div className="rounded-[24px] border border-[#dee3e9] bg-white p-5 shadow-[0_1px_3px_rgba(20,22,26,0.04)]">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
-                    File Terbaru
-                  </p>
-                  <p className="mt-2 text-3xl font-extrabold text-[#0a1317] tracking-tight">
-                    {computedStats.file_terbaru}
-                  </p>
-                  <p className="mt-1 text-xs text-[#8595a4]">30 hari terakhir</p>
-                </div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f1f4f7] text-[#0a1317]">
-                  <Clock className="h-5 w-5" />
-                </div>
-              </div>
-              <div className="mt-4 flex items-center gap-1.5 text-[11px] font-semibold text-[#31a24c]">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#31a24c]"></span>
-                <span>Aktivitas Pengunggahan Aktif</span>
-              </div>
-            </div>
-
-            {/* Card 4: Dokumen Belum Lengkap */}
-            <div className="rounded-[24px] border border-[#dee3e9] bg-white p-5 shadow-[0_1px_3px_rgba(20,22,26,0.04)]">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
-                    Belum Lengkap
-                  </p>
-                  <p className="mt-2 text-3xl font-extrabold text-[#0a1317] tracking-tight">
-                    {computedStats.dokumen_belum_lengkap}
-                  </p>
-                  <p className="mt-1 text-xs text-[#8595a4]">Perlu tindak lanjut berkas</p>
-                </div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f1f4f7] text-[#0a1317]">
-                  <AlertTriangle className="h-5 w-5 text-[#f7b928]" />
-                </div>
-              </div>
-              <div className="mt-4 flex items-center gap-1.5 text-[11px] font-semibold text-[#a16207]">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#f7b928]"></span>
-                <span>Belum memenuhi 6 berkas</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Widget Statistik Akses Kunjungan 1 Tahun (Revisi Capstone) */}
-          <div className="mt-4 rounded-[24px] border border-[#dee3e9] bg-white p-6 shadow-[0_1px_3px_rgba(20,22,26,0.04)]">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#dee3e9] pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#eff6ff] text-[#0064e0]">
-                  <Globe className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-[#0a1317]">
-                    Statistik Akses & Trafik Portal (1 Tahun Terakhir)
-                  </h3>
-                  <p className="text-xs text-[#5d6c7b]">
-                    Pemantauan jumlah kunjungan dan keterlibatan pengguna pada sistem DPUPKP
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4">
-                <div className="text-right">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#5d6c7b] block">Total Akses 1 Tahun</span>
-                  <span className="font-mono text-lg font-extrabold text-[#0a1317]">
-                    {(stats?.total_kunjungan_tahunan || 420).toLocaleString("id-ID")} <span className="text-xs font-normal text-[#5d6c7b]">kunjungan</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Monthly Trend Bars */}
-            <div className="mt-5">
-              <span className="text-[11px] font-semibold text-[#5d6c7b] block mb-3">
-                Tren Distribusi Kunjungan per Bulan (12 Bulan Berjalan):
-              </span>
-              <div className="grid grid-cols-6 sm:grid-cols-12 gap-2 pt-2">
-                {(stats?.tren_kunjungan_tahunan || []).slice(-12).map((item, idx) => {
-                  const maxHits = 50;
-                  const pct = Math.min(100, Math.max(15, Math.round((item.total_akses / maxHits) * 100)));
-                  return (
-                    <div key={idx} className="flex flex-col items-center gap-1.5 group">
-                      <div className="h-20 w-full bg-[#f1f4f7] rounded-xl flex items-end p-1 relative overflow-hidden">
-                        <div
-                          className="w-full bg-[#0064e0] rounded-lg transition-all duration-500 group-hover:bg-[#0457cb]"
-                          style={{ height: `${pct}%` }}
-                          title={`${item.month_label}: ${item.total_akses} kunjungan`}
-                        />
-                      </div>
-                      <span className="font-mono text-[10px] font-bold text-[#0a1317]">{item.total_akses}</span>
-                      <span className="text-[9px] text-[#5d6c7b] truncate max-w-full">{item.month_label.split(" ")[0]}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
+          {stats ? (
+            <>
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-hairline-soft py-4 xl:grid-cols-4">
+                {[
+                  { label: "Total arsip", value: stats.total_arsip },
+                  { label: "Nilai proyek", value: formatRupiah(Number(stats.total_nilai_proyek)) },
+                  { label: "Unggahan 30 hari", value: stats.file_terbaru },
+                  { label: "Arsip belum lengkap", value: stats.dokumen_belum_lengkap },
+                ].map(({ label, value }) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="text-sm text-steel">{label}</dt>
+                    <dd className="mt-0.5 text-xl font-semibold wrap-anywhere tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <details className="mt-3">
+                <summary className="min-h-10 cursor-pointer rounded-md py-2 text-sm font-medium text-cobalt-deep">
+                  Kunjungan portal · {(stats.total_kunjungan_tahunan ?? 0).toLocaleString("id-ID")} dalam 12 bulan
+                </summary>
+                {monthlyVisits.length > 0 ? (
+                  <ul className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-hairline-soft pt-3 text-sm sm:grid-cols-3 xl:grid-cols-4">
+                    {monthlyVisits.map((month) => (
+                      <li key={month.month_label} className="flex justify-between gap-2 text-steel">
+                        <span>{month.month_label}</span>
+                        <span className="font-semibold text-ink-deep tabular-nums">{month.total_akses.toLocaleString("id-ID")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="text-sm text-steel">Belum ada data kunjungan bulanan.</p>}
+              </details>
+            </>
+          ) : <p role="status" className="mt-3 text-sm text-steel">{statsLoading ? "Memuat ringkasan…" : "Ringkasan belum tersedia."}</p>}
+        </section>
       )}
 
-      {/* USER BIASA ONLY: Direct Section Header with RBAC Context (NO STATS/CHARTS) */}
-      {/* Main Data Table Section (Meta Design Language: Rounded 24px, White Canvas, Hairline Borders) */}
-      <div className="rounded-[24px] border border-[#dee3e9] bg-white shadow-[0_1px_3px_rgba(20,22,26,0.04)] overflow-hidden">
-        {/* Table Top Toolbar */}
-        <div className="border-b border-[#dee3e9] p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            {/* Header info */}
+      <section aria-labelledby="archive-list-title" className="dash-panel">
+        <div className="space-y-3 border-b border-hairline-soft p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-[#0a1317] flex items-center gap-2">
-                <FileCheck className="h-4 w-4 text-[#0064e0]" />
-                <span>{viewMode === "trash" ? "Kotak Sampah / Arsip Terhapus" : "Daftar Arsip & Dokumen Pekerjaan"}</span>
-                <span className="rounded-full bg-[#f1f4f7] px-2.5 py-0.5 text-xs font-bold text-[#5d6c7b] border border-[#dee3e9]">
-                  {totalCount} Pekerjaan
-                </span>
-              </h3>
-              {viewMode === "trash" && (
-                <p className="text-xs text-[#5d6c7b] mt-0.5">
-                  Arsip yang dihapus diamankan dengan soft delete dan dapat dipulihkan sewaktu-waktu oleh Super Admin.
-                </p>
-              )}
+              <h2 id="archive-list-title" className="text-lg font-semibold tracking-tight">
+                {viewMode === "trash" ? "Kotak Sampah" : "Daftar Arsip"}
+              </h2>
+              <p role="status" className="mt-0.5 text-sm text-steel">
+                {loading ? "Memuat daftar arsip…" : error ? "Daftar arsip gagal dimuat" : `${totalCount.toLocaleString("id-ID")} arsip`}
+              </p>
             </div>
-
-            {/* Action buttons */}
             <div className="flex flex-wrap items-center gap-2">
               {isSuperAdmin && (
-                <div className="flex rounded-full border border-[#dee3e9] bg-[#f1f4f7] p-0.5 text-xs font-semibold mr-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewMode("active");
-                      setCurrentPage(1);
-                    }}
-                    className={`rounded-full px-3 py-1 transition-all ${
-                      viewMode === "active"
-                        ? "bg-white text-[#0064e0] shadow-xs font-bold"
-                        : "text-[#5d6c7b] hover:text-[#0a1317]"
-                    }`}
-                  >
-                    📁 Arsip Aktif
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewMode("trash");
-                      setCurrentPage(1);
-                    }}
-                    className={`rounded-full px-3 py-1 transition-all ${
-                      viewMode === "trash"
-                        ? "bg-[#fee2e2] text-[#dc2626] shadow-xs font-bold"
-                        : "text-[#5d6c7b] hover:text-[#0a1317]"
-                    }`}
-                  >
-                    🗑️ Kotak Sampah
-                  </button>
+                <div role="group" aria-label="Tampilan arsip" className="flex rounded-lg bg-surface-soft p-0.5 text-sm">
+                  <button type="button" onClick={() => { setViewMode("active"); setCurrentPage(1); }} aria-pressed={viewMode === "active"} className="dash-view-option">Aktif</button>
+                  <button type="button" onClick={() => { setViewMode("trash"); setCurrentPage(1); }} aria-pressed={viewMode === "trash"} className="dash-view-option">Sampah</button>
                 </div>
               )}
-              {viewMode === "active" && canArchive(user, "create") && (
-                <Link
-                  href="/dashboard/tambah"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#0457cb] transition-colors"
-                >
-                  <PlusCircle className="h-4 w-4" />
-                  <span>Tambah Arsip</span>
-                </Link>
-              )}
-              {/* Dropdown ekspor: CSV atau Excel (.xlsx) */}
-              <div className="relative">
+              <div
+                className="relative"
+                onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setExportMenuOpen(false); }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && exportMenuOpen) {
+                    setExportMenuOpen(false);
+                    event.currentTarget.querySelector("button")?.focus();
+                  }
+                }}
+              >
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setExportMenuOpen((prev) => !prev);
-                  }}
+                  onClick={(event) => { event.stopPropagation(); setExportMenuOpen((open) => !open); }}
+                  aria-expanded={exportMenuOpen}
+                  aria-controls="dashboard-export-options"
                   disabled={isExporting}
-                  title="Ekspor seluruh data arsip sesuai filter ke format pilihan"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-3.5 py-2 text-xs font-bold text-[#0064e0] hover:bg-[#eff6ff] hover:border-[#0064e0] transition-colors disabled:opacity-50 cursor-pointer"
+                  className="dash-button"
                 >
-                  {isExporting ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Download className="h-3.5 w-3.5" />
-                  )}
-                  <span>Ekspor</span>
-                  <ChevronDown className="h-3 w-3" />
+                  {isExporting ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <Download aria-hidden="true" className="size-4" />}
+                  Ekspor
+                  <ChevronDown aria-hidden="true" className="size-3.5" />
                 </button>
-
-                {exportMenuOpen && !isExporting && (
-                  <div className="absolute right-0 z-30 mt-2 w-44 overflow-hidden rounded-xl border border-[#dee3e9] bg-white shadow-lg">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExportMenuOpen(false);
-                        handleExportCSV();
-                      }}
-                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs font-semibold text-[#0a1317] transition-colors hover:bg-[#f1f4f7]"
-                    >
-                      <Download className="h-3.5 w-3.5 text-[#5d6c7b]" />
-                      Ekspor CSV
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExportMenuOpen(false);
-                        handleExportXLSX();
-                      }}
-                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs font-semibold text-[#0a1317] transition-colors hover:bg-[#f1f4f7]"
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5 text-[#31a24c]" />
-                      Ekspor Excel (.xlsx)
-                    </button>
-                  </div>
-                )}
+                <div id="dashboard-export-options" hidden={!exportMenuOpen || isExporting} className="absolute right-0 z-20 mt-2 w-42 rounded-lg border border-hairline-soft bg-canvas p-1 shadow-lg">
+                  <button type="button" onClick={() => { setExportMenuOpen(false); handleExportCSV(); }} className="min-h-10 w-full rounded-md px-3 text-left text-sm hover:bg-surface-soft">Ekspor CSV</button>
+                  <button type="button" onClick={() => { setExportMenuOpen(false); handleExportXLSX(); }} className="min-h-10 w-full rounded-md px-3 text-left text-sm hover:bg-surface-soft">Ekspor Excel</button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                title="Reset Semua Filter"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-3.5 py-2 text-xs font-bold text-[#444950] hover:bg-[#f1f4f7] hover:text-[#0a1317] transition-colors"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Reset Filter</span>
-              </button>
             </div>
           </div>
 
-          {/* Filter Controls Bar (Search Pill & Pill Selects) */}
-          <div className="mt-4 grid grid-cols-1 gap-2.5 px-5 sm:grid-cols-2 lg:grid-cols-12">
-            {/* Search input (search-pill token from DESIGN.md) */}
-            <div className="relative lg:col-span-4">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8595a4]" />
+          {viewMode === "trash" && <p className="text-sm text-steel">Super Admin dapat memulihkan arsip dari daftar ini.</p>}
+
+          <div role="search" aria-label="Filter arsip" className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-[1.5fr_0.75fr_1fr_0.85fr]">
+            <div className="relative col-span-2 min-w-0 md:col-span-3 xl:col-span-1">
+              <Search aria-hidden="true" className="pointer-events-none absolute inset-s-3 top-1/2 size-4 -translate-y-1/2 text-steel" />
               <input
                 type="text"
                 aria-label="Cari arsip dashboard"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari kode, nama proyek, lokasi..."
-                className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] pl-10 pr-8 py-2 text-xs text-[#0a1317] placeholder:text-steel focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Cari nama, kode, atau lokasi"
+                className="dash-field ps-9 pe-11"
               />
               {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Hapus kata kunci"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8595a4] hover:text-[#0a1317]"
-                >
-                  <X className="h-3.5 w-3.5" />
+                <button type="button" aria-label="Hapus kata kunci" onClick={() => setSearchQuery("")} className="absolute inset-y-0 inset-e-0 grid w-10 place-items-center rounded-md text-steel hover:text-ink-deep">
+                  <X aria-hidden="true" className="size-4" />
                 </button>
               )}
             </div>
-
-            {/* Filter Tahun */}
-            <div className="lg:col-span-2">
-              <select
-                value={selectedTahun}
-                onChange={(e) => {
-                  setSelectedTahun(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] px-4 py-2 text-xs font-medium text-[#1c1e21] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
-              >
-                <option value="">Semua Tahun Anggaran</option>
-                {TAHUN_ANGGARAN_OPTIONS.map((yr) => (
-                  <option key={yr} value={yr}>
-                    Tahun {yr} {yr === "2026" ? "(Tahun Berjalan)" : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Filter Bidang / Divisi */}
-            <div className="lg:col-span-4">
-              <select
-                value={selectedDivision}
-                onChange={(e) => {
-                  setSelectedDivision(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] px-4 py-2 text-xs font-medium text-[#1c1e21] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
-              >
-                <option value="">Semua Bidang / UPT / Unit</option>
-                {DPUPKP_DIVISIONS.map((div) => (
-                  <option key={div.id} value={div.id.toString()}>
-                    [{div.code}] {div.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Filter Status Dokumen */}
-            <div className="lg:col-span-2">
-              <select
-                value={selectedStatus}
-                onChange={(e) => {
-                  setSelectedStatus(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] px-4 py-2 text-xs font-medium text-[#1c1e21] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
-              >
-                <option value="">Semua Status</option>
-                <option value="lengkap">Lengkap (6/6 File)</option>
-                <option value="belum">Belum Lengkap (&lt; 6 File)</option>
-              </select>
-            </div>
+            <select aria-label="Filter tahun anggaran" value={selectedTahun} onChange={(event) => { setSelectedTahun(event.target.value); setCurrentPage(1); }} className="dash-field">
+              <option value="">Semua tahun</option>
+              {TAHUN_ANGGARAN_OPTIONS.map((year) => <option key={year} value={year}>{year}</option>)}
+            </select>
+            <select aria-label="Filter bidang atau UPT" value={selectedDivision} onChange={(event) => { setSelectedDivision(event.target.value); setCurrentPage(1); }} className="dash-field">
+              <option value="">Semua bidang</option>
+              {DPUPKP_DIVISIONS.map((division) => <option key={division.id} value={division.id}>[{division.code}] {division.name}</option>)}
+            </select>
+            <select aria-label="Filter status berkas" value={selectedStatus} onChange={(event) => { setSelectedStatus(event.target.value); setCurrentPage(1); }} className="dash-field col-span-2 md:col-span-1">
+              <option value="">Semua status</option>
+              <option value="lengkap">Lengkap (6 berkas)</option>
+              <option value="belum">Belum lengkap</option>
+            </select>
           </div>
 
-          {/* Sort Controls */}
-          <div className="mx-5 mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-[#f8fafc] px-4 py-2.5">
-            <span className="text-xs font-bold text-[#5d6c7b] uppercase tracking-wider">
-              Urutkan:
-            </span>
+          <div className="flex flex-wrap items-center gap-2 border-t border-hairline-soft pt-3 text-sm text-steel">
+            <label htmlFor="archive-sort" className="sr-only">Urutkan arsip</label>
             <select
+              id="archive-sort"
               value={sortBy}
-              onChange={(e) => {
-                setSortBy(e.target.value as "recent" | "tahun" | "nilai" | "status");
-                setCurrentPage(1);
-              }}
-              className="rounded-full border border-[#dee3e9] bg-[#f1f4f7] px-4 py-2 text-xs font-medium text-[#1c1e21] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+              onChange={(event) => { setSortBy(event.target.value as typeof sortBy); setCurrentPage(1); }}
+              className="dash-field w-auto"
             >
-              <option value="recent">Terbaru Ditambahkan</option>
-              <option value="tahun">Tahun Anggaran</option>
-              <option value="nilai">Nilai Proyek</option>
-              <option value="status">Status Berkas</option>
+              <option value="recent">Waktu tambah</option>
+              <option value="tahun">Tahun anggaran</option>
+              <option value="nilai">Nilai proyek</option>
+              <option value="status">Status berkas</option>
             </select>
             <button
               type="button"
-              onClick={() => {
-                setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
-                setCurrentPage(1);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-4 py-2 text-xs font-bold text-[#444950] transition-colors hover:bg-[#f1f4f7]"
-              title={sortDir === "asc" ? "Ascending" : "Descending"}
+              onClick={() => { setSortDir((previous) => previous === "asc" ? "desc" : "asc"); setCurrentPage(1); }}
+              className="dash-icon-button"
+              title={sortDir === "asc" ? "Urutan naik" : "Urutan turun"}
+              aria-label={sortDir === "asc" ? "Urutan naik, balik urutan" : "Urutan turun, balik urutan"}
             >
-              {sortDir === "asc" ? (
-                <>
-                  <ArrowUp className="h-3.5 w-3.5" />
-                  <span>Naik</span>
-                </>
-              ) : (
-                <>
-                  <ArrowDown className="h-3.5 w-3.5" />
-                  <span>Turun</span>
-                </>
-              )}
+              {sortDir === "asc" ? <ArrowUp aria-hidden="true" className="size-4" /> : <ArrowDown aria-hidden="true" className="size-4" />}
             </button>
+            {(searchQuery || selectedTahun || selectedDivision || selectedStatus) && (
+              <button type="button" onClick={handleResetFilters} className="min-h-10 rounded-md px-2 font-medium text-cobalt-deep hover:bg-surface-soft">Reset filter</button>
+            )}
           </div>
         </div>
 
-        {/* Table Content */}
-        <div className="table-container relative mt-4 min-h-[350px] overflow-x-auto" tabIndex={0} role="region" aria-label="Daftar arsip dashboard">
-            <table className="w-full min-w-[1100px] border-collapse text-left text-xs">
-              <caption className="sr-only">Daftar arsip proyek</caption>
-              <thead>
-                <tr className="border-b border-[#dee3e9] bg-[#f8fafc] text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
-                  <th scope="col" className="w-12 px-3 py-3.5 text-center whitespace-nowrap">
-                    No
-                  </th>
-                  <th scope="col" className="px-3.5 py-3.5 whitespace-nowrap">
-                    Kode Arsip
-                  </th>
-                  <th scope="col" className="min-w-[220px] px-3.5 py-3.5">
-                    Nama Proyek
-                  </th>
-                  <th scope="col" className="min-w-[170px] px-3.5 py-3.5">
-                    Bidang
-                  </th>
-                  <th scope="col" aria-sort={ariaSort("tahun")} className="w-16 text-center whitespace-nowrap">
-                    {sortButton("Tahun", "tahun")}
-                  </th>
-                  <th scope="col" className="min-w-[180px] px-3.5 py-3.5">
-                    Lokasi
-                  </th>
-                  <th scope="col" aria-sort={ariaSort("nilai")} className="text-right whitespace-nowrap">
-                    {sortButton("Nilai Proyek", "nilai")}
-                  </th>
-                  <th scope="col" aria-sort={ariaSort("status")} className="text-center whitespace-nowrap">
-                    {sortButton("Status Berkas", "status")}
-                  </th>
-                  <th scope="col" className="w-32 min-w-[120px] px-3.5 py-3.5 text-center whitespace-nowrap">
-                    Aksi
-                  </th>
-                </tr>
-              </thead>
-              <tbody aria-busy={loading} className="divide-y divide-[#dee3e9] text-[#1c1e21]">
-                {!loading && !error && projects.map((project, idx) => {
-                  const complete = isDocumentComplete(project);
-                  const docsCount = countDocuments(project);
-                  const rowNumber = (currentPage - 1) * pageSize + idx + 1;
-                  const canEdit = canUserEdit(project);
+        <div className="dash-table-scroll" tabIndex={0} role="region" aria-labelledby="archive-list-title">
+          <table className="dash-table table-fixed">
+            <caption className="sr-only">Daftar arsip proyek</caption>
+            <thead>
+              <tr>
+                <th scope="col" className="px-3 sm:px-4">Pekerjaan</th>
+                <th scope="col" className="hidden w-[18%] px-2 md:table-cell">Bidang / UPT</th>
+                <th scope="col" aria-sort={ariaSort("tahun")} className="hidden w-18 text-center md:table-cell">
+                  {sortButton("Tahun", "tahun")}
+                </th>
+                <th scope="col" aria-sort={ariaSort("nilai")} className="hidden w-[17%] text-right xl:table-cell">
+                  {sortButton("Nilai Proyek", "nilai")}
+                </th>
+                <th scope="col" aria-sort={ariaSort("status")} className="hidden w-30 text-center sm:table-cell">
+                  {sortButton("Status Berkas", "status")}
+                </th>
+                <th scope="col" className="w-24 px-2 text-center sm:w-36">Aksi</th>
+              </tr>
+            </thead>
+            <tbody aria-busy={loading}>
+              {!loading && !error && projects.map((project) => {
+                const complete = isDocumentComplete(project);
+                const docsCount = countDocuments(project);
+                const canEdit = canUserEdit(project);
+                const fileLabel = complete ? "Lengkap" : `${docsCount.filled}/6 berkas`;
+                const fileTone = complete ? "text-emerald-800" : "text-amber-800";
 
-                  return (
-                    <tr
-                      key={project.id}
-                      onClick={() => setDetailProject(project)}
-                      className="cursor-pointer transition-colors hover:bg-[#f8fafc] group"
-                    >
-                      {/* No */}
-                      <td className="px-3 py-3.5 text-center text-[#8595a4] font-medium">
-                        {rowNumber}
-                      </td>
-
-                      {/* Kode Arsip */}
-                      <td className="px-3.5 py-3.5 whitespace-nowrap">
-                        <span className="font-mono text-[11px] font-bold text-[#0a1317] bg-[#f1f4f7] px-2.5 py-1 rounded-full border border-[#dee3e9]">
-                          {project.kode_arsip}
-                        </span>
-                      </td>
-
-                      {/* Nama Proyek & Program */}
-                      <td className="px-3.5 py-3.5">
-                        <p className="font-bold text-[#0a1317] group-hover:text-[#0064e0] transition-colors line-clamp-2">
-                          {project.nama_proyek}
-                        </p>
-                        {project.sub_kegiatan && (
-                          <p className="mt-0.5 text-[11px] text-[#5d6c7b] line-clamp-1">
-                            {project.sub_kegiatan}
-                          </p>
-                        )}
-                      </td>
-
-                      {/* Bidang */}
-                      <td className="px-3.5 py-3.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="rounded-full bg-[#f1f4f7] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0a1317] border border-[#dee3e9] shrink-0">
-                            {project.division_code || "—"}
-                          </span>
-                          <span
-                            className="truncate text-[11px] text-[#5d6c7b] max-w-[140px]"
-                            title={project.division_name}
+                return (
+                  <tr key={project.id}>
+                    <th scope="row" className="px-3 py-3 text-left font-normal sm:px-4">
+                      <button type="button" onClick={() => setDetailProject(project)} aria-haspopup="dialog" className="block rounded-sm text-left font-semibold wrap-anywhere text-cobalt-deep hover:underline hover:underline-offset-4">
+                        {project.nama_proyek}
+                      </button>
+                      <p className="mt-1 text-xs leading-relaxed wrap-anywhere text-steel">
+                        <span className="font-mono">{project.kode_arsip}</span>
+                        <span className="md:hidden"> · {project.tahun}{project.division_code ? ` · ${project.division_code}` : ""}</span>
+                      </p>
+                      {project.lokasi && <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-steel">{project.lokasi}</p>}
+                      <p className={`mt-1 text-xs font-medium sm:hidden ${fileTone}`}>{fileLabel}</p>
+                    </th>
+                    <td className="hidden px-2 py-3 wrap-anywhere text-charcoal md:table-cell">
+                      {project.division_name || "Bidang DPUPKP"}
+                    </td>
+                    <td className="hidden px-2 py-3 text-center text-charcoal tabular-nums md:table-cell">{project.tahun}</td>
+                    <td className="hidden px-3 py-3 text-right font-medium wrap-anywhere tabular-nums xl:table-cell">{formatRupiah(Number(project.nilai_proyek))}</td>
+                    <td className="hidden px-2 py-3 text-center sm:table-cell">
+                      <span className={`rounded-md px-2 py-1 text-xs font-medium ${complete ? "bg-emerald-50" : "bg-amber-50"} ${fileTone}`}>
+                        {fileLabel}
+                      </span>
+                      {!canArchive(user, "download", project) && <p className="mt-1 text-xs text-steel">Akses terbatas</p>}
+                    </td>
+                    <td className="px-2 py-3">
+                      <div className="flex flex-wrap justify-center gap-1">
+                        {viewMode === "trash" ? (
+                          <button
+                            type="button"
+                            onClick={() => { setNotification(null); setProjectToRestore(project); }}
+                            className="dash-button px-2 text-xs text-emerald-800"
                           >
-                            {project.division_name || "Bidang DPUPKP"}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Tahun */}
-                      <td className="px-3 py-3.5 text-center font-bold text-[#0a1317]">
-                        {project.tahun}
-                      </td>
-
-                      {/* Lokasi */}
-                      <td className="px-3.5 py-3.5">
-                        <div className="flex items-start gap-1 text-[11px] text-[#5d6c7b]">
-                          <MapPin className="h-3.5 w-3.5 text-[#8595a4] shrink-0 mt-0.5" />
-                          <span
-                            className="line-clamp-2 max-w-[180px]"
-                            title={project.lokasi}
-                          >
-                            {project.lokasi}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Nilai Proyek */}
-                      <td className="px-3.5 py-3.5 text-right whitespace-nowrap">
-                        <span className="font-mono font-bold text-[#0a1317]">
-                          {formatRupiah(project.nilai_proyek)}
-                        </span>
-                      </td>
-
-                      {/* Status (Pill Badges from DESIGN.md) */}
-                      <td className="px-3.5 py-3.5 text-center whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold border ${
-                            complete
-                              ? "bg-[#eefbf0] text-[#1c7832] border-[#bbf2c4]"
-                              : "bg-[#fffbeb] text-[#a16207] border-[#fef08a]"
-                          }`}
-                        >
-                          {complete ? (
-                            <CheckCircle2 className="h-3 w-3" />
-                          ) : (
-                            <AlertTriangle className="h-3 w-3" />
-                          )}
-                          <span>
-                            {complete ? "Lengkap" : `Belum (${docsCount.filled}/6)`}
-                          </span>
-                        </span>
-                        {!canEdit && (
-                          <span
-                            className="inline-flex items-center gap-1 text-[10px] text-[#8595a4] font-medium mt-1 block"
-                            title="Berkas fisik terkunci untuk bidang lain"
-                          >
-                            <Lock className="h-2.5 w-2.5" />
-                            <span>Berkas Terkunci</span>
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Aksi (Circular Icon Buttons from DESIGN.md) */}
-                      <td
-                        className="w-32 min-w-[120px] px-3.5 py-3.5 text-center whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="flex items-center justify-center gap-1.5 shrink-0">
-                          {viewMode === "trash" ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setNotification(null);
-                                setProjectToRestore(project);
-                              }}
-                              className="flex items-center gap-1.5 rounded-full border border-[#bbf2c4] bg-[#eefbf0] px-3 py-1 text-xs font-bold text-[#1c7832] hover:bg-[#dcfce7] transition-colors shadow-xs"
-                              title="Pulihkan Arsip Proyek"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              <span>Pulihkan</span>
-                            </button>
-                          ) : (
-                            <>
-                          {/* Lihat Detail — shortcut ke halaman detail proyek */}
-                          <Link
-                            href={`/dashboard/${project.id}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-full border border-[#dee3e9] text-[#444950] hover:bg-[#f1f4f7] hover:text-[#0a1317] hover:border-[#ced0d4] transition-colors"
-                            title="Lihat Detail Proyek"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                          </Link>
-
-                          {/* Edit - RBAC conditional */}
-                          {canEdit ? (
-                            <Link
-                              href={`/dashboard/${project.id}/edit`}
-                              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#dee3e9] text-[#0064e0] hover:bg-[#eff6ff] hover:border-[#bfdbfe] transition-colors"
-                              title="Ubah Data Proyek"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
+                            Pulihkan
+                          </button>
+                        ) : (
+                          <>
+                            <Link href={`/dashboard/${project.id}`} className="dash-icon-button min-h-9 w-9" title="Lihat Detail Proyek" aria-label="Lihat Detail Proyek">
+                              <Eye aria-hidden="true" className="size-4" />
                             </Link>
-                          ) : (
-                            <span
-                              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#dee3e9] text-[#ced0d4] cursor-not-allowed opacity-40"
-                              title="Hanya pemilik bidang atau Super Admin yang dapat mengedit"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </span>
-                          )}
-
-                          {/* Hapus - Super Admin only */}
-                          {isSuperAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setNotification(null);
-                                setProjectToDelete(project);
-                              }}
-                              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#fca5a5] bg-[#fff0f2] text-[#e41e3f] hover:bg-[#fee2e2] hover:border-[#f87171] transition-colors shadow-xs"
-                              title="Hapus Data (Khusus Super Admin)"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                            {canEdit && (
+                              <Link href={`/dashboard/${project.id}/edit`} className="dash-icon-button min-h-9 w-9" title="Ubah Data Proyek" aria-label="Ubah Data Proyek">
+                                <Pencil aria-hidden="true" className="size-4" />
+                              </Link>
+                            )}
+                            {isSuperAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => { setNotification(null); setProjectToDelete(project); }}
+                                className="dash-icon-button min-h-9 w-9 text-red-800 hover:bg-red-50"
+                                title="Hapus Data (Khusus Super Admin)"
+                                aria-label="Hapus Data (Khusus Super Admin)"
+                              >
+                                <Trash2 aria-hidden="true" className="size-4" />
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
           {loading ? (
             <div role="status" className="sticky left-0 flex h-64 flex-col items-center justify-center gap-3">
               <Loader2 className="h-6 w-6 animate-spin text-cobalt" />
@@ -1086,19 +684,19 @@ function DashboardPageContent() {
           ) : error ? (
             <div className="sticky left-0 flex h-64 flex-col items-center justify-center gap-2 p-6 text-center">
               <p role="alert" className="max-w-md text-xs text-steel">{error}</p>
-              <button type="button" onClick={refreshProjects} className="btn-pill-primary">Coba Lagi</button>
+              <button type="button" onClick={refreshProjects} className="dash-button">Coba lagi</button>
             </div>
           ) : projects.length === 0 && (
             <div className="sticky left-0 flex h-64 flex-col items-center justify-center gap-3 p-6 text-center">
               <FolderArchive className="h-10 w-10 text-hairline" />
               <p role="status" className="text-sm font-bold text-ink-deep">Tidak ada data arsip ditemukan</p>
-              <button type="button" onClick={handleResetFilters} className="btn-pill-ghost">Atur Ulang Filter</button>
+              <button type="button" onClick={handleResetFilters} className="dash-button">Reset filter</button>
             </div>
           )}
         </div>
 
         {/* Pagination Bar */}
-        <div className="flex flex-col items-center justify-between gap-3 border-t border-[#dee3e9] px-6 py-3.5 sm:flex-row bg-[#f8fafc]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline-soft bg-background px-3 py-3 sm:px-4">
           <div className="flex items-center gap-1.5 text-xs text-[#5d6c7b]">
             <span>Menampilkan</span>
             <span className="font-bold text-[#0a1317]">
@@ -1123,7 +721,7 @@ function DashboardPageContent() {
                   setPageSize(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="rounded-full border border-[#dee3e9] bg-white px-3 py-1 text-xs font-semibold text-[#1c1e21] focus:outline-none"
+                className="dash-field w-auto"
               >
                 <option value={10}>10</option>
                 <option value={25}>25</option>
@@ -1137,7 +735,7 @@ function DashboardPageContent() {
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
                 disabled={currentPage <= 1 || loading}
-                className="rounded-full border border-[#dee3e9] bg-white p-1.5 text-[#444950] hover:bg-[#f1f4f7] disabled:cursor-not-allowed disabled:opacity-30"
+                className="dash-icon-button"
                 aria-label="Halaman Sebelumnya"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -1151,7 +749,7 @@ function DashboardPageContent() {
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
                 disabled={currentPage >= totalPages || loading}
-                className="rounded-full border border-[#dee3e9] bg-white p-1.5 text-[#444950] hover:bg-[#f1f4f7] disabled:cursor-not-allowed disabled:opacity-30"
+                className="dash-icon-button"
                 aria-label="Halaman Selanjutnya"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -1159,7 +757,7 @@ function DashboardPageContent() {
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* MODAL 1: Detail Proyek & Kelengkapan Berkas (Meta Design Language: Rounded 28px, Clean Minimalist) */}
       {detailProject && (

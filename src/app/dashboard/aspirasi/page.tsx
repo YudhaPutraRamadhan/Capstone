@@ -11,7 +11,6 @@ import {
   Trash2,
   ArrowLeft,
   RotateCcw,
-  Eye,
   AlertCircle,
   Loader2,
   Inbox,
@@ -128,7 +127,7 @@ export default function KotakAspirasiPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Kotak Aspirasi & Feedback Warga"
+        title="Kotak Aspirasi"
         icon={MessageSquare}
         breadcrumb="Kotak Aspirasi"
         description="Daftar kritik, saran, dan laporan kondisi fisik infrastruktur yang dikirim masyarakat melalui Landing Page."
@@ -200,7 +199,7 @@ export default function KotakAspirasiPage() {
       </div>
 
       {/* Table Container */}
-      <div className="rounded-[20px] border border-[#dee3e9] bg-[#ffffff] shadow-2xs overflow-hidden">
+      <div className="dash-panel overflow-hidden">
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-[#0064e0]" />
@@ -215,78 +214,40 @@ export default function KotakAspirasiPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#dee3e9] bg-[#f8fafc] text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
+          <div className="dash-table-scroll rounded-lg" tabIndex={0} role="region" aria-label="Daftar aspirasi warga">
+            <table className="dash-table table-fixed">
+              <caption className="sr-only">Daftar aspirasi warga</caption>
+              <thead>
                 <tr>
-                  <th className="px-4 py-3 text-center w-12">No</th>
-                  <th className="px-4 py-3">Pengirim & Waktu</th>
-                  <th className="px-4 py-3">Topik Sektor</th>
-                  <th className="px-4 py-3">Ringkasan Pesan</th>
-                  <th className="px-4 py-3 text-center">Status</th>
-                  <th className="px-4 py-3 text-center w-36">Aksi</th>
+                  <th scope="col" className="px-3 sm:px-4">Pesan</th>
+                  <th scope="col" className="hidden w-[23%] px-3 md:table-cell">Pengirim</th>
+                  <th scope="col" className="hidden w-32 px-3 sm:table-cell">Status</th>
+                  <th scope="col" className="w-16 px-2 text-center">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#dee3e9]">
-                {feedbacks.map((item, idx) => {
+              <tbody>
+                {feedbacks.map((item) => {
+                  const statusLabel = item.status === "baru" ? "Baru" : item.status === "dibaca" ? "Dibaca" : "Ditindaklanjuti";
+                  const statusTone = item.status === "baru" ? "text-cobalt-deep" : item.status === "dibaca" ? "text-steel" : "text-emerald-800";
                   return (
-                    <tr
-                      key={item.id}
-                      onClick={() => setSelectedFeedback(item)}
-                      className="cursor-pointer hover:bg-[#f8fafc] transition-colors"
-                    >
-                      <td className="px-4 py-3 text-center text-[#8595a4] font-medium">
-                        {idx + 1}
+                    <tr key={item.id}>
+                      <th scope="row" className="px-3 py-3 text-left font-normal sm:px-4">
+                        <button type="button" onClick={() => setSelectedFeedback(item)} className="block rounded-sm text-left font-semibold wrap-anywhere text-cobalt-deep hover:underline hover:underline-offset-4">
+                          <span className="line-clamp-2">{item.pesan}</span>
+                        </button>
+                        <p className="mt-1 text-xs wrap-anywhere text-steel">{item.kategori} · {formatTanggal(item.created_at)}</p>
+                        <p className="mt-1 text-xs wrap-anywhere text-charcoal md:hidden">{item.nama_pengirim}{item.kontak_pengirim ? ` · ${item.kontak_pengirim}` : ""}</p>
+                        <p className={`mt-1 text-xs font-semibold sm:hidden ${statusTone}`}>{statusLabel}</p>
+                      </th>
+                      <td className="hidden px-3 py-3 wrap-anywhere text-charcoal md:table-cell">
+                        <p className="font-medium">{item.nama_pengirim}</p>
+                        {item.kontak_pengirim && <p className="mt-0.5 text-xs text-steel">{item.kontak_pengirim}</p>}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <p className="font-bold text-[#0a1317]">{item.nama_pengirim}</p>
-                        <p className="text-[11px] text-[#5d6c7b]">{formatTanggal(item.created_at)}</p>
-                        {item.kontak_pengirim && (
-                          <p className="text-[10px] text-[#0064e0] font-mono mt-0.5">{item.kontak_pengirim}</p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <span className="rounded-full bg-[#f1f4f7] px-2.5 py-1 text-[10px] font-bold text-[#0a1317] border border-[#dee3e9]">
-                          {item.kategori}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="line-clamp-2 max-w-md text-[#1c1e21] leading-relaxed">
-                          {item.pesan}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 text-center whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold border ${
-                            item.status === "baru"
-                              ? "bg-[#fff0f2] text-[#e41e3f] border-[#fca5a5]"
-                              : item.status === "dibaca"
-                              ? "bg-[#fffbeb] text-[#a16207] border-[#fef08a]"
-                              : "bg-[#eefbf0] text-[#1c7832] border-[#bbf2c4]"
-                          }`}
-                        >
-                          {item.status === "baru" ? "Baru" : item.status === "dibaca" ? "Dibaca" : "Ditindaklanjuti"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedFeedback(item)}
-                            className="flex h-7 w-7 items-center justify-center rounded-full border border-[#dee3e9] text-[#0064e0] hover:bg-[#eff6ff] transition-colors"
-                            title="Buka Pesan Penuh"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(item.id)}
-                            className="flex h-7 w-7 items-center justify-center rounded-full border border-[#dee3e9] text-[#e41e3f] hover:bg-[#fff0f2] transition-colors"
-                            title="Hapus Pesan"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                      <td className={`hidden px-3 py-3 text-sm font-medium sm:table-cell ${statusTone}`}>{statusLabel}</td>
+                      <td className="px-2 py-3 text-center">
+                        <button type="button" onClick={() => handleDelete(item.id)} className="dash-icon-button min-h-9 w-9 text-red-800 hover:bg-red-50" title="Hapus Pesan" aria-label="Hapus Pesan">
+                          <Trash2 aria-hidden="true" className="size-4" />
+                        </button>
                       </td>
                     </tr>
                   );
