@@ -1,6 +1,8 @@
 import { checkMutationOrigin } from "@/lib/csrf";
+import { readJsonBody } from "@/lib/json-body";
 import { NextResponse } from "next/server";
-import { queryOne, execute } from "@/lib/db";
+import { withTransaction } from "@/lib/db";
+import { writeActorActivity } from "@/lib/audit";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 
 interface RouteContext {
@@ -25,23 +27,31 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "ID tidak valid" }, { status: 400 });
     }
 
-    const body = await request.json();
+    const json = await readJsonBody(request);
+    if (!json.ok) return json.response;
+    const { body } = json;
     const { status } = body;
 
     if (!["baru", "dibaca", "ditindaklanjuti"].includes(status)) {
       return NextResponse.json({ error: "Status tidak valid" }, { status: 400 });
     }
 
-    await execute(
-      `
-      UPDATE feedbacks 
-      SET status = $1, reviewed_by = $2, reviewed_at = NOW() 
-      WHERE id = $3
-      `,
-      [status, user.id, feedbackId]
-    );
-
-    const updated = await queryOne("SELECT * FROM feedbacks WHERE id = $1", [feedbackId]);
+    const updated = await withTransaction(async (client) => {
+      const { rows: [feedback] } = await client.query(
+        `UPDATE feedbacks SET status = $1, reviewed_by = $2, reviewed_at = NOW()
+          WHERE id = $3 RETURNING *`,
+        [status, user.id, feedbackId],
+      );
+      if (!feedback) return null;
+      await writeActorActivity(client, user, {
+        action: "UPDATE_FEEDBACK", entityType: "FEEDBACK", entityId: feedbackId,
+        description: `Menetapkan status aspirasi menjadi ${status}.`,
+      });
+      return feedback;
+    });
+    if (!updated) {
+      return NextResponse.json({ error: "Aspirasi tidak ditemukan" }, { status: 404 });
+    }
 
     return NextResponse.json({
       message: "Status aspirasi berhasil diperbarui",
@@ -74,7 +84,15 @@ export async function DELETE(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "ID tidak valid" }, { status: 400 });
     }
 
-    await execute("DELETE FROM feedbacks WHERE id = $1", [feedbackId]);
+    await withTransaction(async (client) => {
+      const result = await client.query("DELETE FROM feedbacks WHERE id = $1", [feedbackId]);
+      if (result.rowCount) {
+        await writeActorActivity(client, user, {
+          action: "DELETE_FEEDBACK", entityType: "FEEDBACK", entityId: feedbackId,
+          description: "Menghapus aspirasi.",
+        });
+      }
+    });
 
     return NextResponse.json({ message: "Aspirasi berhasil dihapus" });
   } catch (error) {

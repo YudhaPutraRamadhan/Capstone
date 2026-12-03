@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { requireSessionSecret } from "@/lib/sessionSecret.cjs";
 
 export const SESSION_COOKIE_NAME = "dpupkp_session";
@@ -11,6 +11,12 @@ export interface SessionState {
 
 interface SessionPayload extends SessionState {
   exp: number;
+  nonce: string;
+}
+
+export interface VerifiedSession extends SessionState {
+  tokenHash: string;
+  expiresAt: number;
 }
 
 export function sessionTtlSeconds(session: SessionState): number {
@@ -27,12 +33,13 @@ export function signSession(session: SessionState): string {
     password_version: session.password_version,
     must_change_password: session.must_change_password,
     exp: Date.now() + sessionTtlSeconds(session) * 1000,
+    nonce: randomUUID(),
   };
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${encoded}.${sign(encoded).toString("base64url")}`;
 }
 
-export function verifySessionToken(token: string | undefined): SessionState | null {
+export function verifySessionToken(token: string | undefined): VerifiedSession | null {
   if (!token) return null;
 
   const [encoded, signature, extra] = token.split(".");
@@ -62,5 +69,7 @@ export function verifySessionToken(token: string | undefined): SessionState | nu
     id: payload.id,
     password_version: payload.password_version,
     must_change_password: payload.must_change_password,
+    tokenHash: createHash("sha256").update(token).digest("hex"),
+    expiresAt: payload.exp,
   };
 }

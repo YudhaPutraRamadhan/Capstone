@@ -2,7 +2,7 @@ import { checkMutationOrigin } from "@/lib/csrf";
 import busboy from "busboy";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, rename, stat, unlink } from "node:fs/promises";
+import { mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -14,6 +14,7 @@ import { ALLOWED_FILE_EXTENSIONS, getAllowedExtensionsForDocType } from "@/lib/u
 import { matchesUploadFormat, scanUpload } from "@/lib/upload-validation";
 import { ArchiveAccessError, requireArchiveAccess } from "@/lib/archive-access";
 import { issueUploadReceipt } from "@/lib/upload-receipt";
+import { discardPartialUpload, finishUpload, reserveUpload, UPLOAD_TIMEOUT_MS } from "@/lib/pending-uploads";
 
 export const runtime = "nodejs";
 const MULTIPART_OVERHEAD = 64 * 1024;
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
   const csrfError = checkMutationOrigin(request);
   if (csrfError) return csrfError;
   const directory = getUploadDirectory();
+  let reservation: { id: string; stagingPath: string } | undefined;
   let temporaryPath: string | undefined;
   let writeFinished: Promise<void> | undefined;
   let diskError: unknown;
@@ -42,15 +44,22 @@ export async function POST(request: Request) {
     }
 
     const maxBytes = getMaxUploadBytes();
-    const maxRequestBytes = maxBytes + MULTIPART_OVERHEAD;
+    const maximumBody = maxBytes + MULTIPART_OVERHEAD;
     const limitError = new UploadLimitError(`Ukuran berkas melebihi batas maksimum ${maxBytes} byte.`);
-    if (Number(request.headers.get("content-length")) > maxRequestBytes) throw limitError;
+    const rawLength = request.headers.get("content-length");
+    const declaredLength = rawLength === null ? maximumBody : Number(rawLength);
+    if (declaredLength > maximumBody) throw limitError;
+    if (!Number.isSafeInteger(declaredLength) || declaredLength <= 0) {
+      return NextResponse.json({ error: "Panjang badan unggahan tidak valid." }, { status: 400 });
+    }
+    const reservedBytes = Math.min(maxBytes, declaredLength);
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(UPLOAD_TIMEOUT_MS)]);
 
     let parser: ReturnType<typeof busboy>;
     try {
       parser = busboy({
         headers: { "content-type": contentType },
-        limits: { files: 1, fields: 1, fieldSize: 64, fileSize: maxBytes + 1, parts: 3 },
+        limits: { files: 1, fields: 1, fieldSize: 64, fileSize: reservedBytes + 1, parts: 3 },
       });
     } catch {
       return NextResponse.json({ error: "Format multipart tidak valid." }, { status: 400 });
@@ -59,6 +68,8 @@ export async function POST(request: Request) {
     await mkdir(directory, { recursive: true });
     const id = randomUUID();
     const stagingPath = path.join(directory, `.upload-${id}.part`);
+    await reserveUpload(id, user.id, reservedBytes);
+    reservation = { id, stagingPath };
     let docType: string | null = null;
     let originalName = "";
     let extension = "";
@@ -85,7 +96,7 @@ export async function POST(request: Request) {
         return;
       }
       temporaryPath = stagingPath;
-      writeFinished = pipeline(file, createWriteStream(stagingPath, { flags: "wx", mode: 0o600 }))
+      writeFinished = pipeline(file, createWriteStream(stagingPath, { flags: "wx", mode: 0o600 }), { signal })
         .catch((error: unknown) => {
           diskError = error;
           parser.destroy(error instanceof Error ? error : new Error("Gagal menulis berkas"));
@@ -96,7 +107,7 @@ export async function POST(request: Request) {
     const bodyLimit = new Transform({
       transform(chunk: Buffer, _encoding, callback) {
         received += chunk.length;
-        if (received > maxRequestBytes) callback(limitError);
+        if (received > declaredLength) callback(limitError);
         else callback(null, chunk);
       },
     });
@@ -105,11 +116,11 @@ export async function POST(request: Request) {
         Readable.fromWeb(request.body as ReadableStream<Uint8Array>),
         bodyLimit,
         parser,
-        { signal: request.signal }
+        { signal }
       );
     } catch (error) {
       if (error instanceof UploadLimitError || tooLarge) throw limitError;
-      if (diskError && (diskError as NodeJS.ErrnoException).code && !request.signal.aborted) throw diskError;
+      if (diskError && (diskError as NodeJS.ErrnoException).code && !signal.aborted) throw diskError;
       return NextResponse.json({ error: "Unggahan tidak lengkap atau format multipart rusak." }, { status: 400 });
     }
     await writeFinished;
@@ -130,11 +141,11 @@ export async function POST(request: Request) {
     if (size === 0) {
       return NextResponse.json({ error: "Ukuran file tidak boleh kosong (0 byte)." }, { status: 400 });
     }
-    if (size > maxBytes) throw limitError;
+    if (size > reservedBytes) throw limitError;
     if (!(await matchesUploadFormat(temporaryPath, extension))) {
       return NextResponse.json({ error: "Isi berkas tidak cocok dengan format yang dipilih." }, { status: 415 });
     }
-    const scanned = await scanUpload(temporaryPath, request.signal);
+    const scanned = await scanUpload(temporaryPath, signal);
     if (scanned === "infected") {
       return NextResponse.json({ error: "Berkas ditolak oleh pemindai keamanan." }, { status: 422 });
     }
@@ -143,9 +154,10 @@ export async function POST(request: Request) {
     }
     const safeBase = originalName.slice(0, -extension.length).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 100);
     const filename = `${id}_${safeBase || "dokumen"}${extension}`;
-    const uploadReceipt = issueUploadReceipt(user, filename);
-    await rename(temporaryPath, path.join(directory, filename));
-    temporaryPath = undefined;
+    signal.throwIfAborted();
+    const expiresAt = await finishUpload(id, filename, temporaryPath, directory, size);
+    reservation = undefined;
+    const uploadReceipt = issueUploadReceipt(user, filename, expiresAt);
 
     const filePath = `/docs/${filename}`;
     return NextResponse.json({
@@ -167,9 +179,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Terjadi kesalahan pada server saat mengunggah file" }, { status: 500 });
   } finally {
     await writeFinished;
-    if (temporaryPath) {
-      await unlink(/* turbopackIgnore: true */ temporaryPath).catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== "ENOENT") console.error("Gagal membersihkan unggahan parsial:", error);
+    if (reservation) {
+      await discardPartialUpload(reservation.id, reservation.stagingPath).catch((error: unknown) => {
+        console.error("Gagal membersihkan unggahan parsial:", error);
       });
     }
   }

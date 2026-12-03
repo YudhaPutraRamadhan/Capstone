@@ -384,15 +384,15 @@ export function validateNilaiProyek(val: number | string): { valid: boolean; mes
 }
 
 /**
- * Escape string/number untuk kolom CSV standar RFC 4180
+ * Kutip kolom CSV dan simpan teks berawalan formula sebagai teks di spreadsheet.
  */
 export function escapeCsvField(val: unknown): string {
-  if (val === null || val === undefined) return '""';
-  const str = String(val);
-  if (str.includes('"') || str.includes(",") || str.includes("\n") || str.includes("\r")) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return `"${str}"`;
+  const text = String(val ?? "");
+  const firstValue = text.normalize("NFKC").replace(/^[\s\p{Cf}\p{Cc}]+/u, "");
+  const unsafe = typeof val !== "number" && typeof val !== "bigint" &&
+    (/^[\p{Z}\p{Cf}]*\p{Cc}/u.test(text) || (/^[=+@-]/.test(firstValue) && firstValue !== "-"));
+  // A tab inside the quoted field prevents Excel from treating the value as a formula.
+  return `"${unsafe ? "\t" : ""}${text.replace(/"/g, '""')}"`;
 }
 
 

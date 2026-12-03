@@ -1,4 +1,5 @@
 import { checkMutationOrigin } from "@/lib/csrf";
+import { readJsonBody } from "@/lib/json-body";
 import { NextResponse } from "next/server";
 import { queryOne, execute } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
@@ -45,7 +46,9 @@ export async function PUT(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Bidang/UPT tidak ditemukan" }, { status: 404 });
     }
 
-    const body = await request.json();
+    const json = await readJsonBody(request);
+    if (!json.ok) return json.response;
+    const { body } = json;
     const division_name =
       body.division_name !== undefined
         ? String(body.division_name).trim()

@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { Client } from "pg";
 import ExcelJS from "exceljs";
-import { apiFetch, cookieFrom, loginFixture, postJson } from "./test-auth-helpers.mjs";
+import { apiFetch, archiveAttachmentPayload, cookieFrom, loginFixture, postJson } from "./test-auth-helpers.mjs";
 
 // Never run role/state fixtures against the office's or Supabase's database.
 const database = new URL(process.env.MIGRATION_DATABASE_URL);
@@ -56,9 +56,9 @@ const code = () => "A" + randomBytes(4).toString("hex").toUpperCase();
 const projectBody = (division = 1) => ({ kode_arsip: code(), tahun: 2026, division_id: division,
   program: "Program Pembangunan", kegiatan: "Pemeliharaan Jalan", lokasi: "Yogyakarta",
   nilai_proyek: 15000000, nama_proyek: "Pemeliharaan Jalan Kota" });
-async function create(division = 1, file, cookie = admin) {
+async function create(division = 1, files = {}, cookie = admin) {
   const data = await mutation(cookie, "/api/projects", "POST", { ...projectBody(division),
-    ...(file ? { file_spk: file.filePath, uploadReceipts: { file_spk: file.uploadReceipt } } : {}),
+    ...archiveAttachmentPayload(files),
   }, 201);
   ids.add(data.project.id);
   return data.project;
@@ -81,9 +81,9 @@ async function exportText(cookie, path, format) {
 try {
   const external = await register();
   const file = await upload(admin);
-  const own = await create(1, file);
+  const own = await create(1, { file_spk: file, file_spmk: await upload(admin), file_ba: await upload(admin) });
   const otherFile = await upload(staffB);
-  const other = await create(2, otherFile, staffB);
+  const other = await create(2, { file_spk: otherFile, file_spmk: await upload(staffB), file_ba: await upload(staffB) }, staffB);
 
   // Independent acceptance matrix. Do not import expected answers from the policy under test.
   const matrix = [
@@ -158,7 +158,7 @@ try {
     const body = await response.text();
     equal(body.includes(basename(file.filePath)), false, "Public document status excludes filename");
     assert.deepEqual(JSON.parse(body), { documents: {
-      file_spk: "found", file_spmk: "unrecorded", file_ba: "unrecorded",
+      file_spk: "found", file_spmk: "found", file_ba: "found",
       file_spektek: "unrecorded", file_rab: "unrecorded", file_asb_drawing: "unrecorded",
     } });
   }
@@ -198,8 +198,8 @@ try {
 
   // Read every shared-file association: an inaccessible first row must not hide an accessible later one.
   const sharedFile = await upload(admin);
-  await create(2, sharedFile);
-  const sharedOwn = await create(1, sharedFile);
+  await create(2, { file_spk: sharedFile });
+  const sharedOwn = await create(1, { file_spk: sharedFile });
   equal((await request(staffA, sharedFile.filePath)).status, 200, "Shared file checks all bindings");
   await mutation(admin, `/api/projects/${sharedOwn.id}`, "DELETE", {}, 200);
   equal((await request(staffA, sharedFile.filePath)).status, 403, "Trash association cannot grant file access");

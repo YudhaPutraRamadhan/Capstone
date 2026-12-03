@@ -2,7 +2,7 @@ import type { Instrumentation } from "next";
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    (await import("./lib/structured-log.cjs")).installConsoleLogger();
+    (await import("./lib/node-instrumentation")).registerNode();
   }
 }
 

@@ -1,11 +1,14 @@
 import { checkMutationOrigin } from "@/lib/csrf";
 import { NextResponse } from "next/server";
-import { clearSessionCookie } from "@/lib/auth";
+import { clearSessionCookie, readSessionCookie, revokeSession } from "@/lib/auth";
 
 export async function POST(request: Request) {
   const csrfError = checkMutationOrigin(request);
   if (csrfError) return csrfError;
   try {
+    const session = await readSessionCookie();
+    if (session) await revokeSession(session);
+
     const response = NextResponse.json({
       message: "Logout berhasil",
     });

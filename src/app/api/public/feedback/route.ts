@@ -1,4 +1,5 @@
 import { checkMutationOrigin } from "@/lib/csrf";
+import { readJsonBody } from "@/lib/json-body";
 import { NextResponse } from "next/server";
 import { queryOne } from "@/lib/db";
 import { validatePersonName, validateContact, validateProjectText } from "@/lib/utils";
@@ -42,7 +43,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const json = await readJsonBody(request);
+    if (!json.ok) return json.response;
+    const { body } = json;
     const { nama_pengirim, kontak_pengirim, kategori, pesan } = body;
 
     const rawPesan = typeof pesan === "string" ? pesan.trim().slice(0, 3000) : "";

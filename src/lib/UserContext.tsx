@@ -2,14 +2,12 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import type { SessionUser } from "@/types";
-import { useRouter } from "next/navigation";
 
 interface UserContextType {
   user: SessionUser | null;
   loading: boolean;
   refreshUser: () => Promise<void>;
   setUser: (user: SessionUser | null) => void;
-  logout: () => Promise<void>;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
@@ -28,7 +26,6 @@ export function UserProvider({
     setPreviousInitialUser(initialUser);
     setUser(initialUser);
   }
-  const router = useRouter();
 
   const refreshUser = useCallback(async () => {
     try {
@@ -61,22 +58,8 @@ export function UserProvider({
     }
   }, [initialUser, refreshUser]);
 
-  const logout = useCallback(async () => {
-    try {
-      await fetch("/api/auth/logout", {
-        method: "POST",
-      });
-    } catch (err) {
-      console.error("Gagal melakukan logout:", err);
-    } finally {
-      setUser(null);
-      router.push("/login");
-      router.refresh();
-    }
-  }, [router]);
-
   return (
-    <UserContext.Provider value={{ user, loading, refreshUser, setUser, logout }}>
+    <UserContext.Provider value={{ user, loading, refreshUser, setUser }}>
       {children}
     </UserContext.Provider>
   );

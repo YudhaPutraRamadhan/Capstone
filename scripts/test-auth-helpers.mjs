@@ -15,6 +15,14 @@ export function postJson(base, path, payload, cookie, method = "POST") {
   return apiFetch(`${base}${path}`, { method, headers, body: JSON.stringify(payload) });
 }
 
+export function archiveAttachmentPayload(files) {
+  const entries = Object.entries(files);
+  return {
+    ...Object.fromEntries(entries.map(([field, file]) => [field, file.filePath])),
+    uploadReceipts: Object.fromEntries(entries.map(([field, file]) => [field, file.uploadReceipt])),
+  };
+}
+
 /** Fixture clients read the revision they intend to mutate. Concurrency tests retain their own snapshots. */
 export async function archiveVersion(base, id, cookie) {
   const response = await apiFetch(`${base}/api/projects/${id}`, { headers: { Cookie: cookie }, cache: "no-store" });

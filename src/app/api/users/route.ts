@@ -1,6 +1,8 @@
 import { checkMutationOrigin } from "@/lib/csrf";
+import { readJsonBody } from "@/lib/json-body";
 import { NextResponse } from "next/server";
-import { queryOne } from "@/lib/db";
+import { queryOne, withTransaction } from "@/lib/db";
+import { writeActorActivity } from "@/lib/audit";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 import { hashPassword, newPasswordError } from "@/lib/password";
 import { validatePersonName, validateUsername } from "@/lib/utils";
@@ -59,7 +61,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const json = await readJsonBody(request);
+    if (!json.ok) return json.response;
+    const { body } = json;
     const { name, username, password, role_id, division_id, identity_type } = body;
 
     const nameCheck = validatePersonName("Nama lengkap", name, 3, true);
@@ -164,16 +168,19 @@ export async function POST(request: Request) {
     // Kata sandi disimpan sebagai hash bcrypt.
     const hashedPassword = await hashPassword(password.trim());
 
-    const insertResult = await queryOne<{ id: number }>(
-      `
-      INSERT INTO users (name, username, password, identity_type, role_id, division_id, must_change_password)
-      VALUES ($1, $2, $3, $4, $5, $6, TRUE)
-      RETURNING id
-      `,
-      [name.trim(), username.trim(), hashedPassword, identityType, roleIdNum, finalDivisionId]
-    );
-
-    const newUser = await getUserPublicById(insertResult!.id);
+    const newUser = await withTransaction(async (client) => {
+      const { rows: [created] } = await client.query<{ id: number }>(
+        `INSERT INTO users (name, username, password, identity_type, role_id, division_id, must_change_password)
+         VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+         RETURNING id`,
+        [name.trim(), username.trim(), hashedPassword, identityType, roleIdNum, finalDivisionId],
+      );
+      await writeActorActivity(client, currentUser, {
+        action: "CREATE_USER", entityType: "USER", entityId: created.id,
+        description: `Membuat akun pengguna. Peran ${roleIdNum}, bidang ${finalDivisionId ?? "-"}.`,
+      });
+      return getUserPublicById(created.id, client);
+    });
 
     return NextResponse.json(
       {
@@ -215,7 +222,9 @@ export async function PUT(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const json = await readJsonBody(request);
+    if (!json.ok) return json.response;
+    const { body } = json;
     const targetId = parseInt(body.id, 10);
     if (isNaN(targetId)) {
       return NextResponse.json(

@@ -1,4 +1,5 @@
 import { checkMutationOrigin } from "@/lib/csrf";
+import { readJsonBody } from "@/lib/json-body";
 import { NextResponse } from "next/server";
 import { queryOne } from "@/lib/db";
 import { createSessionCookie } from "@/lib/auth";
@@ -24,7 +25,9 @@ export async function POST(request: Request) {
   const csrfError = checkMutationOrigin(request);
   if (csrfError) return csrfError;
   try {
-    const body = await request.json();
+    const json = await readJsonBody(request);
+    if (!json.ok) return json.response;
+    const { body } = json;
     const { username, password } = body;
 
     if (typeof username !== "string" || !username.trim() || typeof password !== "string" || !password) {

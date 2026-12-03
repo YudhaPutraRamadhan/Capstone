@@ -35,6 +35,7 @@ export default function DashboardShell({ children, user }: { children: React.Rea
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
   const isSuperAdmin = isArchiveAdministrator(user);
 
   useEffect(() => {
@@ -56,13 +57,16 @@ export default function DashboardShell({ children, user }: { children: React.Rea
   async function handleLogout() {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
+    setLogoutError(false);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch (error) {
-      console.error("Gagal logout:", error);
-    } finally {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) throw new Error("Logout gagal");
       router.replace("/login");
       router.refresh();
+    } catch {
+      setIsLoggingOut(false);
+      setMobileMenuOpen(false);
+      setLogoutError(true);
     }
   }
 
@@ -177,6 +181,11 @@ export default function DashboardShell({ children, user }: { children: React.Rea
             </p>
           </header>
           <main id="dashboard-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[94rem] flex-1 px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
+            {logoutError && (
+              <p role="alert" className="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+                Sesi belum berhasil diakhiri. Silakan coba keluar lagi.
+              </p>
+            )}
             {children}
           </main>
         </div>

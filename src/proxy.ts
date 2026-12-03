@@ -54,10 +54,6 @@ export function proxy(request: NextRequest) {
     return withCsp(NextResponse.redirect(redirectUrl));
   }
 
-  if (session?.must_change_password && pathname !== "/ganti-password" && !PUBLIC_EXACT.has(pathname)) {
-    return withCsp(NextResponse.redirect(new URL("/ganti-password", request.url)));
-  }
-
   return withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
 }
 

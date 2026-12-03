@@ -1,9 +1,16 @@
-import { resolve } from "node:path";
+import { lstat } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { MAX_ARCHIVE_UPLOAD_BYTES } from "@/lib/utils";
 
 export function getUploadDirectory(): string {
   // Uploads are runtime data and must not be traced into the deployment.
   return resolve(/* turbopackIgnore: true */ process.env.UPLOAD_DIR?.trim() || "data/uploads");
+}
+
+/** The caller supplies a validated filename. Only count nonempty regular files. */
+export async function hasStoredUpload(directory: string, filename: string): Promise<boolean> {
+  const stats = await lstat(/* turbopackIgnore: true */ join(directory, filename)).catch(() => null);
+  return Boolean(stats?.isFile() && stats.size > 0);
 }
 
 export function getMaxUploadBytes(): number {

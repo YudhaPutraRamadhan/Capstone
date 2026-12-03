@@ -12,7 +12,10 @@ const tables = [
   "roles", "divisions", "users", "project_data", "feedbacks",
   "site_access_logs", "guest_books", "activity_logs",
 ];
-const optionalTables = ["schema_migrations", "archive_file_cleanup", "auth_rate_limits", "audit_archive_receipts"];
+const optionalTables = [
+  "schema_migrations", "archive_file_cleanup", "auth_rate_limits", "audit_archive_receipts", "auth_session_revocations",
+];
+const generatedUploadName = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}_[a-z0-9_-]{1,100}\.(pdf|docx|xlsx|dwg)$/i;
 const auditName = /^audit-\d{13}-[a-f0-9-]{36}$/;
 const dumpName = "database.dump";
 const uploadsName = "uploads";
@@ -77,19 +80,33 @@ export async function backup({ retention = false } = {}) {
     const snapshot = await session.query("SELECT pg_export_snapshot()");
     const createdAt = new Date().toISOString();
     const countTables = managed ? [...tables, "schema_migrations", "archive_file_cleanup"] : tables;
-    for (const name of ["auth_rate_limits", "audit_archive_receipts"]) {
+    for (const name of ["auth_rate_limits", "audit_archive_receipts", "auth_session_revocations"]) {
       if (managed && await session.query(`SELECT to_regclass('public.${name}') IS NOT NULL`) === "t") countTables.push(name);
     }
     const rowCounts = JSON.parse(await session.query(countsSql(countTables)));
     const retired = managed
       ? new Set(JSON.parse(await session.query("SELECT coalesce(json_agg(lower(filename)), '[]'::json) FROM public.archive_file_cleanup WHERE retired_at IS NOT NULL")))
       : new Set();
+    const transientTables = [];
+    for (const name of ["archive_pending_uploads", "guest_visit_windows"]) {
+      if (managed && await session.query(`SELECT to_regclass('public.${name}') IS NOT NULL`) === "t") {
+        transientTables.push(name);
+      }
+    }
+    const hasPending = transientTables.includes("archive_pending_uploads");
+    const linkedNames = hasPending ? new Set(JSON.parse(await session.query(`
+      SELECT coalesce(json_agg(DISTINCT lower(f.name)), '[]'::json)
+        FROM project_data p CROSS JOIN LATERAL archive_attachment_names(p) AS f(name)
+    `))) : new Set();
     // Cleanup may finish unlinking previously retired files after its transaction.
-    const files = (await listUploads(uploads, true)).filter((name) => !retired.has(name.toLowerCase()));
+    const files = (await listUploads(uploads, true)).filter((name) => {
+      const key = name.toLowerCase();
+      return !retired.has(key) && (!hasPending || !generatedUploadName.test(name) || linkedNames.has(key));
+    });
     const staging = await mkdtemp(join(destination, ".partial-"));
     const dump = join(staging, dumpName);
     const selection = managed
-      ? ["--schema=public"]
+      ? ["--schema=public", ...transientTables.map((name) => `--exclude-table-data=public.${name}`)]
       : tables.flatMap((table) => ["--table", `public.${table}`]);
     pg("pg_dump", [
       "--format=custom", "--strict-names", "--lock-wait-timeout=5min", "--snapshot", snapshot, "--file", dump,

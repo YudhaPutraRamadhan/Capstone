@@ -1,4 +1,4 @@
-import { getPgPool } from "@/lib/db";
+import { withTransaction } from "@/lib/db";
 import type { PoolClient } from "pg";
 import { canArchive, isArchiveAdministrator, isArchiveStaff, type ArchiveAction, type ArchiveActor, type ArchiveTarget } from "./archive-authorization";
 
@@ -17,14 +17,9 @@ export function requireArchiveAccess(actor: ArchiveActor, action: ArchiveAction,
 
 /** Shares the existing attachment/backup lock; authorization and writes see one stable archive state. */
 export async function withArchiveWrite<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await getPgPool().connect();
-  try {
-    await client.query("BEGIN");
+  return withTransaction(async (client) => {
     await client.query("SET LOCAL lock_timeout = '5min'");
     await client.query("SELECT pg_advisory_xact_lock(478240, 2)");
-    const result = await work(client);
-    await client.query("COMMIT");
-    return result;
-  } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
-  finally { client.release(); }
+    return work(client);
+  });
 }
