@@ -24,13 +24,13 @@ export default function PanduanPenggunaPage() {
       />
 
       {/* Overview Card (Meta ink-deep promo card) */}
-      <div className="bg-[#0a1317] text-white rounded-[28px] p-6 sm:p-8 shadow-sm">
+      <div className="dash-panel p-4 sm:p-6">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
-            <h2 className="text-xl sm:text-2xl font-extrabold leading-snug tracking-tight">
-              Sentralisasi Arsip Kontrak & Teknis DPUPKP Kota Yogyakarta
+            <h2 className="text-lg font-semibold tracking-tight text-ink-deep">
+              Arsip kontrak dan dokumen teknis
             </h2>
-            <p className="text-[#dee3e9] text-xs leading-relaxed">
+            <p className="text-sm leading-relaxed text-steel">
               Sistem ini dirancang untuk mempermudah penatausahaan, penelusuran riwayat berkas, serta pengamanan arsip proyek fisik dan sarana prasarana kota secara transparan antar-bidang dan unit pelaksana teknis.
             </p>
           </div>
@@ -38,14 +38,14 @@ export default function PanduanPenggunaPage() {
       </div>
 
       {/* Section 1: Peran & Hak Akses (RBAC) */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+      <div className="dash-panel p-6 space-y-5">
         <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
           <div className="p-2 bg-purple-50 text-purple-700 rounded-lg">
             <Shield className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              1. Matriks Peran & Hak Akses (RBAC)
+              Matriks Peran & Hak Akses (RBAC)
             </h2>
             <p className="text-xs text-slate-500">
               Hak akses arsip aktif menurut peran dan bidang pemilik arsip
@@ -53,13 +53,13 @@ export default function PanduanPenggunaPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm border-collapse">
+        <div className="dash-table-scroll rounded-lg" tabIndex={0} role="region" aria-label="Matriks hak akses arsip">
+          <table className="dash-table min-w-[42rem]">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-                <th className="py-3 px-4">Peran</th>
+              <tr>
+                <th scope="col" className="py-3 px-4">Peran</th>
                 {["Lihat", "Edit", "Unduh berkas", "Ekspor metadata", "Hapus", "Restore"].map((label) => (
-                  <th key={label} className="py-3 px-4 text-center">{label}</th>
+                  <th scope="col" key={label} className="py-3 px-4 text-center">{label}</th>
                 ))}
               </tr>
             </thead>
@@ -72,7 +72,7 @@ export default function PanduanPenggunaPage() {
                 ["superAdmin", "Super Admin"],
               ] as const).map(([role, label]) => (
                 <tr key={role}>
-                  <th className="py-3 px-4 font-medium">{label}</th>
+                  <th scope="row" className="py-3 px-4 font-medium">{label}</th>
                   {(["view", "edit", "download", "export", "delete", "restore"] as const).map((action) => (
                     <td key={action} className="py-3 px-4 text-center">
                       {ARCHIVE_ACCESS_MATRIX[role][action]
@@ -98,14 +98,14 @@ export default function PanduanPenggunaPage() {
       </div>
 
       {/* Section 2: Standar 6 Berkas Dokumen Proyek */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+      <div className="dash-panel p-6 space-y-5">
         <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
           <div className="p-2 bg-blue-50 text-blue-700 rounded-lg">
             <FileCheck className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              2. 6 Jenis Dokumen Arsip Pekerjaan
+              6 Jenis Dokumen Arsip Pekerjaan
             </h2>
             <p className="text-xs text-slate-500">
               Setiap arsip pekerjaan di DPUPKP mencakup 6 dokumen wajib untuk memenuhi status &quot;Lengkap&quot;
@@ -189,7 +189,7 @@ export default function PanduanPenggunaPage() {
       </div>
 
       {/* Section 3: Langkah Operasional */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+      <div className="dash-panel p-6 space-y-5">
         <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
           <div className="p-2 bg-emerald-50 text-emerald-700 rounded-lg">
             <FileText className="w-5 h-5" />
@@ -260,7 +260,7 @@ export default function PanduanPenggunaPage() {
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 text-xs">
-          <div className="bg-white p-3.5 rounded-lg border border-slate-200 space-y-1">
+          <div className="dash-panel p-3.5 space-y-1">
             <div className="flex items-center gap-1.5 font-semibold text-slate-800">
               <Building className="w-4 h-4 text-blue-600" />
               <span>Unit Pengelola</span>
@@ -270,7 +270,7 @@ export default function PanduanPenggunaPage() {
             </p>
           </div>
 
-          <div className="bg-white p-3.5 rounded-lg border border-slate-200 space-y-1">
+          <div className="dash-panel p-3.5 space-y-1">
             <div className="flex items-center gap-1.5 font-semibold text-slate-800">
               <MapPin className="w-4 h-4 text-blue-600" />
               <span>Alamat Kantor</span>
@@ -280,7 +280,7 @@ export default function PanduanPenggunaPage() {
             </p>
           </div>
 
-          <div className="bg-white p-3.5 rounded-lg border border-slate-200 space-y-1">
+          <div className="dash-panel p-3.5 space-y-1">
             <div className="flex items-center gap-1.5 font-semibold text-slate-800">
               <Mail className="w-4 h-4 text-blue-600" />
               <span>Kontak Resmi</span>

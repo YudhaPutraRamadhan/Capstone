@@ -256,7 +256,7 @@ try {
     await evaluate("delete navigator.clipboard.writeText; delete window.__copiedCatalogText");
     await press("Escape", "Escape", 27);
     await until("document.activeElement === document.querySelector('th[scope=row] button')");
-    await call("Emulation.clearDeviceMetricsOverride");
+    await call("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     await call("Network.setCookie", { name: "dpupkp_session", value: archiveCookie.slice("dpupkp_session=".length), url: base, httpOnly: true, sameSite: "Lax" });
     await call("Page.navigate", { url: `${base}/dashboard/bidang` });
     await until("!!document.querySelector('#division-code') && document.body.innerText.includes('UPT Pengelolaan Air Limbah (PAL)')");
@@ -272,6 +272,7 @@ try {
     await until("document.querySelector('table tbody tr button') !== null");
     assert.equal(await evaluate("performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname === '/api/auth/me')"), false);
     await evaluate("[...document.querySelectorAll('th button')].find(button => button.textContent.trim() === 'Tahun').focus()");
+    assert.equal(await evaluate("document.activeElement.textContent.trim()"), "Tahun");
     await press("Enter", "Enter", 13);
     await until("document.activeElement.parentElement.getAttribute('aria-sort') === 'descending'");
     await until("document.querySelector('table tbody[aria-busy=false] tr button') !== null");

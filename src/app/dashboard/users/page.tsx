@@ -11,7 +11,6 @@ import {
   Users,
   UserPlus,
   Edit2,
-  Shield,
   Key,
   X,
   Check,
@@ -33,7 +32,6 @@ interface UserItem {
   role_name?: string;
   division_id: number | null;
   division_name?: string | null;
-  division_code?: string | null;
 }
 
 /**
@@ -492,10 +490,10 @@ export default function UsersManagementPage() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
       <PageHeader
-        title="Manajemen Pengguna Sistem"
+        title="Kelola Pengguna"
         icon={Users}
         breadcrumb="Manajemen Pengguna"
-        description="Kelola daftar akun petugas, peran wewenang (RBAC), penempatan bidang dinas, dan kata sandi akun DPUPKP."
+        description="Kelola akun, hak akses, dan penempatan bidang petugas DPUPKP."
         actions={
           <button
             type="button"
@@ -503,7 +501,7 @@ export default function UsersManagementPage() {
               setModalError(null);
               setIsAddModalOpen(true);
             }}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0064e0] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0457cb]"
+            className="dash-primary"
           >
             <UserPlus className="h-4 w-4" />
             <span>Tambah Pengguna</span>
@@ -536,15 +534,16 @@ export default function UsersManagementPage() {
       )}
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+      <div className="dash-panel flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
         <div className="relative w-full sm:w-96">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari berdasarkan nama, username, bidang..."
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+            aria-label="Cari pengguna"
+            placeholder="Cari nama, username, atau bidang"
+            className="dash-field ps-10"
           />
         </div>
 
@@ -563,7 +562,7 @@ export default function UsersManagementPage() {
       </div>
 
       {/* Users Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="dash-panel overflow-hidden">
         {loading ? (
           <div className="flex flex-col items-center justify-center p-12 space-y-3">
             <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
@@ -575,102 +574,46 @@ export default function UsersManagementPage() {
             <p className="text-sm font-medium">Tidak ada data pengguna yang cocok.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
+          <div className="dash-table-scroll rounded-xl">
+            <table className="dash-table table-fixed">
+              <caption className="sr-only">Daftar akun dan penempatan pengguna</caption>
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-xs uppercase tracking-wider">
-                  <th className="py-3.5 px-4 w-12 text-center">No</th>
-                  <th className="py-3.5 px-4">Nama Lengkap</th>
-                  <th className="py-3.5 px-4">Username</th>
-                  <th className="py-3.5 px-4">Hak Akses (Role)</th>
-                  <th className="py-3.5 px-4">Penempatan Bidang / Divisi</th>
-                  <th className="py-3.5 px-4 text-center w-28">Aksi</th>
+                <tr>
+                  <th scope="col" className="px-3 sm:px-4">Akun</th>
+                  <th scope="col" className="hidden w-[19%] px-2 sm:table-cell">Hak Akses</th>
+                  <th scope="col" className="w-[36%] px-2 sm:w-[29%]">Penempatan Bidang / Divisi</th>
+                  <th scope="col" className="w-20 px-1 text-center sm:w-28">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredUsers.map((u, idx) => {
-                  const isSA = u.role_id === 1;
+              <tbody>
+                {filteredUsers.map((item) => {
+                  const isAdminAccount = item.role_id === 1;
+                  const role = item.role_name || (isAdminAccount ? "Super Admin" : "User Biasa");
                   return (
-                    <tr
-                      key={u.id}
-                      className="hover:bg-slate-50/70 transition-colors"
-                    >
-                      <td className="py-3.5 px-4 text-center text-xs text-slate-400 font-mono">
-                        {idx + 1}
+                    <tr key={item.id}>
+                      <th scope="row" className="px-3 py-3 text-left sm:px-4">
+                        <span className="block font-semibold wrap-anywhere">{item.name}</span>
+                        <span className="mt-0.5 block font-mono text-xs font-normal wrap-anywhere text-steel">{item.username}</span>
+                        <span className="mt-1 block text-xs font-medium text-steel sm:hidden">{role}</span>
+                      </th>
+                      <td className="hidden px-2 py-3 text-charcoal sm:table-cell">{role}</td>
+                      <td className="px-2 py-3 wrap-anywhere text-charcoal">
+                        {isAdminAccount ? "Semua bidang" : item.division_name || <span className="text-amber-800">Belum ditentukan</span>}
                       </td>
-
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900">{u.name}</div>
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <span className="font-mono text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
-                          {u.username}
-                        </span>
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                            isSA
-                              ? "bg-purple-50 text-purple-700 border border-purple-200"
-                              : "bg-blue-50 text-blue-700 border border-blue-200"
-                          }`}
-                        >
-                          <Shield className="w-3 h-3" />
-                          {u.role_name || (isSA ? "Super Admin" : "User Biasa")}
-                        </span>
-                      </td>
-
-                      <td className="py-3.5 px-4 text-slate-700">
-                        {isSA ? (
-                          <span className="text-xs text-slate-400 italic">
-                            Semua Bidang (Akses Penuh)
-                          </span>
-                        ) : u.division_name ? (
-                          <div className="flex items-center gap-2">
-                            <span>{u.division_name}</span>
-                            {u.division_code && (
-                              <span className="text-[11px] font-mono font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
-                                {u.division_code}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-amber-600 font-medium">
-                            Belum ditentukan
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit(u)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 rounded-lg text-xs font-semibold transition"
-                            title="Ubah data atau reset password"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                            <span>Ubah</span>
+                      <td className="px-1 py-3">
+                        <div className="flex flex-wrap justify-center gap-1">
+                          <button type="button" onClick={() => handleOpenEdit(item)} aria-label={`Ubah akun ${item.name}`} title="Ubah data atau reset kata sandi" className="dash-icon-button min-h-8 w-8 sm:min-h-9 sm:w-9">
+                            <Edit2 aria-hidden="true" className="size-4" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              setSelectedUser(u);
-                              setModalError(null);
-                              setIsDeleteModalOpen(true);
-                            }}
-                            disabled={u.id === user.id}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 rounded-lg text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-slate-100 disabled:hover:text-slate-700"
-                            title={
-                              u.id === user.id
-                                ? "Akun Anda sendiri tidak dapat dihapus"
-                                : "Hapus akun pengguna"
-                            }
+                            onClick={() => { setSelectedUser(item); setModalError(null); setIsDeleteModalOpen(true); }}
+                            disabled={item.id === user.id}
+                            aria-label={`Hapus akun ${item.name}`}
+                            title={item.id === user.id ? "Akun sendiri tidak dapat dihapus" : "Hapus akun pengguna"}
+                            className="dash-icon-button min-h-8 w-8 text-red-800 hover:bg-red-50 sm:min-h-9 sm:w-9"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Hapus</span>
+                            <Trash2 aria-hidden="true" className="size-4" />
                           </button>
                         </div>
                       </td>
@@ -720,7 +663,7 @@ export default function UsersManagementPage() {
                   value={addForm.name}
                   onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
                   placeholder="Contoh: Ir. Bambang Nugroho, M.T."
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="dash-field"
                 />
               </div>
 
@@ -769,7 +712,7 @@ export default function UsersManagementPage() {
                     placeholder={
                       addForm.identity_type === "NIK" ? "16 digit NIK" : "18 digit NIP (maks.)"
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="dash-field"
                   />
                 </div>
 
@@ -786,7 +729,7 @@ export default function UsersManagementPage() {
                     value={addForm.password}
                     onChange={(e) => setAddForm({ ...addForm, password: e.target.value })}
                     placeholder={`Minimal ${MIN_PASSWORD_LENGTH} karakter`}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="dash-field"
                   />
                 </div>
               </div>
@@ -801,7 +744,7 @@ export default function UsersManagementPage() {
                     onChange={(e) =>
                       setAddForm({ ...addForm, role_id: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="dash-field"
                   >
                     <option value={2}>User Biasa (Staf Bidang)</option>
                     <option value={1}>Super Admin (Pengelola Penuh)</option>
@@ -816,7 +759,7 @@ export default function UsersManagementPage() {
                     disabled={addForm.role_id === 1}
                     value={addForm.division_id}
                     onChange={(e) => setAddForm({ ...addForm, division_id: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
+                    className="dash-field"
                   >
                     <option value="">-- Pilih Bidang / UPT --</option>
                     {divisions.map((div) => (
@@ -895,7 +838,7 @@ export default function UsersManagementPage() {
                   required
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="dash-field"
                 />
               </div>
 
@@ -940,7 +883,7 @@ export default function UsersManagementPage() {
                   required
                   value={editForm.username}
                   onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="dash-field"
                 />
               </div>
 
@@ -957,7 +900,7 @@ export default function UsersManagementPage() {
                     value={editForm.password}
                     onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
                     placeholder="Kosongkan jika tidak ingin mengubah sandi"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="dash-field"
                   />
                   <Key className="w-4 h-4 text-slate-400 absolute right-3 top-2.5 pointer-events-none" />
                 </div>
@@ -976,7 +919,7 @@ export default function UsersManagementPage() {
                     onChange={(e) =>
                       setEditForm({ ...editForm, role_id: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="dash-field"
                   >
                     <option value={2}>User Biasa (Staf Bidang)</option>
                     <option value={1}>Super Admin (Pengelola Penuh)</option>
@@ -993,7 +936,7 @@ export default function UsersManagementPage() {
                     onChange={(e) =>
                       setEditForm({ ...editForm, division_id: e.target.value })
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
+                    className="dash-field"
                   >
                     <option value="">-- Pilih Bidang / UPT --</option>
                     {divisions.map((div) => (

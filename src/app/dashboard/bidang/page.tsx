@@ -227,7 +227,7 @@ export default function DivisionsManagementPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       <PageHeader
-        title="Kelola Bidang / UPT"
+        title="Kelola Bidang/UPT"
         icon={Building2}
         breadcrumb="Kelola Bidang/UPT"
         description="Tambah, ubah, atau hapus nama bidang dan UPT sesuai struktur organisasi terbaru."
@@ -321,7 +321,7 @@ export default function DivisionsManagementPage() {
         <div className="lg:col-span-1">
           <form
             onSubmit={handleSubmit}
-            className="space-y-4 border border-slate-200 rounded-2xl p-5 bg-white shadow-sm"
+            className="dash-panel space-y-4 p-5"
           >
             <div>
               <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">
@@ -334,31 +334,31 @@ export default function DivisionsManagementPage() {
 
             {/* Nama Bidang / UPT */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label htmlFor="division-name" className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Nama Bidang / UPT <span className="text-red-500">*</span>
               </label>
-              <input
+              <input id="division-name"
                 type="text"
                 placeholder="Contoh: Bina Marga atau Sumber Daya Air"
                 value={divisionForm.division_name}
                 onChange={handleNameChange}
                 maxLength={100}
-                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="dash-field"
                 required
               />
             </div>
 
             {/* Tipe Dropdown */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label htmlFor="division-type" className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Tipe Organisasi <span className="text-red-500">*</span>
               </label>
-              <select
+              <select id="division-type"
                 value={divisionForm.type}
                 onChange={(e) =>
                   setDivisionForm((p) => ({ ...p, type: e.target.value }))
                 }
-                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer font-medium"
+                className="dash-field"
                 required
               >
                 {DIVISION_TYPES.map((t) => (
@@ -385,7 +385,7 @@ export default function DivisionsManagementPage() {
                 pattern={DIVISION_CODE_PATTERN}
                 maxLength={DIVISION_CODE_MAX_LENGTH}
                 aria-describedby="division-code-rules"
-                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm font-mono uppercase font-bold focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="dash-field font-mono uppercase"
                 required
               />
               <p id="division-code-rules" className="mt-1 text-xs text-slate-600">
@@ -397,7 +397,7 @@ export default function DivisionsManagementPage() {
               <button
                 type="submit"
                 disabled={divisionSubmitting}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition disabled:opacity-50 flex-1 shadow-sm"
+                className="dash-primary flex-1"
               >
                 {divisionSubmitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -427,14 +427,14 @@ export default function DivisionsManagementPage() {
         {/* Daftar Bidang / UPT */}
         <div className="lg:col-span-2 space-y-2.5">
           {loading ? (
-            <div className="flex items-center justify-center py-16 bg-white border border-slate-200 rounded-2xl">
+            <div className="dash-panel flex items-center justify-center py-16">
               <div className="flex items-center gap-2 text-sm text-slate-500">
                 <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
                 <span>Memuat daftar bidang & UPT...</span>
               </div>
             </div>
           ) : divisions.length === 0 ? (
-            <div className="text-center py-16 bg-white border border-slate-200 rounded-2xl text-slate-500">
+            <div className="dash-panel text-center py-16 text-slate-500">
               <Building2 className="w-10 h-10 mx-auto text-slate-300 mb-2" />
               <p className="text-sm font-medium">Belum ada bidang/UPT terdaftar.</p>
             </div>
@@ -442,7 +442,7 @@ export default function DivisionsManagementPage() {
             divisions.map((div) => (
               <div
                 key={div.id}
-                className="flex items-center justify-between p-4 border border-slate-200 rounded-xl bg-white shadow-xs hover:border-slate-300 transition-colors"
+                className="dash-panel flex items-center justify-between p-4 transition-colors"
               >
                 <div className="space-y-0.5">
                   <p className="text-sm font-bold text-slate-900">
@@ -462,7 +462,8 @@ export default function DivisionsManagementPage() {
                   <button
                     type="button"
                     onClick={() => openEdit(div)}
-                    className="p-2 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                    className="dash-icon-button min-h-9 w-9 text-cobalt-deep"
+                    aria-label={`Ubah ${div.division_name}`}
                     title="Ubah Bidang"
                   >
                     <Edit2 className="w-4 h-4" />
@@ -470,7 +471,8 @@ export default function DivisionsManagementPage() {
                   <button
                     type="button"
                     onClick={() => setDeleteConfirm({ open: true, division: div, deleting: false })}
-                    className="p-2 text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                    className="dash-icon-button min-h-9 w-9 text-red-800"
+                    aria-label={`Hapus ${div.division_name}`}
                     title="Hapus Bidang"
                   >
                     <Trash2 className="w-4 h-4" />

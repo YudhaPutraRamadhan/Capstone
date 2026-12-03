@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import PageHeader from "@/components/dashboard/PageHeader";
 import { useUser } from "@/lib/UserContext";
 import { canArchive, isArchiveAdministrator } from "@/lib/archive-authorization";
 import { ARCHIVE_VERSION_CONFLICT, ARCHIVE_CONFLICT_MESSAGE } from "@/lib/archive-version";
@@ -63,6 +64,8 @@ export default function EditProyekPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (errorMessage) errorRef.current?.focus(); }, [errorMessage]);
   const [uploadProgress, setUploadProgress] = useState<string>("");
   const [divisions, setDivisions] = useState<Division[]>([]);
   const [unauthorized, setUnauthorized] = useState(false);
@@ -560,37 +563,16 @@ export default function EditProyekPage() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      {/* Top Header & Breadcrumb */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <div className="flex items-center gap-2 text-sm text-slate-500 mb-1">
-            <Link
-              href={`/dashboard/${id}`}
-              className="hover:text-blue-600 transition flex items-center gap-1"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Detail Pekerjaan
-            </Link>
-            <span>/</span>
-            <span className="text-slate-800 font-medium">Ubah Data Arsip</span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <Edit3 className="w-7 h-7 text-blue-600" />
-            Ubah Arsip Pekerjaan
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Perbarui data teknis kegiatan, nilai kontrak, atau perbarui berkas dokumen arsip pekerjaan.
-          </p>
-        </div>
-
-        <Link
-          href={`/dashboard/${id}`}
-          className="inline-flex items-center gap-2 px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 transition shadow-sm w-fit"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Batal
-        </Link>
-      </div>
+      <PageHeader
+        title="Ubah Arsip Pekerjaan"
+        icon={Edit3}
+        description="Perbarui data pekerjaan atau lampiran arsip."
+        actions={
+          <Link href={`/dashboard/${id}`} className="dash-button">
+            <ArrowLeft aria-hidden="true" className="size-4" /> Detail arsip
+          </Link>
+        }
+      />
 
       {conflict && (
         <section role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-5 space-y-3">
@@ -606,48 +588,30 @@ export default function EditProyekPage() {
         </section>
       )}
 
-      {/* Error Alert (Popup) */}
       {errorMessage && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in"
-          onClick={() => setErrorMessage(null)}
-        >
-          <div
-            className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-red-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto">
-              <AlertCircle className="w-6 h-6" />
-            </div>
-            <div className="text-center space-y-2">
-              <h3 className="text-lg font-bold text-slate-900">Gagal Memperbarui</h3>
-              <p className="text-sm text-red-700">{errorMessage}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setErrorMessage(null)}
-              className="w-full inline-flex items-center justify-center rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 transition-colors"
-            >
-              Mengerti
-            </button>
-          </div>
+        <div role="alert" tabIndex={-1} ref={errorRef} className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+          <AlertCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+          <p className="min-w-0 flex-1 wrap-anywhere">{errorMessage}</p>
+          <button type="button" onClick={() => setErrorMessage(null)} aria-label="Tutup pesan kesalahan" className="dash-icon-button min-h-8 w-8 text-red-900">
+            <X aria-hidden="true" className="size-4" />
+          </button>
         </div>
       )}
 
       {/* Main Edit Form */}
-      <form onSubmit={handleSubmit} className="space-y-8">
+      <form onSubmit={handleSubmit} className="dash-archive-form space-y-5">
         {/* Section 1: Informasi Registrasi & Identitas */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
+        <div className="dash-panel space-y-5 p-4 sm:p-6">
           <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-            <div className="p-2 bg-blue-50 text-blue-700 rounded-lg">
+            <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-soft text-cobalt-deep">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">
-                1. Registrasi & Identitas Arsip
+              <h2 className="text-lg font-semibold tracking-tight text-ink-deep">
+                Registrasi & Identitas Arsip
               </h2>
-              <p className="text-xs text-slate-500">
-                Data nomor kode pengarsipan, tahun anggaran, dan unit kerja penanggung jawab
+              <p className="text-sm text-steel">
+                Nomor arsip, tahun anggaran, dan unit kerja.
               </p>
             </div>
           </div>
@@ -656,12 +620,11 @@ export default function EditProyekPage() {
             {/* Kode Arsip (Manual Input, Number & Hyphen, Max 10) */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <span>Kode Arsip</span>
-                  <span className="text-red-500">*</span>
+                <label htmlFor="archive-edit-kode_arsip" className="dash-label mb-2">
+                  Kode Arsip <span className="text-red-500">*</span>
                 </label>
               </div>
-              <input
+              <input id="archive-edit-kode_arsip"
                 type="text"
                 name="kode_arsip"
                 required
@@ -669,7 +632,7 @@ export default function EditProyekPage() {
                 onChange={handleChange}
                 maxLength={10}
                 placeholder="Contoh: 01-123456 atau BM-001"
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-800 font-mono uppercase font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                className="dash-field font-mono uppercase"
               />
               <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
                 <span>Nomor surat / kode arsip manual (maks 10 karakter, huruf/angka &amp; strip -).</span>
@@ -679,16 +642,16 @@ export default function EditProyekPage() {
 
             {/* Tahun Anggaran */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+              <label htmlFor="archive-edit-tahun" className="dash-label mb-2">
                 Tahun Anggaran <span className="text-red-500">*</span>
               </label>
               <div className="relative">
-                <select
+                <select id="archive-edit-tahun"
                   name="tahun"
                   required
                   value={formData.tahun}
                   onChange={handleChange}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition cursor-pointer"
+                  className="dash-field"
                 >
                   {TAHUN_ANGGARAN_OPTIONS.map((th) => (
                     <option key={th} value={th}>
@@ -702,16 +665,16 @@ export default function EditProyekPage() {
 
             {/* Bidang / Divisi */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+              <label htmlFor="archive-edit-division_id" className="dash-label mb-2">
                 Bidang / Unit Kerja <span className="text-red-500">*</span>
               </label>
-              <select
+              <select id="archive-edit-division_id"
                 name="division_id"
                 required
                 disabled={!isSuperAdmin}
                 value={formData.division_id}
                 onChange={handleChange}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed"
+                className="dash-field"
               >
                 <option value="">-- Pilih Bidang / Divisi --</option>
                 {divisions.map((div) => (
@@ -731,10 +694,10 @@ export default function EditProyekPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
             {/* Nama Pekerjaan */}
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+              <label htmlFor="archive-edit-nama_proyek" className="dash-label mb-2">
                 Nama Pekerjaan <span className="text-red-500">*</span>
               </label>
-              <input
+              <input id="archive-edit-nama_proyek"
                 type="text"
                 name="nama_proyek"
                 required
@@ -742,7 +705,7 @@ export default function EditProyekPage() {
                 onChange={handleChange}
                 onBlur={() => markTouched("nama_proyek")}
                 placeholder="Contoh: Peningkatan Struktur Aspal dan Trotoar Jalan Malioboro Tahap III"
-                className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-lg text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 transition ${
+                className={`dash-field ${
                   formData.nama_proyek.trim()
                     ? namaCheck.valid
                       ? "border-emerald-500 focus:ring-emerald-500"
@@ -763,14 +726,14 @@ export default function EditProyekPage() {
 
             {/* Nilai Proyek */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+              <label htmlFor="archive-edit-nilai_proyek" className="dash-label mb-2">
                 Nilai Proyek (Rupiah) <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <span className="absolute left-3.5 top-2.5 text-sm font-semibold text-slate-500">
                   Rp
                 </span>
-                <input
+                <input id="archive-edit-nilai_proyek" inputMode="numeric"
                   type="text"
                   required
                   value={
@@ -781,7 +744,7 @@ export default function EditProyekPage() {
                   onChange={handleNilaiChange}
                   onBlur={() => markTouched("nilai_proyek")}
                   placeholder="0"
-                  className={`w-full pl-11 pr-3.5 py-2.5 bg-slate-50 border rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 transition font-mono font-medium ${
+                  className={`dash-field ps-11 ${
                     formData.nilai_proyek
                       ? nilaiCheck.valid
                         ? "border-emerald-500 focus:ring-emerald-500"
@@ -809,10 +772,10 @@ export default function EditProyekPage() {
 
             {/* Lokasi */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+              <label htmlFor="archive-edit-lokasi" className="dash-label mb-2">
                 Lokasi Pelaksanaan <span className="text-red-500">*</span>
               </label>
-              <input
+              <input id="archive-edit-lokasi"
                 type="text"
                 name="lokasi"
                 required
@@ -820,7 +783,7 @@ export default function EditProyekPage() {
                 onChange={handleChange}
                 onBlur={() => markTouched("lokasi")}
                 placeholder="Contoh: Kawasan Malioboro, Kemantren Gedongtengen"
-                className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-lg text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 transition ${
+                className={`dash-field ${
                   formData.lokasi.trim()
                     ? lokasiCheck.valid
                       ? "border-emerald-500 focus:ring-emerald-500"
@@ -842,16 +805,16 @@ export default function EditProyekPage() {
         </div>
 
         {/* Section 2: Klasifikasi Anggaran & Program */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
+        <div className="dash-panel space-y-5 p-4 sm:p-6">
           <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
             <div className="p-2 bg-emerald-50 text-emerald-700 rounded-lg">
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">
-                2. Klasifikasi Program & Kegiatan
+              <h2 className="text-lg font-semibold tracking-tight text-ink-deep">
+                Klasifikasi Program & Kegiatan
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-sm text-steel">
                 Nomenklatur program, kegiatan, dan uraian teknis sesuai DPA dinas
               </p>
             </div>
@@ -860,17 +823,17 @@ export default function EditProyekPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {/* Program */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+              <label htmlFor="archive-edit-program" className="dash-label mb-2">
                 Program <span className="text-red-500">*</span>
               </label>
-              <input
+              <input id="archive-edit-program"
                 type="text"
                 name="program"
                 required
                 value={formData.program}
                 onChange={handleChange}
                 onBlur={() => markTouched("program")}
-                className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-lg text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 transition ${
+                className={`dash-field ${
                   formData.program.trim()
                     ? programCheck.valid
                       ? "border-emerald-500 focus:ring-emerald-500"
@@ -891,17 +854,17 @@ export default function EditProyekPage() {
 
             {/* Kegiatan */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+              <label htmlFor="archive-edit-kegiatan" className="dash-label mb-2">
                 Kegiatan <span className="text-red-500">*</span>
               </label>
-              <input
+              <input id="archive-edit-kegiatan"
                 type="text"
                 name="kegiatan"
                 required
                 value={formData.kegiatan}
                 onChange={handleChange}
                 onBlur={() => markTouched("kegiatan")}
-                className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-lg text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 transition ${
+                className={`dash-field ${
                   formData.kegiatan.trim()
                     ? kegiatanCheck.valid
                       ? "border-emerald-500 focus:ring-emerald-500"
@@ -922,16 +885,16 @@ export default function EditProyekPage() {
 
             {/* Sub Kegiatan */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+              <label htmlFor="archive-edit-sub_kegiatan" className="dash-label mb-2">
                 Sub Kegiatan
               </label>
-              <input
+              <input id="archive-edit-sub_kegiatan"
                 type="text"
                 name="sub_kegiatan"
                 value={formData.sub_kegiatan}
                 onChange={handleChange}
                 onBlur={() => markTouched("sub_kegiatan")}
-                className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-lg text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 transition ${
+                className={`dash-field ${
                   formData.sub_kegiatan.trim()
                     ? subKegCheck.valid
                       ? "border-emerald-500 focus:ring-emerald-500"
@@ -951,16 +914,16 @@ export default function EditProyekPage() {
 
           {/* Deskripsi Singkat */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+            <label htmlFor="archive-edit-deskripsi_singkat" className="dash-label mb-2">
               Deskripsi Singkat / Ruang Lingkup Pekerjaan
             </label>
-            <textarea
+            <textarea id="archive-edit-deskripsi_singkat"
               name="deskripsi_singkat"
               rows={3}
               value={formData.deskripsi_singkat}
               onChange={handleChange}
               onBlur={() => markTouched("deskripsi_singkat")}
-              className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-lg text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 transition resize-y ${
+              className={`dash-field resize-y ${
                 formData.deskripsi_singkat.trim()
                   ? deskCheck.valid
                     ? "border-emerald-500 focus:ring-emerald-500"
@@ -979,23 +942,23 @@ export default function EditProyekPage() {
         </div>
 
         {/* Section 3: Berkas Dokumen Kontrak & Teknis */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
+        <div className="dash-panel space-y-5 p-4 sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-2">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-indigo-50 text-indigo-700 rounded-lg">
                 <FileCheck className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-lg font-semibold text-slate-900">
-                  3. Berkas Dokumen Kontrak & Teknis
+                <h2 className="text-lg font-semibold tracking-tight text-ink-deep">
+                Berkas Dokumen Kontrak & Teknis
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-sm text-steel">
                   Format berkas: PDF, DOCX, XLSX, DWG. Batas maksimal 1 GiB per berkas.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded-full border border-slate-200 w-fit">
+            <div className="flex items-center gap-1.5 text-sm text-steel bg-slate-50 px-3 py-1.5 rounded-full border border-slate-200 w-fit">
               <Info className="w-3.5 h-3.5 text-blue-500" />
               <span>Pilih file baru hanya bila ingin mengganti berkas tersimpan</span>
             </div>
@@ -1031,7 +994,7 @@ export default function EditProyekPage() {
                           {field.label}
                         </h3>
                       </div>
-                      <p className="text-xs text-slate-500 mt-1">{field.description}</p>
+                      <p className="text-sm text-steel mt-1">{field.description}</p>
                     </div>
 
                     {newlySelected ? (
@@ -1120,14 +1083,14 @@ export default function EditProyekPage() {
 
                     {/* Selector button */}
                     {!newlySelected && (
-                      <label className="flex items-center justify-center gap-1.5 px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 hover:border-blue-400 cursor-pointer transition">
+                      <label className="dash-upload mt-3">
                         <Upload className="w-3.5 h-3.5 text-slate-400" />
                         <span>
                           {currentExisting ? "Ganti Berkas Ini" : `Unggah Dokumen ${field.code}`}
                         </span>
                         <input
                           type="file"
-                          className="hidden"
+                          className="sr-only"
                           accept={getAllowedExtensionsForDocType(field.key).join(",")}
                           onChange={(e) => {
                             const file = e.target.files?.[0] || null;
@@ -1148,7 +1111,7 @@ export default function EditProyekPage() {
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-200">
           <Link
             href={`/dashboard/${id}`}
-            className="w-full sm:w-auto px-5 py-2.5 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 transition text-center shadow-sm"
+            className="dash-button w-full sm:w-auto"
           >
             Batal
           </Link>
@@ -1162,7 +1125,7 @@ export default function EditProyekPage() {
             <button
               type="submit"
               disabled={submitting || !dataLoaded || conflict !== null}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg text-sm font-semibold transition shadow-md shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="dash-primary w-full sm:w-auto"
             >
               {submitting ? (
                 <>

@@ -120,7 +120,7 @@ export default function DetailProyekPage() {
 
   if (error || !project) {
     return (
-      <div className="max-w-xl mx-auto my-12 p-8 bg-white border border-slate-200 rounded-2xl shadow-sm text-center space-y-5">
+      <div className="dash-panel max-w-xl mx-auto my-12 p-8 text-center space-y-5">
         <div className="w-14 h-14 mx-auto rounded-full bg-red-50 text-red-600 flex items-center justify-center">
           <AlertCircle className="w-8 h-8" />
         </div>
@@ -198,7 +198,7 @@ export default function DetailProyekPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Top Navigation & Breadcrumb */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-2">
         <div>
           <div className="flex items-center gap-2 text-sm text-slate-500 mb-1">
             <Link
@@ -212,7 +212,7 @@ export default function DetailProyekPage() {
             <span className="text-slate-800 font-medium">Detail Proyek</span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-slate-900">{project.nama_proyek}</h1>
+            <h1 className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere text-ink-deep sm:text-3xl">{project.nama_proyek}</h1>
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
                 isComplete
@@ -241,7 +241,7 @@ export default function DetailProyekPage() {
           {canEdit && (
             <Link
               href={`/dashboard/${project.id}/edit`}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition shadow-sm"
+              className="dash-primary"
             >
               <Edit className="w-4 h-4" />
               <span>Ubah Data</span>
@@ -266,7 +266,7 @@ export default function DetailProyekPage() {
         {/* Left Column: Key Info Cards */}
         <div className="md:col-span-2 space-y-6">
           {/* Card 1: Informasi Proyek */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+          <div className="dash-panel p-6 space-y-5">
             <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
               <Building2 className="w-5 h-5 text-blue-600" />
               <h2 className="text-base font-bold text-slate-900">
@@ -320,7 +320,7 @@ export default function DetailProyekPage() {
           </div>
 
           {/* Card 2: Klasifikasi Program & Kegiatan */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div className="dash-panel p-6 space-y-4">
             <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
               <FileText className="w-5 h-5 text-emerald-600" />
               <h2 className="text-base font-bold text-slate-900">
@@ -361,7 +361,7 @@ export default function DetailProyekPage() {
 
         {/* Right Column: Meta Info Card */}
         <div className="space-y-6">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div className="dash-panel p-6 space-y-4">
             <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-3">
               Informasi Pengarsipan
             </h3>
@@ -444,7 +444,7 @@ export default function DetailProyekPage() {
       </div>
 
       {/* Section 4: Berkas Dokumen Kontrak & Teknis */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+      <div className="dash-panel p-6 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-slate-100 gap-3">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-indigo-50 text-indigo-700 rounded-lg">

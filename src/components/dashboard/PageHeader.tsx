@@ -13,8 +13,7 @@ interface PageHeaderProps {
 /**
  * Header standar untuk seluruh halaman dashboard.
  *
- * Menyatukan breadcrumb, judul, ikon, deskripsi opsional, dan area aksi
- * agar tampilan heading konsisten di semua halaman.
+ * Judul, konteks, dan aksi utama halaman.
  */
 export default function PageHeader({
   title,
@@ -24,35 +23,33 @@ export default function PageHeader({
   actions,
 }: PageHeaderProps) {
   return (
-    <div className="flex flex-col gap-4 border-b border-[#dee3e9] pb-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
+    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pb-1">
+      <div className="min-w-0">
         {breadcrumb && (
-          <div className="mb-1.5 flex items-center gap-2 text-xs font-medium text-[#5d6c7b]">
+          <div className="mb-2 text-sm font-medium text-steel">
             <Link
               href="/dashboard"
-              className="flex items-center gap-1 transition-colors hover:text-[#0064e0]"
+              className="inline-flex items-center gap-1.5 rounded-sm hover:text-cobalt-deep"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft aria-hidden="true" className="size-4" />
               Dashboard
             </Link>
-            <span className="text-[#ced0d4]">/</span>
-            <span className="font-bold text-[#0a1317]">{breadcrumb}</span>
           </div>
         )}
 
-        <h1 className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-[#0a1317] sm:text-2xl">
-          <Icon className="h-6 w-6 text-[#0064e0]" />
-          {title}
+        <h1 className="flex items-start gap-2.5 text-2xl leading-tight font-semibold tracking-tight text-ink-deep sm:text-3xl">
+          <span aria-hidden="true" className="mt-1 shrink-0 text-cobalt-deep"><Icon className="size-5 sm:size-6" /></span>
+          <span className="wrap-anywhere">{title}</span>
         </h1>
 
         {description && (
-          <p className="mt-1 text-xs text-[#5d6c7b]">{description}</p>
+          <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-steel">{description}</p>
         )}
       </div>
 
       {actions && (
         <div className="flex flex-wrap items-center gap-2">{actions}</div>
       )}
-    </div>
+    </header>
   );
 }

@@ -7,7 +7,6 @@ import {
   Search,
   Download,
   Calendar,
-  MapPin,
   Clock,
   Loader2,
   ChevronLeft,
@@ -189,7 +188,7 @@ export default function BukuTamuDashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Buku Tamu Pengunjung Publik"
+        title="Buku Tamu"
         icon={BookOpen}
         breadcrumb="Buku Tamu"
         description="Rekap data masyarakat dan pihak eksternal yang mengakses katalog arsip proyek digital"
@@ -215,7 +214,7 @@ export default function BukuTamuDashboardPage() {
               </button>
 
               {exportMenuOpen && !isExporting && (
-                <div className="absolute right-0 z-30 mt-2 w-44 overflow-hidden rounded-xl border border-[#dee3e9] bg-white shadow-lg">
+                <div className="dash-panel absolute right-0 z-30 mt-2 w-44 overflow-hidden">
                   <button
                     type="button"
                     onClick={() => {
@@ -255,7 +254,7 @@ export default function BukuTamuDashboardPage() {
       />
 
       {/* Stats & Search */}
-      <div className="rounded-3xl border border-[#dee3e9] bg-white p-6 shadow-xs sm:p-8">
+      <div className="dash-panel p-6 sm:p-8">
         {/* 3 Metric Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="rounded-2xl bg-[#f8fafc] border border-[#dee3e9] p-4.5">
@@ -323,7 +322,7 @@ export default function BukuTamuDashboardPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari berdasarkan nama tamu, nomor telepon, alamat domisili, atau keperluan..."
-              className="w-full rounded-2xl border border-[#dee3e9] bg-[#f8fafc] pl-10 pr-4 py-2.5 text-xs text-[#0a1317] placeholder-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+              className="dash-field ps-10"
             />
             {search && (
               <button
@@ -339,8 +338,8 @@ export default function BukuTamuDashboardPage() {
       </div>
 
       {/* Main Table */}
-      <div className="overflow-hidden rounded-3xl bg-white border border-[#dee3e9] shadow-xs">
-        <div className="overflow-x-auto">
+      <div className="dash-panel overflow-hidden">
+        <div className="dash-table-scroll rounded-lg" tabIndex={0} role="region" aria-label="Daftar pengunjung publik">
           {loading ? (
             <div className="flex h-64 flex-col items-center justify-center gap-3">
               <Loader2 className="h-8 w-8 animate-spin text-[#0064e0]" />
@@ -368,45 +367,27 @@ export default function BukuTamuDashboardPage() {
               </p>
             </div>
           ) : (
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="dash-table table-fixed">
+              <caption className="sr-only">Daftar kunjungan publik</caption>
               <thead>
-                <tr className="border-b border-[#dee3e9] bg-[#f8fafc] text-[11px] font-extrabold uppercase tracking-wider text-[#5d6c7b]">
-                  <th className="px-4 py-3.5 whitespace-nowrap">Waktu Akses</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">Nama Pengunjung</th>
-                  <th className="px-4 py-3.5 min-w-[200px]">Wilayah Domisili</th>
-                  <th className="px-4 py-3.5 min-w-[200px]">Keperluan Akses</th>
+                <tr>
+                  <th scope="col" className="px-3 sm:px-4">Pengunjung</th>
+                  <th scope="col" className="hidden w-48 px-3 lg:table-cell">Waktu akses</th>
+                  <th scope="col" className="hidden w-[24%] px-3 md:table-cell">Wilayah domisili</th>
+                  <th scope="col" className="w-[40%] px-3 md:w-[23%]">Keperluan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#dee3e9]">
+              <tbody>
                 {entries.map((entry) => (
-                  <tr key={entry.id} className="hover:bg-[#f8fafc] transition-colors">
-                    {/* Waktu */}
-                    <td className="px-4 py-3.5 font-mono text-[11px] text-[#5d6c7b] whitespace-nowrap">
-                      {formatWIB(entry.created_at)}
-                    </td>
-
-                    {/* Nama */}
-                    <td className="px-4 py-3.5 font-bold text-[#0a1317] whitespace-nowrap">
-                      <span className="flex items-center gap-2">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#eff6ff] text-[#0064e0] text-[10px] font-black shrink-0">
-                          {entry.nama.charAt(0).toUpperCase()}
-                        </span>
-                        {entry.nama}
-                      </span>
-                    </td>
-
-                    {/* Alamat */}
-                    <td className="px-4 py-3.5 text-xs text-[#444950]">
-                      <span className="flex items-start gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 text-[#e41e3f] shrink-0 mt-0.5" />
-                        <span>{entry.alamat}</span>
-                      </span>
-                    </td>
-
-                    {/* Keperluan */}
-                    <td className="px-4 py-3.5 text-xs text-[#5d6c7b]">
-                      {entry.keperluan || "-"}
-                    </td>
+                  <tr key={entry.id}>
+                    <th scope="row" className="px-3 py-3 text-left font-normal wrap-anywhere sm:px-4">
+                      <p className="font-semibold">{entry.nama || "Pengunjung"}</p>
+                      <p className="mt-0.5 text-xs text-steel md:hidden">{entry.alamat}</p>
+                      <p className="mt-0.5 text-xs text-steel tabular-nums lg:hidden">{formatWIB(entry.created_at)}</p>
+                    </th>
+                    <td className="hidden px-3 py-3 text-sm text-steel tabular-nums lg:table-cell">{formatWIB(entry.created_at)}</td>
+                    <td className="hidden px-3 py-3 wrap-anywhere text-charcoal md:table-cell">{entry.alamat}</td>
+                    <td className="px-3 py-3 wrap-anywhere text-charcoal">{entry.keperluan || "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -435,7 +416,7 @@ export default function BukuTamuDashboardPage() {
               type="button"
               onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
               disabled={currentPage <= 1 || loading}
-              className="rounded-full border border-[#dee3e9] bg-white p-1.5 text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-30"
+              className="dash-icon-button"
               aria-label="Sebelumnya"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -447,7 +428,7 @@ export default function BukuTamuDashboardPage() {
               type="button"
               onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
               disabled={currentPage >= totalPages || loading}
-              className="rounded-full border border-[#dee3e9] bg-white p-1.5 text-[#444950] hover:bg-[#f1f4f7] disabled:opacity-30"
+              className="dash-icon-button"
               aria-label="Selanjutnya"
             >
               <ChevronRight className="h-4 w-4" />

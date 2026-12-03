@@ -137,7 +137,7 @@ export default function LogAktivitasPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Audit Trail & Log Aktivitas Sistem"
+        title="Log Aktivitas"
         icon={History}
         breadcrumb="Log Aktivitas"
         description="Rekaman riwayat perubahan data, penghapusan, dan sesi pengguna DPUPKP untuk akuntabilitas kearsipan."
@@ -153,14 +153,14 @@ export default function LogAktivitasPage() {
               className="flex items-center gap-1.5 rounded-full border border-[#dee3e9] bg-white px-4 py-2 text-xs font-bold text-[#444950] transition-colors hover:bg-[#f1f4f7] hover:text-[#0a1317]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>Refresh</span>
+              <span>Perbarui</span>
             </button>
           </>
         }
       />
 
       {/* Filters */}
-      <div className="rounded-[24px] border border-[#dee3e9] bg-white p-4 shadow-[0_1px_3px_rgba(20,22,26,0.04)]">
+      <div className="dash-panel p-4">
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
           <div className="relative sm:col-span-8">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8595a4]" />
@@ -168,16 +168,18 @@ export default function LogAktivitasPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama pengguna atau deskripsi aksi..."
-              className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] pl-10 pr-4 py-2 text-xs text-[#0a1317] placeholder:text-[#8595a4] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+              aria-label="Cari log aktivitas"
+              placeholder="Cari pengguna atau aktivitas"
+              className="dash-field ps-10"
             />
           </div>
 
           <div className="sm:col-span-4">
             <select
+              aria-label="Filter jenis aksi"
               value={selectedAction}
               onChange={(e) => setSelectedAction(e.target.value)}
-              className="w-full rounded-full border border-[#dee3e9] bg-[#f1f4f7] px-4 py-2 text-xs font-medium text-[#1c1e21] focus:bg-white focus:border-[#0064e0] focus:outline-none transition-colors"
+              className="dash-field"
             >
               <option value="all">Semua Jenis Aksi</option>
               <option value="CREATE_PROJECT">Tambah Proyek Baru</option>
@@ -191,8 +193,8 @@ export default function LogAktivitasPage() {
       </div>
 
       {/* Main Table */}
-      <div className="rounded-[24px] border border-[#dee3e9] bg-white shadow-[0_1px_3px_rgba(20,22,26,0.04)] overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="dash-panel overflow-hidden">
+        <div className="dash-table-scroll rounded-lg" tabIndex={0} role="region" aria-label="Tabel log aktivitas">
           {loading ? (
             <div className="flex h-64 flex-col items-center justify-center gap-3">
               <Loader2 className="h-6 w-6 animate-spin text-[#0064e0]" />
@@ -213,44 +215,28 @@ export default function LogAktivitasPage() {
               </p>
             </div>
           ) : (
-            <table className="w-full min-w-[900px] border-collapse text-left text-xs">
+            <table className="dash-table table-fixed">
+              <caption className="sr-only">Riwayat aktivitas pengguna</caption>
               <thead>
-                <tr className="border-b border-[#dee3e9] bg-[#f8fafc] text-[11px] font-bold uppercase tracking-wider text-[#5d6c7b]">
-                  <th scope="col" className="px-4 py-3.5 whitespace-nowrap">
-                    Waktu (WIB)
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 whitespace-nowrap">
-                    Pengguna
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 whitespace-nowrap">
-                    Peran / Bidang
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 whitespace-nowrap">
-                    Aksi
-                  </th>
-                  <th scope="col" className="px-4 py-3.5">
-                    Rincian Aktivitas
-                  </th>
+                <tr>
+                  <th scope="col" className="px-3 sm:w-[30%] sm:px-4">Pengguna</th>
+                  <th scope="col" className="hidden w-44 px-2 lg:table-cell">Waktu (WIB)</th>
+                  <th scope="col" className="hidden w-36 px-2 lg:table-cell">Aksi</th>
+                  <th scope="col" className="w-[49%] px-3 sm:w-auto">Rincian aktivitas</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#dee3e9]">
+              <tbody>
                 {logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-[#f8fafc] transition-colors">
-                    <td className="px-4 py-3 whitespace-nowrap font-mono text-[11px] text-[#5d6c7b]">
-                      {formatTimestamp(log.created_at)}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-[#0a1317] whitespace-nowrap">
-                      {log.user_name}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <span className="rounded-full bg-[#f1f4f7] border border-[#dee3e9] px-2 py-0.5 text-[10px] font-bold text-[#5d6c7b]">
-                        {log.division_name || log.user_role}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      {renderActionBadge(log.action)}
-                    </td>
-                    <td className="px-4 py-3 text-xs leading-relaxed text-[#1c2d42]">
+                  <tr key={log.id}>
+                    <th scope="row" className="px-3 py-3 text-left font-normal wrap-anywhere sm:px-4">
+                      <p className="font-semibold">{log.user_name}</p>
+                      <p className="mt-0.5 text-xs text-steel">{log.division_name || log.user_role}</p>
+                      <p className="mt-1 text-xs text-steel tabular-nums lg:hidden">{formatTimestamp(log.created_at)}</p>
+                    </th>
+                    <td className="hidden px-2 py-3 text-sm text-steel tabular-nums lg:table-cell">{formatTimestamp(log.created_at)}</td>
+                    <td className="hidden px-2 py-3 lg:table-cell">{renderActionBadge(log.action)}</td>
+                    <td className="px-3 py-3 leading-relaxed wrap-anywhere text-charcoal">
+                      <div className="mb-1 lg:hidden">{renderActionBadge(log.action)}</div>
                       {log.description}
                     </td>
                   </tr>
