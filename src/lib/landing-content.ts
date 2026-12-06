@@ -104,39 +104,3 @@ export const PAKET_STRATEGIS: PaketStrategis[] = [
     imageAlt: "Suasana kawasan Kemantren Gondomanan",
   },
 ];
-
-/** Berita terkait proyek yang ditautkan ke sumber resmi. */
-export const BERITA = [
-  {
-    judul:
-      "Portal Berita Pemerintah Kota Yogyakarta — Pemeliharaan Berkala Jalan Gedongkuning",
-    sumber: "warta.jogjakota.go.id",
-    href: "https://warta.jogjakota.go.id/detail/index/34350",
-    ringkasan:
-      "Laporan kegiatan pemeliharaan berkala Jalan Gedongkuning sebagai bagian dari program perbaikan jaringan jalan perkotaan.",
-  },
-  {
-    judul:
-      "Portal Berita Pemerintah Kota Yogyakarta — Dukung Efisiensi Anggaran, Renja Penataan Paket Strategis 2025",
-    sumber: "warta.jogjakota.go.id",
-    href: "https://warta.jogjakota.go.id/detail/index/38345",
-    ringkasan:
-      "Evaluasi pelaksanaan paket strategis sebagai dukungan terhadap efisiensi pengelolaan anggaran daerah.",
-  },
-  {
-    judul:
-      "Telan Anggaran Rp 26,2 Miliar, Pemkot Jogja Target Proyek Graha Budaya",
-    sumber: "Radar Jogja",
-    href: "https://radarjogja.jawapos.com/jogja/655326123/telan-anggaran-rp-262-miliar/",
-    ringkasan:
-      "Paket strategis pembangunan Taman Budaya Embung Giwangan dengan pagu Rp 26,2 miliar ditopsekan selesai awal 2025.",
-  },
-  {
-    judul:
-      "Pemkot Jogja Menata Kawasan Kumuh di Terban dengan Konsep Mahanani",
-    sumber: "Jogjapolitan",
-    href: "https://jogjapolitan.harianjogja.com/read/2025/01/15/510/118874",
-    ringkasan:
-      "Penataan permukiman kumuh Terban dengan pendekatan partisipatif warga yang inklusif dan berorientasi pada lingkungan yang layak huni.",
-  },
-] as const;

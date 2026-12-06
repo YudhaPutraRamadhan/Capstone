@@ -6,7 +6,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity, BookOpen, Building2, ChevronLeft, ChevronRight, FileSpreadsheet,
-  HelpCircle, History, LayoutDashboard, Loader2, LogOut, Menu, MessageSquare,
+  HelpCircle, History, LayoutDashboard, Loader2, LogOut, Menu, MessageSquare, Newspaper,
   PlusCircle, Users, X, type LucideIcon,
 } from "lucide-react";
 import type { SessionUser } from "@/types";
@@ -21,6 +21,7 @@ const workspaceItems = [
 const adminItems = [
   { name: "Kelola Pengguna", href: "/dashboard/users", icon: Users },
   { name: "Kelola Bidang/UPT", href: "/dashboard/bidang", icon: Building2 },
+  { name: "Kelola Warta Proyek", href: "/dashboard/warta-proyek", icon: Newspaper },
   { name: "Kotak Aspirasi", href: "/dashboard/aspirasi", icon: MessageSquare },
   { name: "Log Aktivitas", href: "/dashboard/log-aktivitas", icon: History },
   { name: "Pemantauan Sistem", href: "/dashboard/operasional", icon: Activity },
