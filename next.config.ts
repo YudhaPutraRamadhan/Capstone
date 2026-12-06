@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   // Menghasilkan deployment mandiri (server.js + dependensi minimal)
   // sehingga server internal tidak perlu `npm install` saat menjalankan aplikasi.
   output: "standalone",
+  images: {
+    // Database-backed covers must pass the current publication or session check on every request.
+    localPatterns: [{ pathname: "/landing/**", search: "" }],
+  },
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: Object.entries({

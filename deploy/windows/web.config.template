@@ -55,4 +55,14 @@
       </security>
     </system.webServer>
   </location>
+  <location path="api/project-news">
+    <system.webServer>
+      <security>
+        <requestFiltering>
+          <!-- Cover upload plus multipart overhead. -->
+          <requestLimits maxAllowedContentLength="5242880" />
+        </requestFiltering>
+      </security>
+    </system.webServer>
+  </location>
 </configuration>

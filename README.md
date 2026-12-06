@@ -687,7 +687,7 @@ Sistem memiliki halaman landing publik di `/` yang **tidak memerlukan sesi**. Ha
 | **Hero** | Foto montage dengan overlay gelap, judul sistem, nama dinas, dan tautan menuju bagian ringkasan |
 | **Intro + CTA** | Penjelasan singkat dan dua tombol aksi (`Masuk ke Sistem Arsip`, `Lihat Paket Strategis`) |
 | **Paket Strategis** | Enam paket strategis dengan foto dan deskripsi tersusun berselang-seling |
-| **Warta Proyek Pembangunan** | Daftar ringkasan warta yang sudah terbit, beserta tautan ke artikel sumber |
+| **Warta Proyek Pembangunan** | Foto sampul, ringkasan warta yang sudah terbit, dan tautan ke artikel sumber |
 | **Feedback/Aspirasi** | Formulir feedback masyarakat (shortcut dari navbar dan hero) |
 | **Footer** | Identitas dinas, tautan, dan kontak resmi |
 
@@ -696,6 +696,7 @@ Sistem memiliki halaman landing publik di `/` yang **tidak memerlukan sesi**. Ha
 - Endpoint `/api/public/stats` hanya mengembalikan **angka agregat** (jumlah arsip, jumlah unit kerja, total nilai kontrak, tingkat kelengkapan dokumen, statistik kunjungan 1 tahun). Tidak ada data pengguna, kredensial, maupun metadata proyek individual yang dikembalikan.
 - Seluruh komponen halaman berada pada `src/components/landing/`, sedangkan konten statis dipusatkan pada `src/lib/landing-content.ts` agar mudah diperbarui.
 - Super Admin mengelola berita melalui **Kelola Warta Proyek** pada dashboard. Isi judul, ringkasan, nama sumber, dan tautan HTTP atau HTTPS. Pilih **Draf** untuk menyimpan secara privat atau **Terbit di beranda** untuk menampilkannya kepada publik. Migrasi `012-project-news.sql` memindahkan empat warta lama ke PostgreSQL.
+- Foto sampul opsional menerima JPG, PNG, atau WebP hingga 4 MiB, dengan pratinjau dan deskripsi foto di formulir. Foto unggahan disimpan di PostgreSQL dan ikut dalam backup. Migrasi `013-project-news-covers.sql` memasang foto bawaan untuk empat warta lama.
 - Halaman memakai route group `src/app/(landing)/` sehingga tidak memengaruhi antarmuka dashboard yang memerlukan sesi.
 
 **Aset gambar yang perlu disuplai tim:**

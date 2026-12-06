@@ -73,7 +73,7 @@ Pemasang menolak site, app pool, folder atau rule bernama sama yang sudah ada. I
 
 IIS mengalihkan HTTP ke HTTPS dengan 307, mengirim HSTS `max-age=31536000`, mengganti header IP/protokol/host yang berasal dari klien, mempertahankan kode respons aplikasi (termasuk health 503), dan mematikan cache situs. Batas badan permintaan bawaan adalah **64 KiB**. Lokasi `/api/upload` memiliki batas **1025 MiB**, yang mencakup plafon file aplikasi **1 GiB** dan overhead multipart. Aplikasi juga menghitung byte JSON sebelum parsing dan mengembalikan 413 jika batasnya terlampaui. IIS dapat menolak lebih awal dengan status 404.13. Buffer respons ARR dimatikan agar unduhan dapat dimulai sebelum seluruh file dibaca. Uji batas JSON, unggah/unduh berkas, dan timeout melalui IIS dari PC staf sebelum rilis.
 
-Untuk situs yang sudah terpasang, cadangkan `web.config` situs lalu terapkan kedua perubahan `requestLimits` dari template terbaru. Pemasang IIS ditujukan untuk situs baru.
+Lokasi `/api/project-news` memiliki batas **5 MiB** agar Super Admin dapat mengirim foto sampul **4 MiB** beserta data formulir. Untuk situs yang sudah terpasang, cadangkan `web.config`, lalu salin pengaturan `requestLimits` dari template terbaru. Pemasang IIS ditujukan untuk situs baru.
 
 IIS/W3SVC, situs, dan layanan Node disetel aktif saat boot. Jika pemasangan IIS terputus, situs dihentikan dan rule deny dipertahankan. Periksa error serta backup IIS sebelum membersihkan pemasangan parsial; jangan menjalankan restore konfigurasi seluruh IIS tanpa meninjau situs lain.
 
