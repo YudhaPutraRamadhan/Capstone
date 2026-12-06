@@ -24,8 +24,11 @@ export interface LogActivityParams {
     | "DELETE_USER"
     | "UPDATE_FEEDBACK"
     | "DELETE_FEEDBACK"
+    | "CREATE_PROJECT_NEWS"
+    | "UPDATE_PROJECT_NEWS"
+    | "DELETE_PROJECT_NEWS"
     | "GUEST_ACCESS";
-  entityType: "PROJECT" | "USER" | "AUTH" | "FEEDBACK" | "GUEST_BOOK" | "REPORT";
+  entityType: "PROJECT" | "USER" | "AUTH" | "FEEDBACK" | "GUEST_BOOK" | "REPORT" | "PROJECT_NEWS";
   entityId?: string | number | null;
   description: string;
   ipAddress?: string | null;

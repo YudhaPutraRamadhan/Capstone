@@ -13,7 +13,7 @@ const tables = [
   "site_access_logs", "guest_books", "activity_logs",
 ];
 const optionalTables = [
-  "schema_migrations", "archive_file_cleanup", "auth_rate_limits", "audit_archive_receipts", "auth_session_revocations",
+  "schema_migrations", "archive_file_cleanup", "auth_rate_limits", "audit_archive_receipts", "auth_session_revocations", "project_news",
 ];
 const generatedUploadName = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}_[a-z0-9_-]{1,100}\.(pdf|docx|xlsx|dwg)$/i;
 const auditName = /^audit-\d{13}-[a-f0-9-]{36}$/;
@@ -80,7 +80,7 @@ export async function backup({ retention = false } = {}) {
     const snapshot = await session.query("SELECT pg_export_snapshot()");
     const createdAt = new Date().toISOString();
     const countTables = managed ? [...tables, "schema_migrations", "archive_file_cleanup"] : tables;
-    for (const name of ["auth_rate_limits", "audit_archive_receipts", "auth_session_revocations"]) {
+    for (const name of ["auth_rate_limits", "audit_archive_receipts", "auth_session_revocations", "project_news"]) {
       if (managed && await session.query(`SELECT to_regclass('public.${name}') IS NOT NULL`) === "t") countTables.push(name);
     }
     const rowCounts = JSON.parse(await session.query(countsSql(countTables)));

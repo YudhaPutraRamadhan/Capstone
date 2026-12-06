@@ -256,6 +256,7 @@ try {
   assert.equal(checked.manifest.rowCounts.project_data, "1");
   assert.equal(checked.manifest.rowCounts.auth_rate_limits, "1");
   assert.equal(checked.manifest.rowCounts.auth_session_revocations, "1");
+  assert.equal(checked.manifest.rowCounts.project_news, "4");
   assert.equal(checked.manifest.auditArchives.length, 1);
   assert.equal(checked.names.length, 3);
   assert.ok(checked.names.includes(linkedUploadName));
