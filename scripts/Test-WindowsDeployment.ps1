@@ -37,9 +37,11 @@ try {
     $web = $xml.configuration.'system.webServer'
     Assert-True ($web.security.requestFiltering.requestLimits.maxAllowedContentLength -eq '65536') 'IIS default body limit mismatch.'
     $locations = @($xml.SelectNodes('/configuration/location'))
-    Assert-True ($locations.Count -eq 1 -and $locations[0].GetAttribute('path') -eq 'api/upload') 'IIS upload limit must be scoped to api/upload.'
-    $uploadLimit = $locations[0].SelectSingleNode('system.webServer/security/requestFiltering/requestLimits')
+    Assert-True ($locations.Count -eq 2) 'IIS must scope upload limits to the two upload routes.'
+    $uploadLimit = $xml.SelectSingleNode('/configuration/location[@path="api/upload"]/system.webServer/security/requestFiltering/requestLimits')
     Assert-True ($uploadLimit.GetAttribute('maxAllowedContentLength') -eq '1074790400') 'IIS upload limit mismatch.'
+    $newsLimit = $xml.SelectSingleNode('/configuration/location[@path="api/project-news"]/system.webServer/security/requestFiltering/requestLimits')
+    Assert-True ($newsLimit.GetAttribute('maxAllowedContentLength') -eq '5242880') 'IIS project news limit mismatch.'
     $proxyRule = $web.rewrite.rules.rule | Where-Object name -EQ 'Node loopback'
     Assert-True ($proxyRule.action.url -eq 'http://127.0.0.1:3000/{R:1}') 'Backend must use loopback.'
     Assert-True (($proxyRule.serverVariables.set | Where-Object name -EQ 'HTTP_X_FORWARDED_FOR').value -eq '{REMOTE_ADDR}') 'Proxy must replace spoofed client IP.'

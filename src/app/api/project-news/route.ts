@@ -1,5 +1,5 @@
 import { checkMutationOrigin } from "@/lib/csrf";
-import { readJsonBody } from "@/lib/json-body";
+import { readProjectNewsCoverChange, readProjectNewsMutation } from "@/lib/project-news-cover";
 import { createProjectNews, listProjectNews, projectNewsError, readProjectNewsInput, requireProjectNewsAdmin } from "@/lib/project-news";
 
 export async function GET() {
@@ -16,9 +16,10 @@ export async function POST(request: Request) {
   if (denied) return denied;
   try {
     const actor = await requireProjectNewsAdmin();
-    const json = await readJsonBody(request);
+    const json = await readProjectNewsMutation(request);
     if (!json.ok) return json.response;
-    const news = await createProjectNews(actor, readProjectNewsInput(json.body));
+    const fields = readProjectNewsInput(json.body);
+    const news = await createProjectNews(actor, fields, await readProjectNewsCoverChange(json.body, json.cover));
     return Response.json({ news }, { status: 201 });
   } catch (error) {
     return projectNewsError(error);

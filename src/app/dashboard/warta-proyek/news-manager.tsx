@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent } from "react";
 import { ArrowUpRight, Newspaper, Pencil, Plus, Trash2 } from "lucide-react";
 import ModalDialog from "@/components/ModalDialog";
 import PageHeader from "@/components/dashboard/PageHeader";
-import { isProjectNewsUrl, NEWS_LIMITS, type ProjectNews } from "@/lib/project-news-fields";
+import { isProjectNewsUrl, NEWS_COVER_ACCEPT, NEWS_COVER_MAX_BYTES, NEWS_LIMITS, type ProjectNews } from "@/lib/project-news-fields";
 
 type Action = { kind: "edit"; item: ProjectNews | null } | { kind: "delete"; item: ProjectNews };
 
@@ -18,13 +19,38 @@ export default function NewsManager({ initialNews }: { initialNews: ProjectNews[
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [cover, setCover] = useState<{ file: File; url: string } | null>(null);
+  const [removeCover, setRemoveCover] = useState(false);
+  const [coverError, setCoverError] = useState("");
   const addButton = useRef<HTMLButtonElement>(null);
   const actionButton = useRef<HTMLButtonElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
+  const coverInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (action?.kind === "edit") titleInput.current?.focus();
   }, [action]);
+
+  useEffect(() => {
+    return () => { if (cover) URL.revokeObjectURL(cover.url); };
+  }, [cover]);
+
+  function pickCover(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    setCoverError("");
+    if (!file) return;
+    const isSupported = file.type
+      ? NEWS_COVER_ACCEPT.split(",").includes(file.type)
+      : /\.(jpe?g|png|webp)$/i.test(file.name);
+    if (file.size > NEWS_COVER_MAX_BYTES || !isSupported) {
+      setCoverError("Pilih foto JPG, PNG, atau WebP maksimal 4 MiB.");
+      setCover(null);
+      event.currentTarget.value = "";
+      return;
+    }
+    setRemoveCover(false);
+    setCover({ file, url: URL.createObjectURL(file) });
+  }
 
   function open(next: Action, event: MouseEvent<HTMLButtonElement>) {
     actionButton.current = event.currentTarget;
@@ -37,12 +63,15 @@ export default function NewsManager({ initialNews }: { initialNews: ProjectNews[
     const ref = focusAdd ? addButton : actionButton;
     setAction(null);
     setError("");
+    setCover(null);
+    setRemoveCover(false);
+    setCoverError("");
     requestAnimationFrame(() => ref.current?.focus());
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!action || busy) return;
+    if (!action || busy || coverError) return;
     const { item, kind } = action;
     const fields = new FormData(event.currentTarget);
     const payload = kind === "delete" ? { version: item.version } : {
@@ -52,15 +81,22 @@ export default function NewsManager({ initialNews }: { initialNews: ProjectNews[
       url: fields.get("url"),
       published: fields.get("publication") === "published",
       version: item?.version,
+      coverAlt: fields.get("coverAlt") ?? undefined,
+      removeCover,
     };
+    const multipart = kind === "edit" && cover ? new FormData() : null;
+    if (multipart && cover) {
+      multipart.append("data", JSON.stringify(payload));
+      multipart.append("cover", cover.file);
+    }
 
     setBusy(true);
     setError("");
     try {
       const response = await fetch(item ? `/api/project-news/${item.id}` : "/api/project-news", {
         method: kind === "delete" ? "DELETE" : item ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        headers: multipart ? undefined : { "Content-Type": "application/json" },
+        body: multipart ?? JSON.stringify(payload),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Perubahan belum tersimpan. Silakan coba lagi.");
@@ -81,12 +117,14 @@ export default function NewsManager({ initialNews }: { initialNews: ProjectNews[
     }
   }
 
+  const preview = cover?.url ?? (removeCover ? null : action?.item?.coverUrl);
+
   return (
     <div className="space-y-5">
       <PageHeader
         title="Kelola Warta Proyek"
         icon={Newspaper}
-        description="Kelola ringkasan dan tautan berita yang tampil di beranda publik."
+        description="Kelola foto sampul, ringkasan, dan tautan berita yang tampil di beranda publik."
         actions={<>
           <a href="/#berita-proyek" target="_blank" rel="noopener noreferrer" className="dash-button">
             Lihat di beranda <ArrowUpRight aria-hidden="true" className="size-4" />
@@ -132,10 +170,53 @@ export default function NewsManager({ initialNews }: { initialNews: ProjectNews[
                   <option value="published">Terbit di beranda</option>
                 </select>
               </label>
+              <div className="grid min-w-0 gap-3 border-t border-hairline-soft pt-4 sm:col-span-2 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
+                {preview && (
+                  <div className="relative aspect-video overflow-hidden rounded-lg bg-surface-soft">
+                    <Image src={preview} alt="Pratinjau foto sampul" fill sizes="(min-width: 640px) 208px, 100vw"
+                      unoptimized className="object-cover" />
+                  </div>
+                )}
+                <div className={`min-w-0 space-y-2.5 ${preview ? "" : "sm:col-span-2"}`}>
+                  <label className={labelClass}>
+                    Foto sampul
+                    <input ref={coverInput} type="file" accept={NEWS_COVER_ACCEPT} onChange={pickCover}
+                      aria-describedby={coverError ? "warta-cover-hint warta-cover-error" : "warta-cover-hint"}
+                      aria-invalid={!!coverError}
+                      className="min-w-0 max-w-full rounded-md text-sm font-normal text-charcoal file:mr-3 file:rounded-md file:border file:border-hairline file:bg-surface-soft file:px-3 file:py-2 file:font-semibold file:text-ink-deep" />
+                  </label>
+                  <p id="warta-cover-hint" className="text-sm text-steel">JPG, PNG, atau WebP hingga 4 MiB.</p>
+                  {coverError && (
+                    <div className="space-y-2">
+                      <p id="warta-cover-error" role="alert" className={errorClass}>{coverError}</p>
+                      <button type="button" className="dash-button" onClick={() => setCoverError("")}>Bersihkan pilihan</button>
+                    </div>
+                  )}
+                  {cover ? (
+                    <button type="button" className="dash-button" onClick={() => {
+                      setCover(null);
+                      if (coverInput.current) coverInput.current.value = "";
+                    }}>Batalkan pilihan foto</button>
+                  ) : action.item?.coverUrl && (
+                    <button type="button" className="dash-button" onClick={() => {
+                      setCoverError("");
+                      setRemoveCover(!removeCover);
+                    }}>{removeCover ? "Pertahankan foto lama" : "Hapus foto sampul"}</button>
+                  )}
+                </div>
+                {preview && (
+                  <label className={`${labelClass} sm:col-span-2`}>
+                    Deskripsi foto <span className="sr-only">(opsional)</span>
+                    <input name="coverAlt" maxLength={NEWS_LIMITS.coverAlt} className={fieldClass}
+                      placeholder="Opsional. Jelaskan isi foto secara singkat."
+                      defaultValue={cover ? "" : action.item?.coverAlt} key={cover?.url ?? "saved-cover"} />
+                  </label>
+                )}
+              </div>
             </fieldset>
             <div className="flex flex-wrap justify-end gap-2 border-t border-hairline-soft pt-4">
               <button type="button" className="dash-button" disabled={busy} onClick={() => close()}>Batal</button>
-              <button type="submit" className="dash-primary" disabled={busy}>{busy ? "Menyimpan…" : "Simpan warta"}</button>
+              <button type="submit" className="dash-primary" disabled={busy || !!coverError}>{busy ? "Menyimpan…" : "Simpan warta"}</button>
             </div>
           </form>
         </section>

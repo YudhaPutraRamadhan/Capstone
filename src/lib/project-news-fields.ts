@@ -1,4 +1,6 @@
-export const NEWS_LIMITS = { title: 200, summary: 1200, source: 100, url: 2048 } as const;
+export const NEWS_LIMITS = { title: 200, summary: 1200, source: 100, url: 2048, coverAlt: 180 } as const;
+export const NEWS_COVER_MAX_BYTES = 4 * 1024 * 1024;
+export const NEWS_COVER_ACCEPT = "image/jpeg,image/png,image/webp";
 
 export interface ProjectNewsFields {
   title: string;
@@ -11,6 +13,8 @@ export interface ProjectNewsFields {
 export interface ProjectNews extends ProjectNewsFields {
   id: number;
   version: number;
+  coverUrl: string | null;
+  coverAlt: string;
 }
 
 export function isProjectNewsUrl(value: string): boolean {

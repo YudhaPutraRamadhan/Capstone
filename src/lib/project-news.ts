@@ -1,12 +1,19 @@
 import { ArchiveAccessError } from "@/lib/archive-access";
 import { writeActorActivity } from "@/lib/audit";
 import { getSession, isSuperAdmin } from "@/lib/auth";
-import { query, withTransaction } from "@/lib/db";
+import { query, queryOne, withTransaction } from "@/lib/db";
+import type { ProjectNewsCoverChange } from "@/lib/project-news-cover";
 import { isProjectNewsUrl, NEWS_LIMITS, type ProjectNews, type ProjectNewsFields } from "@/lib/project-news-fields";
 import type { SessionUser } from "@/types";
 
-const NEWS_COLUMNS = "id, title, summary, source, url, published, version";
-type PublishedProjectNews = Pick<ProjectNews, "id" | "title" | "summary" | "source" | "url">;
+function coverColumns(isPublic: boolean) {
+  const prefix = isPublic ? "/api/public/project-news/" : "/api/project-news/";
+  return `CASE WHEN cover_image IS NOT NULL THEN '${prefix}' || id || '/cover?v=' || version
+               ELSE cover_asset END AS "coverUrl", cover_alt AS "coverAlt"`;
+}
+
+const NEWS_COLUMNS = `id, title, summary, source, url, published, version, ${coverColumns(false)}`;
+type PublishedProjectNews = Pick<ProjectNews, "id" | "title" | "summary" | "source" | "url" | "coverUrl" | "coverAlt">;
 
 export function listProjectNews() {
   return query<ProjectNews>(`SELECT ${NEWS_COLUMNS} FROM project_news ORDER BY id DESC`);
@@ -14,7 +21,7 @@ export function listProjectNews() {
 
 export async function listPublishedProjectNews() {
   const rows = await query<PublishedProjectNews>(
-    "SELECT id, title, summary, source, url FROM project_news WHERE published ORDER BY id DESC",
+    `SELECT id, title, summary, source, url, ${coverColumns(true)} FROM project_news WHERE published ORDER BY id DESC`,
   );
   return rows.filter(({ url }) => isProjectNewsUrl(url));
 }
@@ -52,11 +59,16 @@ export function readProjectNewsInput(body: Record<string, unknown>): ProjectNews
   return { title, summary, source, url, published: body.published };
 }
 
-export function readProjectNewsRevision(id: string, version: unknown) {
+export function readProjectNewsId(id: string) {
   const newsId = /^\d+$/.test(id) ? Number(id) : NaN;
   if (!Number.isInteger(newsId) || newsId < 1 || newsId > 2147483647) {
     throw new ArchiveAccessError(400, "ID warta tidak valid.");
   }
+  return newsId;
+}
+
+export function readProjectNewsRevision(id: string, version: unknown) {
+  const newsId = readProjectNewsId(id);
   if (typeof version !== "number" || !Number.isInteger(version) || version < 1 || version > 2147483647) {
     throw new ArchiveAccessError(400, "Versi warta tidak valid.");
   }
@@ -68,12 +80,24 @@ function requireCurrentNews<T>(row: T | undefined): T {
   return row;
 }
 
-export async function createProjectNews(actor: SessionUser, news: ProjectNewsFields) {
+export async function readProjectNewsCover(id: number, isPublic: boolean) {
+  const cover = await queryOne<{ cover_image: Buffer }>(
+    `SELECT cover_image FROM project_news
+     WHERE id = $1 AND cover_image IS NOT NULL AND (NOT $2::boolean OR published)`,
+    [id, isPublic],
+  );
+  if (!cover) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  return new Response(Uint8Array.from(cover.cover_image), {
+    headers: { "Content-Type": "image/webp", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" },
+  });
+}
+
+export async function createProjectNews(actor: SessionUser, news: ProjectNewsFields, cover: ProjectNewsCoverChange) {
   return withTransaction(async (client) => {
     const { rows: [created] } = await client.query<ProjectNews>(
-      `INSERT INTO project_news (title, summary, source, url, published)
-       VALUES ($1, $2, $3, $4, $5) RETURNING ${NEWS_COLUMNS}`,
-      [news.title, news.summary, news.source, news.url, news.published],
+      `INSERT INTO project_news (title, summary, source, url, published, cover_image, cover_alt)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${NEWS_COLUMNS}`,
+      [news.title, news.summary, news.source, news.url, news.published, cover.image ?? null, cover.image ? cover.alt ?? "" : ""],
     );
     await writeActorActivity(client, actor, {
       action: "CREATE_PROJECT_NEWS", entityType: "PROJECT_NEWS", entityId: created.id,
@@ -83,13 +107,20 @@ export async function createProjectNews(actor: SessionUser, news: ProjectNewsFie
   });
 }
 
-export async function updateProjectNews(actor: SessionUser, id: number, version: number, news: ProjectNewsFields) {
+export async function updateProjectNews(
+  actor: SessionUser, id: number, version: number, news: ProjectNewsFields, cover: ProjectNewsCoverChange,
+) {
   return withTransaction(async (client) => {
     const { rows: [row] } = await client.query<ProjectNews>(
       `UPDATE project_news SET title = $3, summary = $4, source = $5, url = $6,
-                              published = $7, version = version + 1
+                              published = $7, version = version + 1,
+                              cover_image = CASE WHEN $8 THEN $9::bytea ELSE cover_image END,
+                              cover_asset = CASE WHEN $8 THEN NULL ELSE cover_asset END,
+                              cover_alt = CASE WHEN $8 THEN COALESCE($10, '')
+                                               ELSE COALESCE($10, cover_alt) END
        WHERE id = $1 AND version = $2 RETURNING ${NEWS_COLUMNS}`,
-      [id, version, news.title, news.summary, news.source, news.url, news.published],
+      [id, version, news.title, news.summary, news.source, news.url, news.published,
+        cover.image !== undefined, cover.image ?? null, cover.alt ?? null],
     );
     const updated = requireCurrentNews(row);
     await writeActorActivity(client, actor, {

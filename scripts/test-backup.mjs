@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import bcrypt from "bcryptjs";
 import { Client } from "pg";
+import sharp from "sharp";
 import { backup, drill, restore, verify } from "./archive-backup.mjs";
 import { openBackupSession } from "./lib/backup-postgres.mjs";
 import { pruneSnapshots, selectRetainedSnapshots } from "./lib/backup-retention.mjs";
@@ -250,6 +251,11 @@ try {
   }
   console.log("[PASS] Job paralel ditolak dan perubahan arsip menunggu lock backup");
 
+  const cover = await sharp({ create: { width: 12, height: 12, channels: 3, background: "#2d4167" } }).webp().toBuffer();
+  const { rows: [news] } = await source.query(
+    "UPDATE project_news SET cover_asset = NULL, cover_image = $1, cover_alt = $2 WHERE id = (SELECT max(id) FROM project_news) RETURNING id",
+    [cover, "Foto warta uji restore"],
+  );
   const snapshot = await backup({ retention: true });
   const checked = await verify(snapshot);
   assert.equal(checked.manifest.version, 2);
@@ -298,6 +304,9 @@ try {
   assert.equal((await restored.query("SELECT 1 FROM archive_pending_uploads")).rowCount, 0);
   assert.equal((await restored.query("SELECT 1 FROM auth_session_revocations")).rowCount, 1);
   assert.equal((await restored.query("SELECT 1 FROM guest_visit_windows")).rowCount, 0);
+  const { rows: [restoredNews] } = await restored.query("SELECT cover_image, cover_alt FROM project_news WHERE id = $1", [news.id]);
+  assert.deepEqual(restoredNews.cover_image, cover);
+  assert.equal(restoredNews.cover_alt, "Foto warta uji restore");
   const auditFolder = checked.manifest.auditArchives[0].folder;
   assert.deepEqual(await readFile(join(sourceAudits, auditFolder, "audit.jsonl.gz")), await readFile(join(restoredAudits, auditFolder, "audit.jsonl.gz")));
   const { rows: [restoredUser] } = await restored.query("SELECT name, password FROM users WHERE id = $1", [user.id]);
