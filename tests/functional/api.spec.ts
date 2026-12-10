@@ -83,6 +83,15 @@ test.describe("API Super Admin", () => {
       params: { q: "pembangunan jalan" },
     }));
     expect(matches).toContainEqual({ code: "600.1.8", title: "Pembangunan Jalan", source_page: 96 });
+    for (const [code, title] of [
+      ["600.1.8.3", "Pengelolaan Gedometrik, Perkerasan, dan Drainage"],
+      ["600.1.10", "Pengelolaan Jembatan"],
+    ]) {
+      const exactMatches = await json<ArchiveClassification[]>(await request.get("/api/archive-classifications", {
+        params: { q: code },
+      }));
+      expect(exactMatches[0]).toEqual({ code, title, source_page: 96 });
+    }
 
     const post = (data: ReturnType<typeof archiveInput> | Omit<ReturnType<typeof archiveInput>, "kode_klasifikasi_arsip">) =>
       request.post("/api/projects", { headers: origin(), data });
@@ -90,6 +99,8 @@ test.describe("API Super Admin", () => {
     const { kode_klasifikasi_arsip, ...withoutClassification } = input;
     expect((await json<{ error: string }>(await post(withoutClassification), 400)).error).toMatch(/klasifikasi arsip wajib/i);
     expect((await json<{ error: string }>(await post({ ...input, kode_klasifikasi_arsip: "600.9999" }), 400)).error)
+      .toMatch(/tidak tercantum/i);
+    expect((await json<{ error: string }>(await post({ ...input, kode_klasifikasi_arsip: "600.1.08" }), 400)).error)
       .toMatch(/tidak tercantum/i);
     const { project: first } = await json<{ project: ProjectDataWithDivision }>(await post(input), 201);
     const { project: second } = await json<{ project: ProjectDataWithDivision }>(await post(archiveInput(1)), 201);
