@@ -46,8 +46,10 @@ export default function ArchiveClassificationField({ value, onChange, required =
       <label htmlFor={id} className="dash-label">
         Kode Klasifikasi Arsip {required && <span className="text-red-600">*</span>}
       </label>
-      <p className="text-xs text-steel">
-        Cari kode atau uraian kegiatan dalam Lampiran Perwal Yogyakarta Nomor 23 Tahun 2024, lalu pilih klasifikasi yang sesuai.
+      <p id={`${id}-hint`} className="text-xs text-steel">
+        Pilih kode sesuai Lampiran Perwal Yogyakarta Nomor 23 Tahun 2024. Pada kode <code>600.1.8</code>,
+        tiga digit awal (<code>600</code>) adalah klasifikasi primer, <code>1</code> adalah sekunder,
+        dan <code>8</code> adalah rincian Pembangunan Jalan.
       </p>
       <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <input
@@ -62,6 +64,7 @@ export default function ArchiveClassificationField({ value, onChange, required =
         />
         <select
           id={id}
+          aria-describedby={`${id}-hint`}
           className="dash-field min-w-0"
           value={value}
           required={required}
