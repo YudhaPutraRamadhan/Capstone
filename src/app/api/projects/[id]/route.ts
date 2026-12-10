@@ -12,6 +12,7 @@ import { authorizeAttachments } from "@/lib/attachment-access";
 import type { ProjectData, ProjectDataWithDivision } from "@/types";
 import { validateKodeArsip, validateProjectText, validateNilaiProyek } from "@/lib/utils";
 import { ARCHIVE_CODE_CONFLICT, isArchiveCodeConflict } from "@/lib/archive-code";
+import { requireArchiveClassification } from "@/lib/archive-classification";
 import { ArchiveVersionError, requireArchiveVersion, assertArchiveVersion } from "@/lib/archive-version";
 
 interface RouteContext {
@@ -143,7 +144,7 @@ export async function PUT(
 
     if (!kodeArsip) {
       return NextResponse.json(
-        { error: "Kode arsip tidak boleh kosong" },
+        { error: "Nomor registrasi arsip tidak boleh kosong" },
         { status: 400 }
       );
     }
@@ -166,6 +167,10 @@ export async function PUT(
     if (!kodeCheck.valid) {
       return NextResponse.json({ error: kodeCheck.message }, { status: 400 });
     }
+
+    const classificationCode = body.kode_klasifikasi_arsip === undefined
+      ? existingProject.kode_klasifikasi_arsip
+      : await requireArchiveClassification(body.kode_klasifikasi_arsip);
 
     const namaCheck = validateProjectText("Nama Proyek", namaProyek, 8, true, 2);
     if (!namaCheck.valid) {
@@ -238,8 +243,9 @@ export async function PUT(
         file_ba = $13,
         file_spektek = $14,
         file_rab = $15,
-        file_asb_drawing = $16
-      WHERE id = $17 AND version = $18
+        file_asb_drawing = $16,
+        kode_klasifikasi_arsip = $17
+      WHERE id = $18 AND version = $19
       `,
       [
         kodeArsip,
@@ -258,6 +264,7 @@ export async function PUT(
         attachments.file_spektek,
         attachments.file_rab,
         attachments.file_asb_drawing,
+        classificationCode,
         projectId,
         expectedVersion,
       ]

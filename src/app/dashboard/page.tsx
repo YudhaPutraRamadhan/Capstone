@@ -620,6 +620,7 @@ function DashboardPageContent() {
                       </button>
                       <p className="mt-1 text-xs leading-relaxed wrap-anywhere text-steel">
                         <span className="font-mono">{project.kode_arsip}</span>
+                        {project.kode_klasifikasi_arsip && <span> · Klasifikasi <span className="font-mono">{project.kode_klasifikasi_arsip}</span></span>}
                         <span className="md:hidden"> · {project.tahun}{project.division_code ? ` · ${project.division_code}` : ""}</span>
                       </p>
                       {project.lokasi && <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-steel">{project.lokasi}</p>}
@@ -794,6 +795,9 @@ function DashboardPageContent() {
                   <h3 id="archive-detail-title" className="mt-1 text-base font-bold text-[#0a1317] line-clamp-1">
                     {detailProject.nama_proyek}
                   </h3>
+                  <p className="mt-1 text-xs text-steel">
+                    Klasifikasi arsip <span className="font-mono">{detailProject.kode_klasifikasi_arsip ?? "Belum diisi"}</span>
+                  </p>
                 </div>
               </div>
 

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
 import PageHeader from "@/components/dashboard/PageHeader";
+import ArchiveClassificationField from "@/components/dashboard/ArchiveClassificationField";
 import {
   formatRupiah,
   parseRupiah,
@@ -55,6 +56,7 @@ export default function TambahProyekPage() {
   // Form state
   const [formData, setFormData] = useState({
     kode_arsip: "",
+    kode_klasifikasi_arsip: "",
     tahun: new Date().getFullYear(),
     division_id: "",
     program: "",
@@ -148,7 +150,7 @@ export default function TambahProyekPage() {
     setFormData((prev) => {
       const next = { ...prev, [name]: value };
 
-      // Khusus kode arsip manual: kapitalisasi otomatis, hanya huruf, angka, dan strip (-), maksimal 10 karakter
+      // Nomor registrasi manual hanya menerima huruf, angka, dan tanda hubung.
       if (name === "kode_arsip") {
         next.kode_arsip = value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 10);
       }
@@ -157,8 +159,6 @@ export default function TambahProyekPage() {
     });
   };
 
-  // Helper untuk menerapkan template kode arsip rekomendasi auto-increment
-  // Auto-increment diatur otomatis via server
   const handleNilaiChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawVal = e.target.value;
     const numeric = parseRupiah(rawVal);
@@ -235,6 +235,10 @@ export default function TambahProyekPage() {
     // Validasi Kode Arsip
     if (!kodeCheck.valid) {
       setErrorMessage(kodeCheck.message);
+      return;
+    }
+    if (!formData.kode_klasifikasi_arsip) {
+      setErrorMessage("Kode klasifikasi arsip wajib dipilih.");
       return;
     }
 
@@ -329,6 +333,7 @@ export default function TambahProyekPage() {
       // 2. Submit project payload
       const payload = {
         kode_arsip: formData.kode_arsip.trim(),
+        kode_klasifikasi_arsip: formData.kode_klasifikasi_arsip,
         tahun: Number(formData.tahun),
         division_id: Number(formData.division_id),
         program: formData.program.trim(),
@@ -519,11 +524,10 @@ export default function TambahProyekPage() {
               )}
             </div>
 
-            {/* Kode Arsip (Manual Input, Number & Hyphen, Max 10) */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label htmlFor="archive-add-kode_arsip" className="dash-label mb-2">
-                  Kode Arsip <span className="text-[#e41e3f]">*</span>
+                  Nomor Registrasi Arsip <span className="text-[#e41e3f]">*</span>
                 </label>
               </div>
               <input id="archive-add-kode_arsip"
@@ -547,7 +551,7 @@ export default function TambahProyekPage() {
               />
               <div className="mt-1.5 flex items-center justify-between">
                 <span className="text-[10px] text-[#5d6c7b]">
-                  Nomor surat / kode arsip manual (maks 10 karakter, huruf/angka &amp; strip -).
+                  Nomor registrasi unik, maksimal 10 karakter.
                 </span>
                 <span className="text-xs text-steel font-mono">
                   {formData.kode_arsip.length}/10
@@ -566,11 +570,16 @@ export default function TambahProyekPage() {
                   )
                 ) : touched.kode_arsip ? (
                   <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
-                    <AlertCircle className="w-3.5 h-3.5" /> Kode arsip wajib diisi
+                    <AlertCircle className="w-3.5 h-3.5" /> Nomor registrasi wajib diisi
                   </span>
                 ) : null}
               </div>
             </div>
+            <ArchiveClassificationField
+              required
+              value={formData.kode_klasifikasi_arsip}
+              onChange={(code) => setFormData((prev) => ({ ...prev, kode_klasifikasi_arsip: code }))}
+            />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">

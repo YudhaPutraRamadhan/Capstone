@@ -6,4 +6,4 @@ export function isArchiveCodeConflict(error: unknown): boolean {
   ].includes(dbError.constraint ?? "");
 }
 
-export const ARCHIVE_CODE_CONFLICT = "Kode arsip sudah digunakan. Periksa kembali kode arsip dan gunakan kode lain.";
+export const ARCHIVE_CODE_CONFLICT = "Nomor registrasi arsip sudah digunakan. Gunakan nomor lain.";

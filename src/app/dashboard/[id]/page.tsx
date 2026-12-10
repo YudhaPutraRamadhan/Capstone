@@ -368,9 +368,16 @@ export default function DetailProyekPage() {
 
             <div className="space-y-4 text-sm">
               <div>
-                <span className="text-xs text-slate-500 block">Kode Registrasi Arsip</span>
+                <span className="text-xs text-slate-500 block">Nomor Registrasi Arsip</span>
                 <span className="font-mono font-semibold text-slate-900">
                   {project.kode_arsip}
+                </span>
+              </div>
+
+              <div>
+                <span className="text-xs text-slate-500 block">Kode Klasifikasi Arsip</span>
+                <span className="font-mono font-semibold text-slate-900">
+                  {project.kode_klasifikasi_arsip ?? "Belum diisi"}
                 </span>
               </div>
 

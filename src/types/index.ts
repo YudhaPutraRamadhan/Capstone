@@ -56,6 +56,7 @@ export interface ProjectData {
   version: number;
   updated_at: string;
   kode_arsip: string;
+  kode_klasifikasi_arsip: string | null;
   tahun: number;
   division_id: number;
   program: string;
@@ -82,6 +83,12 @@ export interface ProjectData {
   is_deleted?: boolean;
   deleted_at?: string | null;
   deleted_by?: number | null;
+}
+
+export interface ArchiveClassification {
+  code: string;
+  title: string;
+  source_page: number;
 }
 
 export interface ProjectDataWithDivision extends ProjectData {

@@ -22,7 +22,7 @@ let divisionId;
 let child;
 let rateKey;
 
-const projectBody = (kode_arsip) => ({ kode_arsip, tahun: 2026, division_id: 1,
+const projectBody = (kode_arsip) => ({ kode_arsip, kode_klasifikasi_arsip: "600.1.8", tahun: 2026, division_id: 1,
   program: "Program Pembangunan", kegiatan: "Pemeliharaan Jalan", lokasi: "Yogyakarta",
   nilai_proyek: 15000000, nama_proyek: "Pemeliharaan Jalan Kota" });
 const freshCode = () => "R" + randomBytes(4).toString("hex").toUpperCase();

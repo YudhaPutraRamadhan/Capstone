@@ -203,7 +203,7 @@ try {
     assert.equal(uploadResponse.status, 200);
     const file = await uploadResponse.json();
     const created = await postJson(base, "/api/projects", { kode_arsip: "B" + randomBytes(4).toString("hex").toUpperCase(),
-      tahun: 2026, division_id: 1, program: "Program Pembangunan", kegiatan: "Pemeliharaan Jalan", lokasi: "Yogyakarta",
+      kode_klasifikasi_arsip: "600.1.8", tahun: 2026, division_id: 1, program: "Program Pembangunan", kegiatan: "Pemeliharaan Jalan", lokasi: "Yogyakarta",
       nilai_proyek: 15000000, nama_proyek: "Pemeliharaan Jalan Awal", file_spk: file.filePath, file_spmk: file.filePath, file_ba: file.filePath,
       uploadReceipts: { file_spk: file.uploadReceipt, file_spmk: file.uploadReceipt, file_ba: file.uploadReceipt } }, archiveCookie);
     assert.equal(created.status, 201);

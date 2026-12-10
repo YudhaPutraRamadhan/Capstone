@@ -44,7 +44,7 @@ describe("matriks otorisasi arsip", () => {
 
 describe("proyeksi metadata arsip", () => {
   const project = {
-    id: 42, version: 3, updated_at: "2026-01-15T00:00:00Z", kode_arsip: "BM-42", tahun: 2026,
+    id: 42, version: 3, updated_at: "2026-01-15T00:00:00Z", kode_arsip: "BM-42", kode_klasifikasi_arsip: "600.1.8", tahun: 2026,
     division_id: 4, division_name: "Bina Marga", division_code: "BM", program: "Penyelenggaraan jalan",
     kegiatan: "Perbaikan jalan", sub_kegiatan: "Perawatan berkala", lokasi: "Yogyakarta",
     nilai_proyek: 100_000, nama_proyek: "Perawatan jalan uji", deskripsi_singkat: "Fixture arsip",
@@ -57,7 +57,7 @@ describe("proyeksi metadata arsip", () => {
     const result = archiveDto({ ...staff, division_id: 5 }, project);
 
     expect(result).toMatchObject({
-      kode_arsip: "BM-42", file_spk: null, file_spmk: null, has_spk: true, has_spmk: false,
+      kode_arsip: "BM-42", kode_klasifikasi_arsip: "600.1.8", file_spk: null, file_spmk: null, has_spk: true, has_spmk: false,
     });
     expect(result).not.toHaveProperty("uploadReceipt");
   });

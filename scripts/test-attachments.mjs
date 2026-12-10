@@ -46,6 +46,7 @@ const original = await uploadPdf();
 const replacement = await uploadPdf();
 const makeProject = () => project("", "POST", {
   kode_arsip: "T-" + randomBytes(3).toString("hex").toUpperCase(),
+  kode_klasifikasi_arsip: "600.1.8",
   tahun: 2026,
   division_id: 1,
   program: "Program Pembangunan",
