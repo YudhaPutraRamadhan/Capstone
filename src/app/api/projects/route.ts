@@ -13,6 +13,8 @@ import {
   escapeCsvField,
   isDocumentComplete,
   countDocuments,
+  parseTahunAnggaran,
+  TAHUN_ANGGARAN_PETUNJUK,
   validateProjectText,
   validateNilaiProyek,
 } from "@/lib/utils";
@@ -401,10 +403,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const tahunNum = parseInt(tahun, 10);
-    if (isNaN(tahunNum) || tahunNum < 2000 || tahunNum > 2030) {
+    const tahunNum = parseTahunAnggaran(tahun);
+    if (tahunNum === null) {
       return NextResponse.json(
-        { error: "Tahun proyek tidak valid" },
+        { error: TAHUN_ANGGARAN_PETUNJUK },
         { status: 400 }
       );
     }

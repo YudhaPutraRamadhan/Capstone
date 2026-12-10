@@ -31,7 +31,7 @@ async function fillArchiveForm(page: Page, input: Input, staff = false) {
     await expect(division).toBeEnabled();
     await division.selectOption(String(input.division_id));
   }
-  await page.getByLabel(/Tahun Anggaran/).selectOption(String(input.tahun));
+  await page.getByRole("textbox", { name: "Tahun Anggaran" }).fill(String(input.tahun));
   await page.getByRole("searchbox", { name: "Cari kode atau uraian klasifikasi" }).fill(input.kode_klasifikasi_arsip);
   await page.getByLabel(/^Kode Klasifikasi Arsip/).selectOption(input.kode_klasifikasi_arsip);
   for (const [label, value] of [
@@ -60,7 +60,7 @@ async function addArchive(page: Page, input: Input, staff = false) {
   const { project } = await json<ArchiveResponse>(await saved, 201);
   await expect(page).toHaveURL(/\/dashboard$/);
   expect(project).toMatchObject({
-    kode_klasifikasi_arsip: input.kode_klasifikasi_arsip, division_id: input.division_id,
+    kode_klasifikasi_arsip: input.kode_klasifikasi_arsip, division_id: input.division_id, tahun: input.tahun,
   });
   return project;
 }
@@ -70,15 +70,18 @@ async function createArchiveViaApi(page: Page, input: Input) {
   return (await json<ArchiveResponse>(result, 201)).project;
 }
 
-async function editArchive(page: Page, id: number, name: string) {
+async function editArchive(page: Page, id: number, name: string, tahun: number) {
   await page.goto(`/dashboard/${id}/edit`);
   await expect(page.getByLabel(/Nomor Registrasi Arsip/i)).toHaveCount(0);
   await page.getByLabel(/Nama Pekerjaan/).fill(name);
+  await page.getByRole("textbox", { name: "Tahun Anggaran" }).fill(String(tahun));
   const saved = projectRequest(page, "PUT", `/api/projects/${id}`);
   await page.getByRole("button", { name: "Simpan Perubahan" }).click();
   expect((await saved).status()).toBe(200);
   await expect(page).toHaveURL(new RegExp(`/dashboard/${id}$`));
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  const project = await json<ProjectDataWithDivision>(await page.request.get(`/api/projects/${id}`));
+  expect(project.tahun).toBe(tahun);
 }
 
 test.describe("dashboard Super Admin", () => {
@@ -152,7 +155,7 @@ test.describe("dashboard Super Admin", () => {
   });
 
   test("FT-23 dan FT-52 tambah arsip lintas bidang dan temukan catatannya di log", async ({ page }) => {
-    const input = archiveInput(2, "Peningkatan Saluran Air Percontohan");
+    const input = { ...archiveInput(2, "Peningkatan Saluran Air Percontohan"), tahun: 2100 };
     const project = await addArchive(page, input);
     const response = await page.request.get("/api/activity-logs", { params: { action: "CREATE_PROJECT", search: project.nama_proyek } });
     const { logs } = await json<{ logs: { description: string }[] }>(response);
@@ -160,9 +163,22 @@ test.describe("dashboard Super Admin", () => {
     expect(logs[0].description).toContain(input.kode_klasifikasi_arsip);
   });
 
+  test("kolom Tahun Anggaran menolak huruf dan tahun di luar rentang", async ({ page }) => {
+    await fillArchiveForm(page, archiveInput(2));
+    const year = page.getByRole("textbox", { name: "Tahun Anggaran" });
+    await year.fill("20");
+    await year.press("a");
+    await expect(year).toHaveValue("20");
+
+    await year.fill("2101");
+    await page.getByRole("button", { name: "Simpan Arsip Proyek" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("2000–2100");
+    await expect(page).toHaveURL(/\/dashboard\/tambah$/);
+  });
+
   test("FT-29 Super Admin mengubah proyek bidang lain", async ({ page }) => {
     const project = await createArchiveViaApi(page, archiveInput(2));
-    await editArchive(page, project.id, "Perbaikan Saluran Lingkungan");
+    await editArchive(page, project.id, "Perbaikan Saluran Lingkungan", 2000);
   });
 
   test("FT-33 dan FT-53 pindahkan arsip ke kotak sampah lalu pulihkan", async ({ page }) => {
@@ -213,7 +229,7 @@ test.describe("dashboard staf", () => {
 
   test("FT-30 staf mengubah proyek milik bidang sendiri", async ({ page }) => {
     const project = await addArchive(page, archiveInput(1), true);
-    await editArchive(page, project.id, "Pemeliharaan Jembatan Lingkungan");
+    await editArchive(page, project.id, "Pemeliharaan Jembatan Lingkungan", 2100);
   });
 
   test("FT-56 formulir staf meminta SPK, SPMK, dan Berita Acara sebelum menyimpan", async ({ page }) => {
