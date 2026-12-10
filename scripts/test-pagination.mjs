@@ -104,7 +104,7 @@ async function main() {
       searched.data.every((p) =>
         [
           p.nama_proyek,
-          p.kode_arsip,
+          p.kode_klasifikasi_arsip,
           p.program,
           p.kegiatan,
           p.sub_kegiatan,

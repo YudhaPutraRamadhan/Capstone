@@ -49,7 +49,7 @@ POST pembuatan tidak membutuhkan versi; PostgreSQL menetapkan versi awal 1.
 | 409 / `ARCHIVE_VERSION_CONFLICT` | Snapshot sudah usang. Respons memuat `currentVersion` dan `updatedAt`, tanpa isi arsip. |
 | 401 / 403 / 404 | Pemeriksaan sesi, bidang, atau status arsip tetap berlaku dan dapat mendahului pemeriksaan versi. |
 
-Konflik kode arsip dan larangan mengedit kotak sampah tetap memiliki respons 409 tersendiri.
+Larangan mengedit kotak sampah memiliki respons 409 tersendiri.
 Nomor `currentVersion` dalam respons konflik adalah informasi untuk diagnosis, bukan izin
 untuk langsung mengulang payload lama. Klien harus mengambil dan meninjau ulang snapshot baru.
 

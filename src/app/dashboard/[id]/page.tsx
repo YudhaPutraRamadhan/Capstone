@@ -368,16 +368,9 @@ export default function DetailProyekPage() {
 
             <div className="space-y-4 text-sm">
               <div>
-                <span className="text-xs text-slate-500 block">Nomor Registrasi Arsip</span>
-                <span className="font-mono font-semibold text-slate-900">
-                  {project.kode_arsip}
-                </span>
-              </div>
-
-              <div>
                 <span className="text-xs text-slate-500 block">Kode Klasifikasi Arsip</span>
                 <span className="font-mono font-semibold text-slate-900">
-                  {project.kode_klasifikasi_arsip ?? "Belum diisi"}
+                  {project.kode_klasifikasi_arsip ?? "Belum diklasifikasikan"}
                 </span>
               </div>
 
@@ -578,8 +571,7 @@ export default function DetailProyekPage() {
                 Apakah Anda yakin ingin menghapus arsip{" "}
                 <strong className="text-slate-800 font-semibold">
                   {project.nama_proyek}
-                </strong>{" "}
-                ({project.kode_arsip})? Tindakan ini tidak dapat dibatalkan.
+                </strong>? Tindakan ini tidak dapat dibatalkan.
               </p>
             </div>
 

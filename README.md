@@ -161,7 +161,7 @@ Menggunakan pendekatan **Thematic Analysis (Analisis Tematik)** yang mengelompok
 | 2 | **Fitur Role-Based Access Control (Otorisasi)** | Penentu hak akses yang berjalan otomatis setelah pengguna berhasil masuk ke sistem, membedakan kewenangan secara ketat antara Super Admin, User Biasa, dan Pengguna Eksternal. |
 | 3 | **Fitur Tampilan Dashboard** | Antarmuka utama sistem yang menyajikan seluruh rekapitulasi data arsip proyek strategis dalam format tabel datar untuk memaksimalkan fungsionalitas pembacaan data secara cepat tanpa elemen visual yang rumit. |
 | 4 | **Fitur Pencarian dan Detail Data Proyek** | Pencarian berbasis kata kunci pada kolom tabel untuk memfilter berkas proyek secara instan, serta kapabilitas membuka detail informasi data secara mendalam. Terbuka bagi seluruh tingkat pengguna demi memfasilitasi transparansi informasi lintas bidang. |
-| 5 | **Fitur Tambah/Unggah Data Proyek** | Pegawai mengisi nomor registrasi unik, kode klasifikasi arsip, dan data pekerjaan. Arsip dapat memuat hingga enam jenis dokumen (`SPK`, `SPMK`, `BA`, `Spektek`, `RAB`, dan `Asb Drawing`) hingga 1 GiB per berkas. Staf wajib memiliki SPK, SPMK, dan BA saat membuat atau menyimpan perubahan arsip bidangnya. Super Admin dapat menyimpan arsip dengan lampiran yang belum lengkap. |
+| 5 | **Fitur Tambah/Unggah Data Proyek** | Pegawai memilih kode klasifikasi arsip dan mengisi data pekerjaan. PostgreSQL menetapkan ID unik untuk setiap arsip. Arsip dapat memuat hingga enam jenis dokumen (`SPK`, `SPMK`, `BA`, `Spektek`, `RAB`, dan `Asb Drawing`) hingga 1 GiB per berkas. Staf wajib memiliki SPK, SPMK, dan BA saat membuat atau menyimpan perubahan arsip bidangnya. Super Admin dapat menyimpan arsip dengan lampiran yang belum lengkap. |
 | 6 | **Fitur Ubah/Edit Data Proyek** | Memperbarui informasi teks deskripsi atau lampiran berkas proyek yang sudah ada di basis data. Akses edit bagi Super Admin terbuka secara global, sedangkan bagi User Biasa divalidasi oleh sistem dan hanya diizinkan pada dokumen milik divisinya sendiri. |
 | 7 | **Fitur Unduh File Dokumen** | Memberikan kapabilitas bagi Super Admin dan staf bidang pemilik arsip untuk mengunduh lampiran berkas proyek strategis secara langsung berupa berkas digital melalui halaman detail proyek yang menampilkan *checklist* 6 dokumen fisik. |
 | 8 | **Fitur Hapus Data Proyek** | Menghapus rekaman data proyek strategis secara permanen dari basis data (soft delete dengan catatan alasan + opsi hapus permanen). Hak operasional fitur ini dikunci secara mutlak dan hanya ditampilkan pada antarmuka Super Admin. |
@@ -229,7 +229,7 @@ erDiagram
 
     PROJECT_DATA {
         BIGSERIAL id PK "Auto Increment"
-        VARCHAR kode_arsip UK "Kode unik arsip proyek"
+        TEXT kode_klasifikasi_arsip FK "Kode klasifikasi Perwal"
         INTEGER tahun "Tahun anggaran (2023-2026)"
         INTEGER division_id FK "Menunjuk tabel divisions"
         VARCHAR program
@@ -307,8 +307,9 @@ erDiagram
 | `divisions.code` | `NOT NULL UNIQUE` | Kode singkat unit kerja dipakai sebagai label ringkas pada tabel dan badge antarmuka. |
 | `users.username` | `NOT NULL UNIQUE` | Menjaga keunikan identitas masuk seluruh akun sistem. |
 | `users.division_id` | *Nullable* | Super Admin beroperasi lintas divisi sehingga tidak terikat pada satu divisi (bernilai `null`). |
-| `project_data.kode_arsip` | `NOT NULL UNIQUE` | Nomor registrasi manual yang unik per arsip. |
-| `project_data.kode_klasifikasi_arsip` | `REFERENCES archive_classifications(code)` | Klasifikasi resmi berdasarkan jenis arsip. Arsip lama dapat memiliki nilai kosong sampai diklasifikasikan. |
+| `project_data.id` | `PRIMARY KEY` | ID internal yang dibuat otomatis oleh PostgreSQL. |
+| `project_data.kode_klasifikasi_arsip` | `REFERENCES archive_classifications(code)` | Satu klasifikasi resmi dapat digunakan beberapa arsip. Arsip lama dapat memiliki nilai kosong sampai diklasifikasikan. |
+| `project_data.kode_arsip` | *Nullable* | Nomor registrasi historis dari versi sebelumnya. Migrasi 015 menyimpan nilai lama sebagai riwayat. |
 | `project_data.file_*` (6 kolom) | *Nullable* | Berkas kontrak dan teknis boleh diunggah bertahap mengikuti progres pekerjaan proyek. |
 | `project_data.division_id` & `uploaded_by` | `NOT NULL` + *Foreign Key* | Menjaga konsistensi data; setiap arsip wajib memiliki kepemilikan divisi dan pengunggah yang jelas. |
 | `project_data.is_deleted` & `deleted_at` & `deleted_by` | *Soft Delete* | Data yang dihapus tidak langsung hilang permanen, melainkan dipindahkan ke kotak sampah dengan catatan alasan, sehingga dapat dipulihkan. |
@@ -434,7 +435,7 @@ classDiagram
     }
     class ProjectData {
         +int id
-        +string kode_arsip
+        +string kode_klasifikasi_arsip
         +int tahun
         +int division_id
         +string program
@@ -528,7 +529,7 @@ Rancangan *wireframe* halaman utama (**Sistem Arsip Proyek Strategis**) terdiri 
    * Dropdown filter `Tahun`, `Bidang`, dan `Status Berkas` (Lengkap / Belum Lengkap)
    * Tombol `Reset Filter` untuk mengembalikan kondisi awal
 6. **Tabel Utama (Rekapitulasi Arsip):**
-   * Kolom Tabel: `No`, `Kode Arsip`, `Nama Proyek`, `Bidang`, `Tahun`, `Lokasi`, `Nilai Proyek`, `Status Berkas`, dan `Aksi`.
+   * Kolom pekerjaan menampilkan nama proyek, kode klasifikasi, dan lokasi. Tabel juga memuat bidang, tahun, nilai proyek, status berkas, dan tindakan.
    * `Status Berkas` ditampilkan sebagai *badge* berwarna (hijau *Lengkap* atau amber *Belum Lengkap (n/6)*).
    * Kolom `Aksi` memuat: `Lihat Detail` (ikon mata), `Edit` (ikon pensil, nonaktif bila proyek bukan milik divisi pengguna), dan `Hapus` (ikon tong sampah, **hanya bagi Super Admin**).
    * Unduhan berkas dilakukan melalui *modal* detail proyek yang memuat *checklist* 6 dokumen fisik.
@@ -586,8 +587,7 @@ Implementasi RBAC pada sistem ini tidak hanya mengandalkan penyembunyian tombol 
 | **Validasi payload** | Setiap field payload divalidasi secara *runtime* (bukan sekadar *cast* TypeScript), termasuk masa berlaku token (`exp`). |
 | **Proteksi cookie** | Atribut `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age` 8 jam, dan `Secure` otomatis aktif pada mode produksi. |
 | **Pembatasan laju (*rate limiting*)** | Login dan perubahan kata sandi memakai reservasi atomik di PostgreSQL: maksimal 5 percobaan tanpa keberhasilan, lalu blokir 10 menit. Blokir bertahan setelah restart, respons 429 memuat `Retry-After`, dan keberhasilan hanya membersihkan counter jika belum ada percobaan lebih baru. |
-| **Nomor registrasi arsip** | Diisi manual dengan maksimal 10 karakter. Indeks unik setelah normalisasi huruf dan spasi melindungi arsip aktif dan kotak sampah. Konflik mengembalikan 409. |
-| **Kode klasifikasi arsip** | Arsip baru wajib memilih kode dalam Lampiran Perwal Yogyakarta Nomor 23 Tahun 2024. Satu kode dapat dipakai oleh beberapa arsip. Migrasi 014 memasang katalog 2.988 kode untuk pencarian lokal dan pemeriksaan di server. [Perwal di JDIH Kota Yogyakarta](https://jdih.jogjakota.go.id/home/produk_hukum/detail/3535) |
+| **Kode klasifikasi arsip** | Arsip baru wajib memilih kode dalam Lampiran Perwal Yogyakarta Nomor 23 Tahun 2024. Satu kode dapat dipakai oleh beberapa arsip. PostgreSQL membedakan setiap arsip dengan ID internal. Migrasi 014 memasang katalog 2.988 kode dan migrasi 015 memungkinkan arsip baru disimpan dengan satu kode klasifikasi. [Perwal di JDIH Kota Yogyakarta](https://jdih.jogjakota.go.id/home/produk_hukum/detail/3535) |
 | **Header keamanan & CSRF** | Halaman memakai CSP dengan nonce skrip baru per respons, `X-Frame-Options: DENY`, `Referrer-Policy`, dan `nosniff`. Seluruh mutasi memeriksa Origin atau Referer yang sesuai; request tanpa keduanya ditolak. Halaman dirender dinamis untuk nonce. Unggahan tetap streaming karena pemeriksaan hanya membaca header di handler. |
 | **Masa berlaku sesi** | 8 jam (timeout). Pengguna akan mendapat notifikasi saat sesi mendekati kedaluwarsa. |
 

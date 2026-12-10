@@ -164,43 +164,6 @@ export function validateUploadedFile(
 }
 
 /**
- * Validasi nomor registrasi arsip yang diisi manual.
- * - Menerima angka, huruf, dan simbol tanda hubung (-)
- * - Maksimal 10 karakter (contoh: BM-001, 01-12345, SDA-01, dll)
- */
-export const KODE_ARSIP_REGEX = /^[A-Z0-9\-]{1,10}$/;
-
-export function validateKodeArsip(
-  kode: string | null | undefined
-): { valid: boolean; message: string } {
-  const trimmed = (kode ?? "").trim().toUpperCase();
-  if (!trimmed) {
-    return { valid: false, message: "Nomor registrasi arsip wajib diisi." };
-  }
-  if (trimmed.length > 10) {
-    return {
-      valid: false,
-      message: "Nomor registrasi arsip maksimal 10 karakter.",
-    };
-  }
-  // Hanya menerima huruf, angka, dan tanda hubung (-)
-  if (!/^[A-Z0-9\-]+$/.test(trimmed)) {
-    return {
-      valid: false,
-      message: "Nomor registrasi arsip hanya boleh memuat huruf, angka, dan tanda hubung (-).",
-    };
-  }
-  // Harus memuat minimal karakter alfanumerik (tidak boleh hanya tanda hubung '-')
-  if (!/[A-Z0-9]/.test(trimmed)) {
-    return {
-      valid: false,
-      message: "Nomor registrasi arsip harus memuat angka atau huruf.",
-    };
-  }
-  return { valid: true, message: "Format nomor registrasi valid." };
-}
-
-/**
  * Validasi teks input proyek (Nama Proyek, Lokasi, Program, Kegiatan, Sub Kegiatan, Deskripsi)
  * Mencegah:
  * - Hanya angka (misal: 11111122344)

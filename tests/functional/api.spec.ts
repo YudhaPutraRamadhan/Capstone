@@ -46,7 +46,7 @@ test.describe("API Super Admin", () => {
 
   for (const [id, fields, message] of [
     ["FT-26", { nama_proyek: "" }, /Nama proyek wajib diisi/],
-    ["FT-27", { kode_arsip: "" }, /Nomor registrasi arsip wajib diisi/],
+    ["FT-27", { kode_klasifikasi_arsip: "" }, /Kode klasifikasi arsip wajib dipilih/],
     ["FT-28", { tahun: 1800 }, /Tahun proyek tidak valid/],
   ] as const) {
     test(`${id} menolak arsip dengan isian tidak valid`, async ({ request }) => {
@@ -72,8 +72,8 @@ test.describe("API Super Admin", () => {
     const { project: second } = await json<{ project: ProjectDataWithDivision }>(await post(archiveInput(1)), 201);
     expect(first.kode_klasifikasi_arsip).toBe(kode_klasifikasi_arsip);
     expect(second.kode_klasifikasi_arsip).toBe(kode_klasifikasi_arsip);
-    expect(first.kode_arsip).not.toBe(second.kode_arsip);
-    expect((await post(input)).status()).toBe(409);
+    expect(first.id).not.toBe(second.id);
+    expect(first).not.toHaveProperty("kode_arsip");
 
     const route = `/api/projects/${first.id}`;
     const put = (code: string) => request.put(route, {
@@ -81,7 +81,7 @@ test.describe("API Super Admin", () => {
     });
     expect((await put("600.9999")).status()).toBe(400);
     const { project: updated } = await json<{ project: ProjectDataWithDivision }>(await put("000.3.2"));
-    expect(updated).toMatchObject({ kode_arsip: first.kode_arsip, kode_klasifikasi_arsip: "000.3.2" });
+    expect(updated).toMatchObject({ id: first.id, kode_klasifikasi_arsip: "000.3.2" });
 
     const catalog = await json<{ projects: PublicProjectItem[] }>(
       await request.get("/api/public/projects", { params: { search: "000.3.2" } }),
@@ -89,6 +89,7 @@ test.describe("API Super Admin", () => {
     expect(catalog.projects).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: first.id, kode_klasifikasi_arsip: "000.3.2" }),
     ]));
+    expect(catalog.projects.find(({ id }) => id === first.id)).not.toHaveProperty("kode_arsip");
   });
 
   test("FT-32 dan FT-35 menolak edit atau hapus proyek yang tidak ditemukan", async ({ request }) => {
@@ -269,12 +270,12 @@ test.describe("API staf", () => {
 
   test("FT-57 API menolak arsip staf dengan SPK dan SPMK tanpa Berita Acara", async ({ request }) => {
     const seed = await json<ProjectDataWithDivision>(await request.get("/api/projects/1"));
-    const input = archiveInput(1);
+    const input = archiveInput(1, "Pemeliharaan Jalan Uji Lampiran Wajib");
     const response = await request.post("/api/projects", { headers: origin(), data: {
       ...input, file_spk: seed.file_spk, file_spmk: seed.file_spmk,
     } });
     expect((await json<{ error: string }>(response, 400)).error).toMatch(/^Berkas wajib belum tersedia: Berita Acara\./);
-    const list = await json<Paginated>(await request.get("/api/projects", { params: { search: input.kode_arsip, page: 1, limit: 5 } }));
+    const list = await json<Paginated>(await request.get("/api/projects", { params: { search: input.nama_proyek, page: 1, limit: 5 } }));
     expect(list.data).toHaveLength(0);
   });
 

@@ -70,8 +70,8 @@ async function seedCI() {
           id, kode_arsip, tahun, division_id, program, kegiatan, sub_kegiatan,
           lokasi, nilai_proyek, nama_proyek, deskripsi_singkat, file_spk,
           file_spmk, file_ba, file_spektek, file_rab, file_asb_drawing,
-          uploaded_at, uploaded_by, is_deleted
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, FALSE)
+          uploaded_at, uploaded_by, kode_klasifikasi_arsip, is_deleted
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, FALSE)
         ON CONFLICT (id) DO UPDATE SET
           nama_proyek = EXCLUDED.nama_proyek,
           is_deleted = FALSE`,
@@ -95,6 +95,7 @@ async function seedCI() {
           p.file_asb_drawing,
           p.uploaded_at,
           p.uploaded_by,
+          p.kode_klasifikasi_arsip ?? null,
         ]
       );
     }

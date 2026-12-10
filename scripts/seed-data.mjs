@@ -147,6 +147,7 @@ export const PROJECTS = [
   {
     "id": 1,
     "kode_arsip": "ARS-2026-BM-001",
+    "kode_klasifikasi_arsip": "600.1.8.3",
     "tahun": 2026,
     "division_id": 1,
     "program": "Program Penyelenggaraan Jalan Kota",

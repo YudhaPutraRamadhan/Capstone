@@ -55,7 +55,6 @@ export interface ProjectData {
   id: number;
   version: number;
   updated_at: string;
-  kode_arsip: string;
   kode_klasifikasi_arsip: string | null;
   tahun: number;
   division_id: number;

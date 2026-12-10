@@ -9,6 +9,6 @@ export async function GET() {
     throw error;
   }
   return NextResponse.json({
-    error: "Isi nomor registrasi arsip secara manual dan pilih kode klasifikasi sesuai pedoman.",
+    error: "Pilih kode klasifikasi arsip sesuai pedoman.",
   }, { status: 410, headers: { "Cache-Control": "no-store" } });
 }

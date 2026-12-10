@@ -42,7 +42,7 @@ export default function ArchiveClassificationField({ value, onChange, required =
   }, [term]);
 
   return (
-    <div className="min-w-0 space-y-2 md:col-span-3">
+    <div className="col-span-full min-w-0 space-y-2">
       <label htmlFor={id} className="dash-label">
         Kode Klasifikasi Arsip {required && <span className="text-red-600">*</span>}
       </label>

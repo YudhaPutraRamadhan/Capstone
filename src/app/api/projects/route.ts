@@ -5,7 +5,6 @@ import { query, queryOne } from "@/lib/db";
 import { getSession, isSuperAdmin } from "@/lib/auth";
 import type { ProjectDataWithDivision } from "@/types";
 import { logActivity } from "@/lib/audit";
-import { ARCHIVE_CODE_CONFLICT, isArchiveCodeConflict } from "@/lib/archive-code";
 import { requireArchiveClassification } from "@/lib/archive-classification";
 import { ArchiveAccessError, requireArchiveAccess, withArchiveWrite } from "@/lib/archive-access";
 import { archiveDto, canArchive, hasArchiveFile, type ArchiveFileField } from "@/lib/archive-authorization";
@@ -14,7 +13,6 @@ import {
   escapeCsvField,
   isDocumentComplete,
   countDocuments,
-  validateKodeArsip,
   validateProjectText,
   validateNilaiProyek,
 } from "@/lib/utils";
@@ -80,17 +78,16 @@ export async function GET(request: Request) {
     if (search) {
       conditions.push(`(
         p.nama_proyek ILIKE $${paramIdx} OR 
-        p.kode_arsip ILIKE $${paramIdx + 1} OR 
+        p.kode_klasifikasi_arsip ILIKE $${paramIdx + 1} OR
         p.program ILIKE $${paramIdx + 2} OR 
         p.kegiatan ILIKE $${paramIdx + 3} OR 
         p.sub_kegiatan ILIKE $${paramIdx + 4} OR 
         p.lokasi ILIKE $${paramIdx + 5} OR 
-        p.deskripsi_singkat ILIKE $${paramIdx + 6} OR
-        p.kode_klasifikasi_arsip ILIKE $${paramIdx + 7}
+        p.deskripsi_singkat ILIKE $${paramIdx + 6}
       )`);
       const term = `%${search}%`;
-      params.push(term, term, term, term, term, term, term, term);
-      paramIdx += 8;
+      params.push(term, term, term, term, term, term, term);
+      paramIdx += 7;
     }
 
     if (tahun && tahun !== "all") {
@@ -168,7 +165,7 @@ export async function GET(request: Request) {
 
       const headers = [
         "No",
-        "Nomor Registrasi Arsip",
+        "Kode Klasifikasi Arsip",
         "Tahun Anggaran",
         "Bidang / Unit Kerja",
         "Program",
@@ -189,7 +186,6 @@ export async function GET(request: Request) {
         "Tanggal Registrasi",
         "Petugas Pengunggah",
         "Status Arsip",
-        "Kode Klasifikasi Arsip",
       ];
 
       // Baris data mentah (belum di-escape) — dipakai baik untuk CSV maupun Excel.
@@ -198,7 +194,7 @@ export async function GET(request: Request) {
         const isComplete = isDocumentComplete(p);
         return [
           idx + 1,
-          p.kode_arsip,
+          p.kode_klasifikasi_arsip ?? "",
           p.tahun,
           `${p.division_name || "-"} (${p.division_code || "-"})`,
           p.program || "-",
@@ -214,7 +210,6 @@ export async function GET(request: Request) {
           p.uploaded_at ? String(p.uploaded_at).slice(0, 10) : "-",
           p.uploader_name || "-",
           p.is_deleted ? "Kotak Sampah" : "Aktif",
-          p.kode_klasifikasi_arsip ?? "",
         ];
       });
 
@@ -381,7 +376,6 @@ export async function POST(request: Request) {
     if (!json.ok) return json.response;
     const { body } = json;
     const {
-      kode_arsip,
       tahun,
       division_id,
       program,
@@ -403,13 +397,6 @@ export async function POST(request: Request) {
     if (!nama_proyek || typeof nama_proyek !== "string" || !nama_proyek.trim()) {
       return NextResponse.json(
         { error: "Nama proyek wajib diisi" },
-        { status: 400 }
-      );
-    }
-
-    if (!kode_arsip || typeof kode_arsip !== "string" || !kode_arsip.trim()) {
-      return NextResponse.json(
-        { error: "Nomor registrasi arsip wajib diisi" },
         { status: 400 }
       );
     }
@@ -456,16 +443,6 @@ export async function POST(request: Request) {
     if (!divCheck) {
       return NextResponse.json(
         { error: "Divisi yang dipilih tidak ditemukan" },
-        { status: 400 }
-      );
-    }
-
-    // Nomor registrasi arsip diisi manual dan unik.
-    const finalKodeArsip = String(kode_arsip || "").trim().toUpperCase();
-    const kodeCheck = validateKodeArsip(finalKodeArsip);
-    if (!kodeCheck.valid) {
-      return NextResponse.json(
-        { error: kodeCheck.message },
         { status: 400 }
       );
     }
@@ -541,7 +518,7 @@ export async function POST(request: Request) {
       const insertResult = (await client.query<{ id: number }>(
       `
       INSERT INTO project_data (
-        kode_arsip,
+        kode_klasifikasi_arsip,
         tahun,
         division_id,
         program,
@@ -558,13 +535,12 @@ export async function POST(request: Request) {
         file_rab,
         file_asb_drawing,
         uploaded_at,
-        uploaded_by,
-        kode_klasifikasi_arsip
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), $17, $18)
+        uploaded_by
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), $17)
       RETURNING id
       `,
       [
-        finalKodeArsip,
+        classificationCode,
         tahunNum,
         finalDivisionId,
         program?.trim() || "",
@@ -581,7 +557,6 @@ export async function POST(request: Request) {
         attachments.file_rab,
         attachments.file_asb_drawing,
         user.id,
-        classificationCode,
       ]
       )).rows[0];
 
@@ -612,7 +587,7 @@ export async function POST(request: Request) {
         action: "CREATE_PROJECT",
         entityType: "PROJECT",
         entityId: newProject.id,
-        description: `Menambahkan proyek baru '${newProject.nama_proyek}' (${newProject.kode_arsip})`,
+        description: `Menambahkan proyek baru '${newProject.nama_proyek}' (${classificationCode})`,
       });
     }
 
@@ -627,9 +602,6 @@ export async function POST(request: Request) {
     if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     if ((error as { code?: string }).code === "P0002") {
       return NextResponse.json({ error: "Lampiran telah dihapus. Unggah kembali berkas tersebut." }, { status: 409 });
-    }
-    if (isArchiveCodeConflict(error)) {
-      return NextResponse.json({ error: ARCHIVE_CODE_CONFLICT }, { status: 409 });
     }
     console.error("Create project error:", error);
     return NextResponse.json(

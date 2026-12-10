@@ -242,7 +242,7 @@ function DashboardPageContent() {
       }
       setNotification({
         type: "success",
-        message: `Arsip "${projectToRestore.kode_arsip}" berhasil dipulihkan ke daftar aktif.`,
+        message: `Arsip "${projectToRestore.nama_proyek}" berhasil dipulihkan ke daftar aktif.`,
       });
       setProjectToRestore(null);
       refreshProjects();
@@ -306,7 +306,7 @@ function DashboardPageContent() {
 
       setNotification({
         type: "success",
-        message: `Arsip "${projectToDelete.kode_arsip}" berhasil dipindahkan ke Kotak Sampah.`,
+        message: `Arsip "${projectToDelete.nama_proyek}" berhasil dipindahkan ke Kotak Sampah.`,
       });
       setProjectToDelete(null);
       setDeleteReason("");
@@ -350,7 +350,7 @@ function DashboardPageContent() {
 
       setNotification({
         type: "success",
-        message: `Arsip "${projectToHardDelete.kode_arsip}" berhasil dihapus permanen dari sistem.`,
+        message: `Arsip "${projectToHardDelete.nama_proyek}" berhasil dihapus permanen dari sistem.`,
       });
       setProjectToHardDelete(null);
 
@@ -619,8 +619,9 @@ function DashboardPageContent() {
                         {project.nama_proyek}
                       </button>
                       <p className="mt-1 text-xs leading-relaxed wrap-anywhere text-steel">
-                        <span className="font-mono">{project.kode_arsip}</span>
-                        {project.kode_klasifikasi_arsip && <span> · Klasifikasi <span className="font-mono">{project.kode_klasifikasi_arsip}</span></span>}
+                        {project.kode_klasifikasi_arsip
+                          ? <span className="font-mono">{project.kode_klasifikasi_arsip}</span>
+                          : "Belum diklasifikasikan"}
                         <span className="md:hidden"> · {project.tahun}{project.division_code ? ` · ${project.division_code}` : ""}</span>
                       </p>
                       {project.lokasi && <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-steel">{project.lokasi}</p>}
@@ -777,9 +778,6 @@ function DashboardPageContent() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-[#0a1317] bg-[#f1f4f7] px-2.5 py-0.5 rounded-full border border-[#dee3e9]">
-                      {detailProject.kode_arsip}
-                    </span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${
                         isDocumentComplete(detailProject)
@@ -796,7 +794,9 @@ function DashboardPageContent() {
                     {detailProject.nama_proyek}
                   </h3>
                   <p className="mt-1 text-xs text-steel">
-                    Klasifikasi arsip <span className="font-mono">{detailProject.kode_klasifikasi_arsip ?? "Belum diisi"}</span>
+                    {detailProject.kode_klasifikasi_arsip
+                      ? <>Klasifikasi arsip <span className="font-mono">{detailProject.kode_klasifikasi_arsip}</span></>
+                      : "Belum diklasifikasikan"}
                   </p>
                 </div>
               </div>
@@ -1060,8 +1060,7 @@ function DashboardPageContent() {
                 Pindahkan Arsip ke Kotak Sampah
               </h3>
               <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
-                Arsip <strong className="text-[#0a1317] font-mono">{projectToDelete.kode_arsip}</strong> –{" "}
-                <span className="font-semibold">{projectToDelete.nama_proyek}</span> akan dinonaktifkan dan disembunyikan dari tabel aktif serta katalog publik.
+                Arsip <strong className="text-[#0a1317]">{projectToDelete.nama_proyek}</strong> akan dinonaktifkan dan disembunyikan dari tabel aktif serta katalog publik.
               </p>
               <div className="mt-2.5 rounded-[14px] bg-[#eff6ff] border border-[#bfdbfe] p-3 text-[11px] text-[#1e40af]">
                 ℹ️ Data ini masih dapat dipulihkan sewaktu-waktu melalui tab <strong>Kotak Sampah</strong> oleh Super Admin.
@@ -1138,7 +1137,7 @@ function DashboardPageContent() {
               </h3>
               <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
                 Apakah Anda yakin ingin menghapus arsip{" "}
-                <strong className="text-[#0a1317] font-mono">{projectToHardDelete.kode_arsip}</strong> secara permanen?
+                <strong className="text-[#0a1317]">{projectToHardDelete.nama_proyek}</strong> secara permanen?
               </p>
               <div className="mt-3 rounded-[14px] bg-[#fff0f2] border border-[#fca5a5] p-3 text-[11px] text-[#e41e3f] font-semibold">
                 ⚠️ PERINGATAN: Tindakan ini permanen dan BENAR-BENAR TIDAK DAPAT DIBATALKAN. Seluruh data proyek dan file lampirannya akan dibersihkan dari server.
@@ -1195,10 +1194,7 @@ function DashboardPageContent() {
               </h3>
               <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
                 Apakah Anda ingin mengembalikan berkas arsip{" "}
-                <strong className="text-[#0a1317] font-mono">
-                  {projectToRestore.kode_arsip}
-                </strong>{" "}
-                – <span className="font-semibold">{projectToRestore.nama_proyek}</span> ke dalam daftar arsip aktif?
+                <strong className="text-[#0a1317]">{projectToRestore.nama_proyek}</strong> ke dalam daftar arsip aktif?
               </p>
             </div>
           </div>

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "@jest/globals";
 import {
   countDocuments, generateDivisionCode, getDocumentStatus, validateDivisionCode,
-  validateDivisionName, validateDivisionType, validateKodeArsip, validateNilaiProyek,
+  validateDivisionName, validateDivisionType, validateNilaiProyek,
   validateProjectText, validateUploadedFile,
 } from "@/lib/utils";
 
-describe("kode bidang dan kode arsip", () => {
+describe("kode bidang", () => {
   test.each(["BM", "  sda  ", "ABCDEFGHIJ"])("menerima kode bidang berisi 2–10 huruf (%s)", (code) => {
     expect(validateDivisionCode(code).valid).toBe(true);
   });
@@ -28,14 +28,6 @@ describe("kode bidang dan kode arsip", () => {
       expect(validateDivisionType(type).valid).toBe(valid);
     },
   );
-
-  test.each([" bm-1 ", "2026-00001"])("menerima kode arsip manual yang valid (%s)", (code) => {
-    expect(validateKodeArsip(code).valid).toBe(true);
-  });
-
-  test.each(["", "---", "BM/01", "DUABELAS1234"])("menolak kode arsip manual yang melanggar format (%s)", (code) => {
-    expect(validateKodeArsip(code).valid).toBe(false);
-  });
 });
 
 describe("teks proyek", () => {
