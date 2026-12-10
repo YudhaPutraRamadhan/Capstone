@@ -6,6 +6,7 @@ import { getSession, isSuperAdmin } from "@/lib/auth";
 import type { ProjectDataWithDivision } from "@/types";
 import { logActivity } from "@/lib/audit";
 import { ARCHIVE_CODE_CONFLICT, isArchiveCodeConflict } from "@/lib/archive-code";
+import { requireArchiveClassification } from "@/lib/archive-classification";
 import { ArchiveAccessError, requireArchiveAccess, withArchiveWrite } from "@/lib/archive-access";
 import { archiveDto, canArchive, hasArchiveFile, type ArchiveFileField } from "@/lib/archive-authorization";
 import { authorizeAttachments } from "@/lib/attachment-access";
@@ -84,11 +85,12 @@ export async function GET(request: Request) {
         p.kegiatan ILIKE $${paramIdx + 3} OR 
         p.sub_kegiatan ILIKE $${paramIdx + 4} OR 
         p.lokasi ILIKE $${paramIdx + 5} OR 
-        p.deskripsi_singkat ILIKE $${paramIdx + 6}
+        p.deskripsi_singkat ILIKE $${paramIdx + 6} OR
+        p.kode_klasifikasi_arsip ILIKE $${paramIdx + 7}
       )`);
       const term = `%${search}%`;
-      params.push(term, term, term, term, term, term, term);
-      paramIdx += 7;
+      params.push(term, term, term, term, term, term, term, term);
+      paramIdx += 8;
     }
 
     if (tahun && tahun !== "all") {
@@ -166,7 +168,7 @@ export async function GET(request: Request) {
 
       const headers = [
         "No",
-        "Kode Arsip",
+        "Nomor Registrasi Arsip",
         "Tahun Anggaran",
         "Bidang / Unit Kerja",
         "Program",
@@ -187,6 +189,7 @@ export async function GET(request: Request) {
         "Tanggal Registrasi",
         "Petugas Pengunggah",
         "Status Arsip",
+        "Kode Klasifikasi Arsip",
       ];
 
       // Baris data mentah (belum di-escape) — dipakai baik untuk CSV maupun Excel.
@@ -211,6 +214,7 @@ export async function GET(request: Request) {
           p.uploaded_at ? String(p.uploaded_at).slice(0, 10) : "-",
           p.uploader_name || "-",
           p.is_deleted ? "Kotak Sampah" : "Aktif",
+          p.kode_klasifikasi_arsip ?? "",
         ];
       });
 
@@ -405,7 +409,7 @@ export async function POST(request: Request) {
 
     if (!kode_arsip || typeof kode_arsip !== "string" || !kode_arsip.trim()) {
       return NextResponse.json(
-        { error: "Kode arsip wajib diisi" },
+        { error: "Nomor registrasi arsip wajib diisi" },
         { status: 400 }
       );
     }
@@ -456,7 +460,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validasi Kode Arsip resmi (manual input, max 10 karakter, alfanumerik & strip)
+    // Nomor registrasi arsip diisi manual dan unik.
     const finalKodeArsip = String(kode_arsip || "").trim().toUpperCase();
     const kodeCheck = validateKodeArsip(finalKodeArsip);
     if (!kodeCheck.valid) {
@@ -531,6 +535,7 @@ export async function POST(request: Request) {
     const numericNilaiProyek = typeof nilai_proyek === "number" ? nilai_proyek : parseInt(nilai_proyek || "0", 10) || 0;
 
     requireArchiveAccess(user, "create", { division_id: finalDivisionId });
+    const classificationCode = await requireArchiveClassification(body.kode_klasifikasi_arsip);
     const newProject = await withArchiveWrite(async (client) => {
       const attachments = await authorizeAttachments(user, { file_spk, file_spmk, file_ba, file_spektek, file_rab, file_asb_drawing }, body.uploadReceipts, client);
       const insertResult = (await client.query<{ id: number }>(
@@ -553,8 +558,9 @@ export async function POST(request: Request) {
         file_rab,
         file_asb_drawing,
         uploaded_at,
-        uploaded_by
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), $17)
+        uploaded_by,
+        kode_klasifikasi_arsip
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), $17, $18)
       RETURNING id
       `,
       [
@@ -575,6 +581,7 @@ export async function POST(request: Request) {
         attachments.file_rab,
         attachments.file_asb_drawing,
         user.id,
+        classificationCode,
       ]
       )).rows[0];
 

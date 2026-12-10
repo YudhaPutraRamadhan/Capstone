@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import PageHeader from "@/components/dashboard/PageHeader";
+import ArchiveClassificationField from "@/components/dashboard/ArchiveClassificationField";
 import { useUser } from "@/lib/UserContext";
 import { canArchive, isArchiveAdministrator } from "@/lib/archive-authorization";
 import { ARCHIVE_VERSION_CONFLICT, ARCHIVE_CONFLICT_MESSAGE } from "@/lib/archive-version";
@@ -79,6 +80,7 @@ export default function EditProyekPage() {
   // Form state
   const [formData, setFormData] = useState({
     kode_arsip: "",
+    kode_klasifikasi_arsip: "",
     tahun: new Date().getFullYear(),
     division_id: "",
     program: "",
@@ -181,6 +183,7 @@ export default function EditProyekPage() {
         // Populate fields
         setFormData({
           kode_arsip: project.kode_arsip || "",
+          kode_klasifikasi_arsip: project.kode_klasifikasi_arsip ?? "",
           tahun: project.tahun || new Date().getFullYear(),
           division_id: String(project.division_id || ""),
           program: project.program || "",
@@ -413,6 +416,7 @@ export default function EditProyekPage() {
       const payload = {
         version: projectVersion,
         kode_arsip: formData.kode_arsip.trim(),
+        kode_klasifikasi_arsip: formData.kode_klasifikasi_arsip || undefined,
         tahun: Number(formData.tahun),
         division_id: Number(formData.division_id),
         program: formData.program.trim(),
@@ -617,11 +621,10 @@ export default function EditProyekPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {/* Kode Arsip (Manual Input, Number & Hyphen, Max 10) */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label htmlFor="archive-edit-kode_arsip" className="dash-label mb-2">
-                  Kode Arsip <span className="text-red-500">*</span>
+                  Nomor Registrasi Arsip <span className="text-red-500">*</span>
                 </label>
               </div>
               <input id="archive-edit-kode_arsip"
@@ -635,7 +638,7 @@ export default function EditProyekPage() {
                 className="dash-field font-mono uppercase"
               />
               <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
-                <span>Nomor surat / kode arsip manual (maks 10 karakter, huruf/angka &amp; strip -).</span>
+                <span>Nomor registrasi unik, maksimal 10 karakter.</span>
                 <span className="font-mono text-slate-400">{formData.kode_arsip.length}/10</span>
               </div>
             </div>
@@ -689,6 +692,10 @@ export default function EditProyekPage() {
                 </span>
               )}
             </div>
+            <ArchiveClassificationField
+              value={formData.kode_klasifikasi_arsip}
+              onChange={(code) => setFormData((prev) => ({ ...prev, kode_klasifikasi_arsip: code }))}
+            />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">

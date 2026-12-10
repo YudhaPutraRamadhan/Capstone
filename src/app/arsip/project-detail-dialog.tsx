@@ -42,7 +42,8 @@ export default function ProjectDetailDialog({ project, onDismiss }: { project: P
   const [copyStatus, setCopyStatus] = useState<"idle" | "copying" | "copied" | "failed">("idle");
   const projectValue = formatRupiah(Number(project.nilai_proyek) || 0);
   const details = [
-    { label: "Kode arsip", value: project.kode_arsip },
+    { label: "Nomor registrasi arsip", value: project.kode_arsip },
+    { label: "Kode klasifikasi arsip", value: project.kode_klasifikasi_arsip ?? "–" },
     { label: "Tahun anggaran", value: project.tahun },
     { label: "Bidang / UPT", value: project.division_name },
     { label: "Lokasi", value: project.lokasi },

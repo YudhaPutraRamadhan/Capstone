@@ -53,7 +53,7 @@ async function upload(cookie) {
   return data;
 }
 const code = () => "A" + randomBytes(4).toString("hex").toUpperCase();
-const projectBody = (division = 1) => ({ kode_arsip: code(), tahun: 2026, division_id: division,
+const projectBody = (division = 1) => ({ kode_arsip: code(), kode_klasifikasi_arsip: "600.1.8", tahun: 2026, division_id: division,
   program: "Program Pembangunan", kegiatan: "Pemeliharaan Jalan", lokasi: "Yogyakarta",
   nilai_proyek: 15000000, nama_proyek: "Pemeliharaan Jalan Kota" });
 async function create(division = 1, files = {}, cookie = admin) {

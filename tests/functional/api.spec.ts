@@ -4,7 +4,8 @@ import { access, readFile, rename } from "node:fs/promises";
 import { basename, join } from "node:path";
 import ExcelJS from "exceljs";
 import pg from "pg";
-import type { ProjectDataWithDivision } from "@/types";
+import type { ArchiveClassification, ProjectDataWithDivision } from "@/types";
+import type { PublicProjectItem } from "@/app/api/public/projects/route";
 import { fixturePdf } from "../../scripts/lib/fixture-pdf.mjs";
 import { processPendingUploadCleanup } from "../../src/lib/archive-cleanup.mjs";
 import { archiveInput, authState, json, origin } from "./fixtures";
@@ -45,7 +46,7 @@ test.describe("API Super Admin", () => {
 
   for (const [id, fields, message] of [
     ["FT-26", { nama_proyek: "" }, /Nama proyek wajib diisi/],
-    ["FT-27", { kode_arsip: "" }, /Kode arsip wajib diisi/],
+    ["FT-27", { kode_arsip: "" }, /Nomor registrasi arsip wajib diisi/],
     ["FT-28", { tahun: 1800 }, /Tahun proyek tidak valid/],
   ] as const) {
     test(`${id} menolak arsip dengan isian tidak valid`, async ({ request }) => {
@@ -53,6 +54,42 @@ test.describe("API Super Admin", () => {
       expect((await json<{ error: string }>(invalid, 400)).error).toMatch(message);
     });
   }
+
+  test("klasifikasi arsip mengikuti katalog Perwal tanpa membatasi pemakaian ulang", async ({ request }) => {
+    const matches = await json<ArchiveClassification[]>(await request.get("/api/archive-classifications", {
+      params: { q: "pembangunan jalan" },
+    }));
+    expect(matches).toContainEqual({ code: "600.1.8", title: "Pembangunan Jalan", source_page: 96 });
+
+    const post = (data: ReturnType<typeof archiveInput> | Omit<ReturnType<typeof archiveInput>, "kode_klasifikasi_arsip">) =>
+      request.post("/api/projects", { headers: origin(), data });
+    const input = archiveInput(1);
+    const { kode_klasifikasi_arsip, ...withoutClassification } = input;
+    expect((await json<{ error: string }>(await post(withoutClassification), 400)).error).toMatch(/klasifikasi arsip wajib/i);
+    expect((await json<{ error: string }>(await post({ ...input, kode_klasifikasi_arsip: "600.9999" }), 400)).error)
+      .toMatch(/tidak tercantum/i);
+    const { project: first } = await json<{ project: ProjectDataWithDivision }>(await post(input), 201);
+    const { project: second } = await json<{ project: ProjectDataWithDivision }>(await post(archiveInput(1)), 201);
+    expect(first.kode_klasifikasi_arsip).toBe(kode_klasifikasi_arsip);
+    expect(second.kode_klasifikasi_arsip).toBe(kode_klasifikasi_arsip);
+    expect(first.kode_arsip).not.toBe(second.kode_arsip);
+    expect((await post(input)).status()).toBe(409);
+
+    const route = `/api/projects/${first.id}`;
+    const put = (code: string) => request.put(route, {
+      headers: origin(), data: { version: first.version, kode_klasifikasi_arsip: code },
+    });
+    expect((await put("600.9999")).status()).toBe(400);
+    const { project: updated } = await json<{ project: ProjectDataWithDivision }>(await put("000.3.2"));
+    expect(updated).toMatchObject({ kode_arsip: first.kode_arsip, kode_klasifikasi_arsip: "000.3.2" });
+
+    const catalog = await json<{ projects: PublicProjectItem[] }>(
+      await request.get("/api/public/projects", { params: { search: "000.3.2" } }),
+    );
+    expect(catalog.projects).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: first.id, kode_klasifikasi_arsip: "000.3.2" }),
+    ]));
+  });
 
   test("FT-32 dan FT-35 menolak edit atau hapus proyek yang tidak ditemukan", async ({ request }) => {
     const route = `/api/projects/${missingId}`;

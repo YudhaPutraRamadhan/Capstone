@@ -38,6 +38,7 @@ export const origin = () => ({ Origin: process.env.E2E_BASE_URL! });
 export function archiveInput(divisi: number, name = "Pemeliharaan Jalan Percontohan") {
   return {
     kode_arsip: `FT-${randomBytes(3).toString("hex").toUpperCase()}`,
+    kode_klasifikasi_arsip: "600.1.8",
     tahun: 2026,
     division_id: divisi,
     nama_proyek: name,

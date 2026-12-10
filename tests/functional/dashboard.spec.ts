@@ -31,8 +31,10 @@ async function fillArchiveForm(page: Page, input: Input, staff = false) {
     await division.selectOption(String(input.division_id));
   }
   await page.getByLabel(/Tahun Anggaran/).selectOption(String(input.tahun));
+  await page.getByRole("searchbox", { name: "Cari kode atau uraian klasifikasi" }).fill(input.kode_klasifikasi_arsip);
+  await page.getByLabel(/^Kode Klasifikasi Arsip/).selectOption(input.kode_klasifikasi_arsip);
   for (const [label, value] of [
-    [/Kode Arsip/, input.kode_arsip], [/Nama Pekerjaan/, input.nama_proyek],
+    [/Nomor Registrasi Arsip/, input.kode_arsip], [/Nama Pekerjaan/, input.nama_proyek],
     [/Lokasi Pelaksanaan/, input.lokasi], [/Nilai Proyek/, String(input.nilai_proyek)],
     [/^Program/, input.program], [/^Kegiatan/, input.kegiatan], [/Sub Kegiatan/, input.sub_kegiatan],
     [/Deskripsi Singkat/, input.deskripsi_singkat],
@@ -56,7 +58,9 @@ async function addArchive(page: Page, input: Input, staff = false) {
   await page.getByRole("button", { name: "Simpan Arsip Proyek" }).click();
   const { project } = await json<ArchiveResponse>(await saved, 201);
   await expect(page).toHaveURL(/\/dashboard$/);
-  expect(project).toMatchObject({ kode_arsip: input.kode_arsip, division_id: input.division_id });
+  expect(project).toMatchObject({
+    kode_arsip: input.kode_arsip, kode_klasifikasi_arsip: input.kode_klasifikasi_arsip, division_id: input.division_id,
+  });
   return project;
 }
 
