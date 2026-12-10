@@ -10,7 +10,7 @@ import { ArchiveAccessError, requireArchiveAccess, withArchiveWrite } from "@/li
 import { archiveDto, canArchive } from "@/lib/archive-authorization";
 import { authorizeAttachments } from "@/lib/attachment-access";
 import type { ProjectData, ProjectDataWithDivision } from "@/types";
-import { validateProjectText, validateNilaiProyek } from "@/lib/utils";
+import { parseTahunAnggaran, TAHUN_ANGGARAN_PETUNJUK, validateProjectText, validateNilaiProyek } from "@/lib/utils";
 import { requireArchiveClassification } from "@/lib/archive-classification";
 import { ArchiveVersionError, requireArchiveVersion, assertArchiveVersion } from "@/lib/archive-version";
 
@@ -131,7 +131,7 @@ export async function PUT(
     }
 
     const namaProyek = body.nama_proyek !== undefined ? String(body.nama_proyek).trim() : existingProject.nama_proyek;
-    const tahunNum = body.tahun !== undefined ? parseInt(body.tahun, 10) : existingProject.tahun;
+    const tahunNum = body.tahun === undefined ? existingProject.tahun : parseTahunAnggaran(body.tahun);
 
     if (!namaProyek) {
       return NextResponse.json(
@@ -140,9 +140,9 @@ export async function PUT(
       );
     }
 
-    if (isNaN(tahunNum) || tahunNum < 2000 || tahunNum > 2030) {
+    if (tahunNum === null) {
       return NextResponse.json(
-        { error: "Tahun proyek tidak valid" },
+        { error: TAHUN_ANGGARAN_PETUNJUK },
         { status: 400 }
       );
     }

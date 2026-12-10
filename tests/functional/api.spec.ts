@@ -47,13 +47,36 @@ test.describe("API Super Admin", () => {
   for (const [id, fields, message] of [
     ["FT-26", { nama_proyek: "" }, /Nama proyek wajib diisi/],
     ["FT-27", { kode_klasifikasi_arsip: "" }, /Kode klasifikasi arsip wajib dipilih/],
-    ["FT-28", { tahun: 1800 }, /Tahun proyek tidak valid/],
   ] as const) {
     test(`${id} menolak arsip dengan isian tidak valid`, async ({ request }) => {
       const invalid = await request.post("/api/projects", { headers: origin(), data: { ...archiveInput(2), ...fields } });
       expect((await json<{ error: string }>(invalid, 400)).error).toMatch(message);
     });
   }
+
+  test("FT-28 tambah dan edit arsip hanya menerima tahun anggaran 2000–2100", async ({ request }) => {
+    const post = (tahun: unknown) => request.post("/api/projects", {
+      headers: origin(), data: { ...archiveInput(2), tahun },
+    });
+    const { project } = await json<{ project: ProjectDataWithDivision }>(await post(2000), 201);
+    expect(project.tahun).toBe(2000);
+
+    const put = (tahun: unknown) => request.put(`/api/projects/${project.id}`, {
+      headers: origin(), data: { version: project.version, tahun },
+    });
+    for (const invalid of [1999, 2101, 2026.5, "2026abc", "2026.0", "2e3", "", null]) {
+      for (const response of [await post(invalid), await put(invalid)]) {
+        expect((await json<{ error: string }>(response, 400)).error).toContain("2000–2100");
+      }
+    }
+    const { project: updated } = await json<{ project: ProjectDataWithDivision }>(await put("2100"));
+    expect(updated.tahun).toBe(2100);
+
+    const { projects } = await json<{ projects: PublicProjectItem[] }>(
+      await request.get("/api/public/projects", { params: { tahun: "2100" } }),
+    );
+    expect(projects).toEqual(expect.arrayContaining([expect.objectContaining({ id: project.id, tahun: 2100 })]));
+  });
 
   test("klasifikasi arsip mengikuti katalog Perwal tanpa membatasi pemakaian ulang", async ({ request }) => {
     const matches = await json<ArchiveClassification[]>(await request.get("/api/archive-classifications", {

@@ -93,14 +93,25 @@ export function truncate(text: string, maxLength: number): string {
   return text.slice(0, maxLength) + "...";
 }
 
-/**
- * Pilihan tahun anggaran yang dapat diarsipkan DPUPKP (2000 - 2030),
- * diurutkan dari tahun terbaru ke terlama.
- */
+const MIN_TAHUN_ANGGARAN = 2000;
+const MAX_TAHUN_ANGGARAN = 2100;
+
+export const TAHUN_ANGGARAN_PETUNJUK = `Masukkan tahun anggaran ${MIN_TAHUN_ANGGARAN}–${MAX_TAHUN_ANGGARAN}.`;
+
 export const TAHUN_ANGGARAN_OPTIONS = Array.from(
-  { length: 2030 - 2000 + 1 },
-  (_, i) => String(2030 - i)
+  { length: MAX_TAHUN_ANGGARAN - MIN_TAHUN_ANGGARAN + 1 },
+  (_, i) => String(MAX_TAHUN_ANGGARAN - i)
 );
+
+export function parseTahunAnggaran(value: unknown): number | null {
+  if (typeof value !== "number" && (typeof value !== "string" || !/^[0-9]{4}$/.test(value))) {
+    return null;
+  }
+  const tahun = Number(value);
+  return Number.isInteger(tahun) && tahun >= MIN_TAHUN_ANGGARAN && tahun <= MAX_TAHUN_ANGGARAN
+    ? tahun
+    : null;
+}
 
 /**
  * Ekstensi berkas yang diizinkan untuk dokumen kearsipan proyek teknis DPUPKP

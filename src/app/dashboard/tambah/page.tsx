@@ -6,14 +6,16 @@ import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
 import PageHeader from "@/components/dashboard/PageHeader";
 import ArchiveClassificationField from "@/components/dashboard/ArchiveClassificationField";
+import BudgetYearField from "@/components/dashboard/BudgetYearField";
 import {
   formatRupiah,
   parseRupiah,
+  parseTahunAnggaran,
   validateProjectText,
   validateNilaiProyek,
   validateUploadedFile,
   getAllowedExtensionsForDocType,
-  TAHUN_ANGGARAN_OPTIONS,
+  TAHUN_ANGGARAN_PETUNJUK,
 } from "@/lib/utils";
 import type { Division } from "@/types";
 import {
@@ -23,7 +25,6 @@ import {
   AlertCircle,
   X,
   Building2,
-  Calendar,
   FileCheck,
   Save,
   Loader2,
@@ -55,7 +56,7 @@ export default function TambahProyekPage() {
   // Form state
   const [formData, setFormData] = useState({
     kode_klasifikasi_arsip: "",
-    tahun: new Date().getFullYear(),
+    tahun: String(new Date().getFullYear()),
     division_id: "",
     program: "",
     kegiatan: "",
@@ -201,6 +202,12 @@ export default function TambahProyekPage() {
     e.preventDefault();
     setErrorMessage(null);
 
+    const tahun = parseTahunAnggaran(formData.tahun);
+    if (tahun === null) {
+      setErrorMessage(TAHUN_ANGGARAN_PETUNJUK);
+      return;
+    }
+
     // Tandai semua field sebagai touched agar error muncul jika ada yang belum valid
     setTouched({
       division_id: true,
@@ -315,7 +322,7 @@ export default function TambahProyekPage() {
       // 2. Submit project payload
       const payload = {
         kode_klasifikasi_arsip: formData.kode_klasifikasi_arsip,
-        tahun: Number(formData.tahun),
+        tahun,
         division_id: Number(formData.division_id),
         program: formData.program.trim(),
         kegiatan: formData.kegiatan.trim(),
@@ -439,28 +446,11 @@ export default function TambahProyekPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            {/* Tahun Anggaran */}
-            <div>
-              <label htmlFor="archive-add-tahun" className="dash-label mb-2">
-                Tahun Anggaran <span className="text-[#e41e3f]">*</span>
-              </label>
-              <div className="relative">
-                <select id="archive-add-tahun"
-                  name="tahun"
-                  required
-                  value={formData.tahun}
-                  onChange={handleChange}
-                  className="dash-field appearance-none pe-10"
-                >
-                  {TAHUN_ANGGARAN_OPTIONS.map((th) => (
-                    <option key={th} value={th}>
-                      Tahun {th} {Number(th) === new Date().getFullYear() ? "(Tahun Berjalan)" : ""}
-                    </option>
-                  ))}
-                </select>
-                <Calendar className="w-4 h-4 text-[#8595a4] absolute right-4 top-2.5 pointer-events-none" />
-              </div>
-            </div>
+            <BudgetYearField
+              id="archive-add-tahun"
+              value={formData.tahun}
+              onChange={(tahun) => setFormData((previous) => ({ ...previous, tahun }))}
+            />
 
             {/* Bidang / Divisi */}
             <div>

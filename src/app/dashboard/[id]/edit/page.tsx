@@ -5,17 +5,19 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import PageHeader from "@/components/dashboard/PageHeader";
 import ArchiveClassificationField from "@/components/dashboard/ArchiveClassificationField";
+import BudgetYearField from "@/components/dashboard/BudgetYearField";
 import { useUser } from "@/lib/UserContext";
 import { canArchive, isArchiveAdministrator } from "@/lib/archive-authorization";
 import { ARCHIVE_VERSION_CONFLICT, ARCHIVE_CONFLICT_MESSAGE } from "@/lib/archive-version";
 import {
   formatRupiah,
   parseRupiah,
+  parseTahunAnggaran,
   validateProjectText,
   validateNilaiProyek,
   validateUploadedFile,
   getAllowedExtensionsForDocType,
-  TAHUN_ANGGARAN_OPTIONS,
+  TAHUN_ANGGARAN_PETUNJUK,
 } from "@/lib/utils";
 import type { Division, ProjectDataWithDivision } from "@/types";
 import {
@@ -26,7 +28,6 @@ import {
   AlertCircle,
   X,
   Building2,
-  Calendar,
   FileCheck,
   Save,
   Loader2,
@@ -79,7 +80,7 @@ export default function EditProyekPage() {
   // Form state
   const [formData, setFormData] = useState({
     kode_klasifikasi_arsip: "",
-    tahun: new Date().getFullYear(),
+    tahun: "",
     division_id: "",
     program: "",
     kegiatan: "",
@@ -181,7 +182,7 @@ export default function EditProyekPage() {
         // Populate fields
         setFormData({
           kode_klasifikasi_arsip: project.kode_klasifikasi_arsip ?? "",
-          tahun: project.tahun || new Date().getFullYear(),
+          tahun: String(project.tahun),
           division_id: String(project.division_id || ""),
           program: project.program || "",
           kegiatan: project.kegiatan || "",
@@ -295,6 +296,11 @@ export default function EditProyekPage() {
     }
 
     // Validation
+    const tahun = parseTahunAnggaran(formData.tahun);
+    if (tahun === null) {
+      setErrorMessage(TAHUN_ANGGARAN_PETUNJUK);
+      return;
+    }
     if (!formData.nama_proyek.trim()) {
       setErrorMessage("Nama Proyek wajib diisi.");
       return;
@@ -397,7 +403,7 @@ export default function EditProyekPage() {
       const payload = {
         version: projectVersion,
         kode_klasifikasi_arsip: formData.kode_klasifikasi_arsip || undefined,
-        tahun: Number(formData.tahun),
+        tahun,
         division_id: Number(formData.division_id),
         program: formData.program.trim(),
         kegiatan: formData.kegiatan.trim(),
@@ -601,28 +607,11 @@ export default function EditProyekPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            {/* Tahun Anggaran */}
-            <div>
-              <label htmlFor="archive-edit-tahun" className="dash-label mb-2">
-                Tahun Anggaran <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <select id="archive-edit-tahun"
-                  name="tahun"
-                  required
-                  value={formData.tahun}
-                  onChange={handleChange}
-                  className="dash-field"
-                >
-                  {TAHUN_ANGGARAN_OPTIONS.map((th) => (
-                    <option key={th} value={th}>
-                      Tahun {th} {Number(th) === new Date().getFullYear() ? "(Tahun Berjalan)" : ""}
-                    </option>
-                  ))}
-                </select>
-                <Calendar className="w-4 h-4 text-slate-400 absolute right-3.5 top-3 pointer-events-none" />
-              </div>
-            </div>
+            <BudgetYearField
+              id="archive-edit-tahun"
+              value={formData.tahun}
+              onChange={(tahun) => setFormData((previous) => ({ ...previous, tahun }))}
+            />
 
             {/* Bidang / Divisi */}
             <div>

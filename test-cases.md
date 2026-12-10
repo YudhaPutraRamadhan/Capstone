@@ -148,7 +148,7 @@ Pada 3 Desember 2026, **36 tes Playwright lulus** dan memverifikasi **59 skenari
 | FT-25 | User Biasa tambah proyek divisi lain | User mencoba menambah proyek untuk divisi lain | 1. Login User Biasa (Bidang BM, `division_id=1`) 2. POST dengan `division_id=2` (SDA) | Ditolak (403), pesan "Anda hanya memiliki hak untuk menambah data proyek pada divisi Anda sendiri" | Lulus |
 | FT-26 | Validasi field wajib kosong | Kirim form tanpa nama proyek | 1. POST `/api/projects` tanpa field `nama_proyek` | Ditolak (400), pesan "Nama proyek wajib diisi" | Lulus |
 | FT-27 | Klasifikasi arsip wajib | Kirim arsip baru tanpa klasifikasi | POST dengan `kode_klasifikasi_arsip` kosong | Ditolak (400) dengan pesan "Kode klasifikasi arsip wajib dipilih" | Lulus |
-| FT-28 | Validasi tahun tidak valid | Kirim form dengan tahun di luar rentang | 1. POST dengan `tahun=1800` | Ditolak (400), pesan "Tahun proyek tidak valid" | Lulus |
+| FT-28 | Validasi tahun anggaran | Tambah dan edit arsip dengan tahun sah atau tidak sah | Kirim tahun 2000 dan 2100, tahun di luar rentang, pecahan, dan tahun yang mengandung huruf | Batas 2000 dan 2100 diterima. Nilai di luar rentang dan format selain bilangan bulat ditolak (400). | Lulus |
 
 ### 2.7 Fitur Edit Data Proyek (*Update*)
 
