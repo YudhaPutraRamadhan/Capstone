@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser } from "@/lib/UserContext";
+import ModalDialog from "@/components/ModalDialog";
 import PageHeader from "@/components/dashboard/PageHeader";
 import ArchiveClassificationField from "@/components/dashboard/ArchiveClassificationField";
 import BudgetYearField from "@/components/dashboard/BudgetYearField";
@@ -30,6 +31,7 @@ import {
   Loader2,
   Info,
   FolderPlus,
+  RotateCcw,
 } from "lucide-react";
 
 interface UploadedFilesState {
@@ -41,20 +43,8 @@ interface UploadedFilesState {
   asb_drawing: File | null;
 }
 
-export default function TambahProyekPage() {
-  const router = useRouter();
-  const { user } = useUser();
-
-  const [divisions, setDivisions] = useState<Division[]>([]);
-  const [loadingDivisions, setLoadingDivisions] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const errorRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (errorMessage) errorRef.current?.focus(); }, [errorMessage]);
-  const [uploadProgress, setUploadProgress] = useState<string>("");
-
-  // Form state
-  const [formData, setFormData] = useState({
+function initialArchiveForm() {
+  return {
     kode_klasifikasi_arsip: "",
     tahun: String(new Date().getFullYear()),
     division_id: "",
@@ -65,7 +55,37 @@ export default function TambahProyekPage() {
     nilai_proyek: "",
     nama_proyek: "",
     deskripsi_singkat: "",
-  });
+  };
+}
+
+const EMPTY_UPLOADS: UploadedFilesState = {
+  spk: null,
+  spmk: null,
+  ba: null,
+  spektek: null,
+  rab: null,
+  asb_drawing: null,
+};
+
+export default function TambahProyekPage() {
+  const router = useRouter();
+  const { user } = useUser();
+  const isSuperAdmin = user?.role_id === 1;
+  const assignedDivisionId = !isSuperAdmin && user?.division_id ? String(user.division_id) : "";
+
+  const [divisions, setDivisions] = useState<Division[]>([]);
+  const [loadingDivisions, setLoadingDivisions] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (errorMessage) errorRef.current?.focus(); }, [errorMessage]);
+  const [uploadProgress, setUploadProgress] = useState<string>("");
+
+  // Form state
+  const [formData, setFormData] = useState(initialArchiveForm);
+  const [formResetKey, setFormResetKey] = useState(0);
+  const [showClearDialog, setShowClearDialog] = useState(false);
+  const divisionId = assignedDivisionId || formData.division_id;
 
   // Track touched fields for UX validation feedback
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -75,14 +95,16 @@ export default function TambahProyekPage() {
   };
 
   // Selected files
-  const [files, setFiles] = useState<UploadedFilesState>({
-    spk: null,
-    spmk: null,
-    ba: null,
-    spektek: null,
-    rab: null,
-    asb_drawing: null,
-  });
+  const [files, setFiles] = useState(EMPTY_UPLOADS);
+
+  const clearForm = () => {
+    setFormData(initialArchiveForm());
+    setFiles(EMPTY_UPLOADS);
+    setTouched({});
+    setErrorMessage(null);
+    setFormResetKey((key) => key + 1);
+    setShowClearDialog(false);
+  };
 
   // Fetch divisions
   useEffect(() => {
@@ -103,24 +125,9 @@ export default function TambahProyekPage() {
     loadDivisions();
   }, []);
 
-  // Set default division based on user role
-  useEffect(() => {
-    if (user && user.role_id !== 1 && user.division_id) {
-      queueMicrotask(() => {
-        setFormData((prev) => {
-          if (prev.division_id === String(user.division_id)) return prev;
-          return {
-            ...prev,
-            division_id: String(user.division_id),
-          };
-        });
-      });
-    }
-  }, [user]);
-
   // Active division code
   const selectedDivision = divisions.find(
-    (d) => String(d.id) === String(formData.division_id)
+    (d) => String(d.id) === divisionId
   );
   const activeDivisionCode = selectedDivision?.code || "";
 
@@ -200,6 +207,7 @@ export default function TambahProyekPage() {
   // Handle form submit
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || showClearDialog) return;
     setErrorMessage(null);
 
     const tahun = parseTahunAnggaran(formData.tahun);
@@ -221,7 +229,7 @@ export default function TambahProyekPage() {
     });
 
     // Validasi Divisi
-    if (!formData.division_id) {
+    if (!divisionId) {
       setErrorMessage("Bidang / Divisi wajib dipilih.");
       return;
     }
@@ -323,7 +331,7 @@ export default function TambahProyekPage() {
       const payload = {
         kode_klasifikasi_arsip: formData.kode_klasifikasi_arsip,
         tahun,
-        division_id: Number(formData.division_id),
+        division_id: Number(divisionId),
         program: formData.program.trim(),
         kegiatan: formData.kegiatan.trim(),
         sub_kegiatan: formData.sub_kegiatan.trim(),
@@ -360,8 +368,6 @@ export default function TambahProyekPage() {
       setUploadProgress("");
     }
   };
-
-  const isSuperAdmin = user?.role_id === 1;
 
   // File field config
   const fileFields: {
@@ -460,12 +466,12 @@ export default function TambahProyekPage() {
               <select id="archive-add-division_id"
                 name="division_id"
                 required
-                disabled={loadingDivisions || (!isSuperAdmin && !!user?.division_id)}
-                value={formData.division_id}
+                disabled={loadingDivisions || !!assignedDivisionId}
+                value={divisionId}
                 onChange={handleChange}
                 onBlur={() => markTouched("division_id")}
                 className={`dash-field ${
-                  touched.division_id && !formData.division_id
+                  touched.division_id && !divisionId
                     ? "border-[#e41e3f]"
                     : "border-[#dee3e9] focus:border-[#0064e0]"
                 }`}
@@ -487,7 +493,7 @@ export default function TambahProyekPage() {
                 </span>
               ) : (
                 touched.division_id &&
-                !formData.division_id && (
+                !divisionId && (
                   <span className="text-[11px] text-[#e41e3f] mt-1.5 flex items-center gap-1 font-medium">
                     <AlertCircle className="w-3.5 h-3.5" /> Wajib memilih unit kerja
                   </span>
@@ -496,6 +502,7 @@ export default function TambahProyekPage() {
             </div>
 
             <ArchiveClassificationField
+              key={formResetKey}
               required
               value={formData.kode_klasifikasi_arsip}
               onChange={(code) => setFormData((prev) => ({ ...prev, kode_klasifikasi_arsip: code }))}
@@ -919,12 +926,21 @@ export default function TambahProyekPage() {
             Batal
           </Link>
 
-          <div className="w-full sm:w-auto flex items-center gap-3">
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
             {uploadProgress && (
               <span role="status" className="text-xs font-semibold text-cobalt-deep">
                 {uploadProgress}
               </span>
             )}
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setShowClearDialog(true)}
+              className="dash-button"
+            >
+              <RotateCcw aria-hidden="true" className="size-4" />
+              Bersihkan Form
+            </button>
             <button
               type="submit"
               disabled={submitting}
@@ -945,6 +961,32 @@ export default function TambahProyekPage() {
           </div>
         </div>
       </form>
+
+      {showClearDialog && (
+        <ModalDialog
+          labelledBy="archive-clear-title"
+          describedBy="archive-clear-description"
+          onDismiss={() => setShowClearDialog(false)}
+          className="dash-panel max-w-md space-y-5 p-5 sm:p-6"
+        >
+          <div className="space-y-2">
+            <h2 id="archive-clear-title" className="text-lg font-semibold text-ink-deep">
+              Bersihkan isian arsip?
+            </h2>
+            <p id="archive-clear-description" className="text-sm text-steel">
+              Isian dan lampiran yang Anda tambahkan akan dihapus dari form. Tahun anggaran kembali ke tahun berjalan.
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" data-dialog-autofocus onClick={() => setShowClearDialog(false)} className="dash-button">
+              Kembali ke Form
+            </button>
+            <button type="button" onClick={clearForm} className="dash-primary">
+              Ya, bersihkan
+            </button>
+          </div>
+        </ModalDialog>
+      )}
     </div>
   );
 }
