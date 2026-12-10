@@ -13,9 +13,10 @@ type SearchResult = { term: string; matches: ArchiveClassification[]; error?: bo
 
 export default function ArchiveClassificationField({ value, onChange, required = false }: Props) {
   const id = useId();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState<string>();
   const [result, setResult] = useState<SearchResult>();
-  const term = search.trim() || value || "600";
+  const searchValue = search ?? value;
+  const term = searchValue.trim() || value || "600";
   const current = result?.term === term ? result : undefined;
   const matches = current?.matches ?? [];
   const selected = matches.find(({ code }) => code === value);
@@ -47,9 +48,7 @@ export default function ArchiveClassificationField({ value, onChange, required =
         Kode Klasifikasi Arsip {required && <span className="text-red-600">*</span>}
       </label>
       <p id={`${id}-hint`} className="text-xs text-steel">
-        Pilih kode sesuai Lampiran Perwal Yogyakarta Nomor 23 Tahun 2024. Pada kode <code>600.1.8</code>,
-        tiga digit awal (<code>600</code>) adalah klasifikasi primer, <code>1</code> adalah sekunder,
-        dan <code>8</code> adalah rincian Pembangunan Jalan.
+        Pilih kode sesuai Lampiran Perwal Yogyakarta Nomor 23 Tahun 2024.
       </p>
       <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <input
@@ -57,7 +56,7 @@ export default function ArchiveClassificationField({ value, onChange, required =
           aria-label="Cari kode atau uraian klasifikasi"
           className="dash-field"
           placeholder="600.1.8 atau Pembangunan Jalan"
-          value={search}
+          value={searchValue}
           maxLength={100}
           onChange={(event) => setSearch(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
@@ -70,22 +69,23 @@ export default function ArchiveClassificationField({ value, onChange, required =
           required={required}
           onChange={(event) => {
             onChange(event.target.value);
-            setSearch("");
+            setSearch(undefined);
           }}
         >
-          <option value="" disabled>Pilih kode klasifikasi arsip</option>
+          <option value="">{value ? "Kosongkan pilihan kode" : "Pilih kode klasifikasi arsip"}</option>
           {value && !selected && <option value={value}>{value}</option>}
           {matches.map(({ code, title }) => <option key={code} value={code}>{code} — {title}</option>)}
         </select>
       </div>
-      <p role="status" className="text-xs text-steel">
-        {current?.error ? "Daftar klasifikasi gagal dimuat. Ubah kata pencarian untuk mencoba lagi."
-          : !current ? "Memuat daftar klasifikasi…"
-          : selected ? `${selected.code} — ${selected.title} (hlm. ${selected.source_page}).`
-          : matches.length === 0 ? "Tidak ada klasifikasi yang cocok."
-          : !required && !value && !search ? "Arsip lama ini belum memiliki klasifikasi."
-          : `${matches.length} hasil. Persempit pencarian untuk menemukan rincian kode.`}
-      </p>
+      {!selected && (
+        <p role="status" className="text-xs text-steel">
+          {current?.error ? "Daftar klasifikasi gagal dimuat. Ubah kata pencarian untuk mencoba lagi."
+            : !current ? "Memuat daftar klasifikasi…"
+            : matches.length === 0 ? "Tidak ada klasifikasi yang cocok."
+            : !required && !value && !search ? "Arsip lama ini belum memiliki klasifikasi."
+            : `${matches.length} hasil. Persempit pencarian untuk menemukan rincian kode.`}
+        </p>
+      )}
     </div>
   );
 }

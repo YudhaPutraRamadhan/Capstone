@@ -73,6 +73,16 @@ async function createArchiveViaApi(page: Page, input: Input) {
 async function editArchive(page: Page, id: number, name: string, tahun: number) {
   await page.goto(`/dashboard/${id}/edit`);
   await expect(page.getByLabel(/Nomor Registrasi Arsip/i)).toHaveCount(0);
+  const classification = page.getByLabel(/^Kode Klasifikasi Arsip/);
+  const search = page.getByRole("searchbox", { name: "Cari kode atau uraian klasifikasi" });
+  const selectedCode = await classification.inputValue();
+  await expect(search).toHaveValue(selectedCode);
+  await classification.selectOption({ label: "Kosongkan pilihan kode" });
+  await expect(classification).toHaveValue("");
+  await expect(search).toHaveValue("");
+  await expect(classification).toHaveJSProperty("required", true);
+  await search.fill(selectedCode);
+  await classification.selectOption(selectedCode);
   await page.getByLabel(/Nama Pekerjaan/).fill(name);
   await page.getByRole("textbox", { name: "Tahun Anggaran" }).fill(String(tahun));
   const saved = projectRequest(page, "PUT", `/api/projects/${id}`);
@@ -176,6 +186,55 @@ test.describe("dashboard Super Admin", () => {
     await expect(page).toHaveURL(/\/dashboard\/tambah$/);
   });
 
+  test("pilihan klasifikasi otomatis mengisi kode dan form dapat dibersihkan", async ({ page }) => {
+    await page.goto("/dashboard/tambah");
+    const search = page.getByRole("searchbox", { name: "Cari kode atau uraian klasifikasi" });
+    const classification = page.getByLabel(/^Kode Klasifikasi Arsip/);
+    const year = page.getByRole("textbox", { name: "Tahun Anggaran" });
+    const originalYear = await year.inputValue();
+    const division = page.getByLabel(/Bidang \/ Unit Kerja/);
+    const name = page.getByLabel(/Nama Pekerjaan/);
+    const description = page.getByLabel(/Deskripsi Singkat/);
+    const clear = page.getByRole("button", { name: "Bersihkan Form" });
+    const dialog = page.getByRole("dialog", { name: "Bersihkan isian arsip?" });
+
+    await expect(search).toHaveValue("");
+    await classification.selectOption("600.1.2");
+    await expect(search).toHaveValue("600.1.2");
+    await search.fill("Pengelolaan Jembatan");
+    await classification.selectOption("600.1.10");
+    await expect(search).toHaveValue("600.1.10");
+
+    await name.fill("Perbaikan Jalan Lingkungan");
+    await classification.selectOption({ label: "Kosongkan pilihan kode" });
+    await expect(classification).toHaveValue("");
+    await expect(search).toHaveValue("");
+    await expect(name).toHaveValue("Perbaikan Jalan Lingkungan");
+    await classification.selectOption("600.1.2");
+
+    await search.fill("pencarian lain");
+    await year.fill("2100");
+    await division.selectOption("2");
+    await description.fill("Rencana pekerjaan tahap pertama.");
+    await attachPdf(page, "SPK");
+    await attachPdf(page, "RAB");
+    await clear.click();
+    await dialog.getByRole("button", { name: "Kembali ke Form" }).click();
+    await expect(name).toHaveValue("Perbaikan Jalan Lingkungan");
+    await expect(page.getByText("fixture-SPK.pdf")).toBeVisible();
+
+    await clear.click();
+    await dialog.getByRole("button", { name: "Ya, bersihkan" }).click();
+    for (const field of [search, classification, division, name, description]) {
+      await expect(field).toHaveValue("");
+    }
+    await expect(year).toHaveValue(originalYear);
+    await expect(page.getByText("fixture-SPK.pdf")).toHaveCount(0);
+    await expect(page.getByText("fixture-RAB.pdf")).toHaveCount(0);
+    await attachPdf(page, "SPK");
+    await expect(page.getByText("fixture-SPK.pdf")).toBeVisible();
+  });
+
   test("FT-29 Super Admin mengubah proyek bidang lain", async ({ page }) => {
     const project = await createArchiveViaApi(page, archiveInput(2));
     await editArchive(page, project.id, "Perbaikan Saluran Lingkungan", 2000);
@@ -238,5 +297,13 @@ test.describe("dashboard staf", () => {
     await page.getByRole("button", { name: "Simpan Arsip Proyek" }).click();
     await expect(page.getByRole("main").getByRole("alert")).toContainText("SPMK, Berita Acara");
     await expect(page).toHaveURL(/\/dashboard\/tambah$/);
+
+    await page.getByRole("button", { name: "Bersihkan Form" }).click();
+    await page.getByRole("dialog", { name: "Bersihkan isian arsip?" })
+      .getByRole("button", { name: "Ya, bersihkan" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+    const division = page.getByLabel(/Bidang \/ Unit Kerja/);
+    await expect(division).toBeDisabled();
+    await expect(division).toHaveValue("1");
   });
 });

@@ -76,6 +76,7 @@ export default function EditProyekPage() {
   const [dataLoaded, setDataLoaded] = useState(false);
   const [projectVersion, setProjectVersion] = useState<number | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
+  const [classificationRequired, setClassificationRequired] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -178,6 +179,7 @@ export default function EditProyekPage() {
         }
         setProjectVersion(project.version);
         setDataLoaded(true);
+        setClassificationRequired(Boolean(project.kode_klasifikasi_arsip));
 
         // Populate fields
         setFormData({
@@ -296,6 +298,10 @@ export default function EditProyekPage() {
     }
 
     // Validation
+    if (classificationRequired && !formData.kode_klasifikasi_arsip) {
+      setErrorMessage("Kode klasifikasi arsip wajib dipilih.");
+      return;
+    }
     const tahun = parseTahunAnggaran(formData.tahun);
     if (tahun === null) {
       setErrorMessage(TAHUN_ANGGARAN_PETUNJUK);
@@ -640,6 +646,7 @@ export default function EditProyekPage() {
               )}
             </div>
             <ArchiveClassificationField
+              required={classificationRequired}
               value={formData.kode_klasifikasi_arsip}
               onChange={(code) => setFormData((prev) => ({ ...prev, kode_klasifikasi_arsip: code }))}
             />
