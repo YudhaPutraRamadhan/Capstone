@@ -52,8 +52,7 @@ async function upload(cookie) {
   pendingFiles.add(basename(data.filePath));
   return data;
 }
-const code = () => "A" + randomBytes(4).toString("hex").toUpperCase();
-const projectBody = (division = 1) => ({ kode_arsip: code(), kode_klasifikasi_arsip: "600.1.8", tahun: 2026, division_id: division,
+const projectBody = (division = 1) => ({ kode_klasifikasi_arsip: "600.1.8", tahun: 2026, division_id: division,
   program: "Program Pembangunan", kegiatan: "Pemeliharaan Jalan", lokasi: "Yogyakarta",
   nilai_proyek: 15000000, nama_proyek: "Pemeliharaan Jalan Kota" });
 async function create(division = 1, files = {}, cookie = admin) {
@@ -96,7 +95,7 @@ try {
   for (const actor of matrix) {
     const [view, edit, download, exp, del, restore] = actor.allows;
     const internal = `/api/projects/${own.id}`;
-    const publicPath = `/api/public/projects?search=${own.kode_arsip}`;
+    const publicPath = `/api/public/projects?search=${own.kode_klasifikasi_arsip}`;
     equal((await request(actor.cookie, actor.public ? publicPath : internal)).status, view ? 200 : actor.denied, `${actor.role}: view`);
     if (actor.public) {
       equal((await request(actor.cookie, internal)).status, actor.denied, `${actor.role}: internal metadata denied`);
@@ -145,7 +144,7 @@ try {
       equal(text.includes("Belum tercatat"), true, "Public export reports attachments without a reference");
     }
   }
-  const publicDto = await (await request(null, `/api/public/projects?search=${own.kode_arsip}`)).json();
+  const publicDto = await (await request(null, `/api/public/projects?search=${own.kode_klasifikasi_arsip}`)).json();
   assert.ok(publicDto.projects.some((p) => p.id === own.id));
   for (const row of publicDto.projects) for (const key of ["file_spk", "uploaded_by", "uploader_name", "deleted_by", "uploadReceipt"]) equal(key in row, false, `Public whitelist: ${key}`);
   const missingProject = await create();
@@ -212,12 +211,12 @@ try {
     for (const suffix of ["", "&format=csv", "&format=xlsx"]) equal((await request(cookie, "/api/projects?trash=true" + suffix)).status, 403, "Trash collection/export restricted");
   }
   for (const cookie of [null, external.cookie]) {
-    const rows = await (await request(cookie, `/api/public/projects?trash=true&search=${own.kode_arsip}`)).json();
-    equal(rows.projects.length, 0, "Public cannot request trash");
+    const rows = await (await request(cookie, `/api/public/projects?trash=true&search=${own.kode_klasifikasi_arsip}`)).json();
+    equal(rows.projects.some(({ id }) => id === own.id), false, "Public cannot request trash");
   }
   equal((await request(admin, `/api/projects/${own.id}`)).status, 200, "Admin views trash");
   equal((await request(admin, file.filePath)).status, 200, "Admin downloads trash");
-  for (const format of ["csv", "xlsx"]) assert.ok((await exportText(admin, "/api/projects?trash=true", format)).includes(own.kode_arsip));
+  for (const format of ["csv", "xlsx"]) assert.ok((await exportText(admin, "/api/projects?trash=true", format)).includes(own.kode_klasifikasi_arsip));
   await mutation(admin, `/api/projects/${own.id}`, "PUT", {}, 409);
   await mutation(admin, `/api/projects/${own.id}/restore`, "POST", {}, 200);
   await mutation(admin, `/api/projects/${own.id}/restore`, "POST", {}, 200);

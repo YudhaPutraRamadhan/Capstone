@@ -44,22 +44,24 @@ describe("matriks otorisasi arsip", () => {
 
 describe("proyeksi metadata arsip", () => {
   const project = {
-    id: 42, version: 3, updated_at: "2026-01-15T00:00:00Z", kode_arsip: "BM-42", kode_klasifikasi_arsip: "600.1.8", tahun: 2026,
+    id: 42, version: 3, updated_at: "2026-01-15T00:00:00Z", kode_klasifikasi_arsip: "600.1.8", tahun: 2026,
     division_id: 4, division_name: "Bina Marga", division_code: "BM", program: "Penyelenggaraan jalan",
     kegiatan: "Perbaikan jalan", sub_kegiatan: "Perawatan berkala", lokasi: "Yogyakarta",
     nilai_proyek: 100_000, nama_proyek: "Perawatan jalan uji", deskripsi_singkat: "Fixture arsip",
     file_spk: "/docs/contoh-spk.pdf", file_spmk: null, file_ba: null, file_spektek: null,
     file_rab: null, file_asb_drawing: null, uploaded_at: "2026-01-14T00:00:00Z",
     uploaded_by: 2, uploader_name: "Staf Uji", uploadReceipt: "bukti-fixture",
-  } satisfies ProjectDataWithDivision & { uploadReceipt: string };
+    kode_arsip: "BM-42",
+  } satisfies ProjectDataWithDivision & { uploadReceipt: string; kode_arsip: string };
 
   test("staf lintas bidang hanya melihat metadata dan indikator lampiran", () => {
     const result = archiveDto({ ...staff, division_id: 5 }, project);
 
     expect(result).toMatchObject({
-      kode_arsip: "BM-42", kode_klasifikasi_arsip: "600.1.8", file_spk: null, file_spmk: null, has_spk: true, has_spmk: false,
+      kode_klasifikasi_arsip: "600.1.8", file_spk: null, file_spmk: null, has_spk: true, has_spmk: false,
     });
     expect(result).not.toHaveProperty("uploadReceipt");
+    expect(result).not.toHaveProperty("kode_arsip");
   });
 
   test("staf bidang sendiri melihat tautan lampiran yang boleh diunduh", () => {

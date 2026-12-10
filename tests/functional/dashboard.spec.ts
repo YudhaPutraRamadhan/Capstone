@@ -22,6 +22,7 @@ async function showAllFixtureRows(page: Page) {
 
 async function fillArchiveForm(page: Page, input: Input, staff = false) {
   await page.goto("/dashboard/tambah");
+  await expect(page.getByLabel(/Nomor Registrasi Arsip/i)).toHaveCount(0);
   const division = page.getByLabel(/Bidang \/ Unit Kerja/);
   if (staff) {
     await expect(division).toBeDisabled();
@@ -34,7 +35,7 @@ async function fillArchiveForm(page: Page, input: Input, staff = false) {
   await page.getByRole("searchbox", { name: "Cari kode atau uraian klasifikasi" }).fill(input.kode_klasifikasi_arsip);
   await page.getByLabel(/^Kode Klasifikasi Arsip/).selectOption(input.kode_klasifikasi_arsip);
   for (const [label, value] of [
-    [/Nomor Registrasi Arsip/, input.kode_arsip], [/Nama Pekerjaan/, input.nama_proyek],
+    [/Nama Pekerjaan/, input.nama_proyek],
     [/Lokasi Pelaksanaan/, input.lokasi], [/Nilai Proyek/, String(input.nilai_proyek)],
     [/^Program/, input.program], [/^Kegiatan/, input.kegiatan], [/Sub Kegiatan/, input.sub_kegiatan],
     [/Deskripsi Singkat/, input.deskripsi_singkat],
@@ -59,7 +60,7 @@ async function addArchive(page: Page, input: Input, staff = false) {
   const { project } = await json<ArchiveResponse>(await saved, 201);
   await expect(page).toHaveURL(/\/dashboard$/);
   expect(project).toMatchObject({
-    kode_arsip: input.kode_arsip, kode_klasifikasi_arsip: input.kode_klasifikasi_arsip, division_id: input.division_id,
+    kode_klasifikasi_arsip: input.kode_klasifikasi_arsip, division_id: input.division_id,
   });
   return project;
 }
@@ -71,6 +72,7 @@ async function createArchiveViaApi(page: Page, input: Input) {
 
 async function editArchive(page: Page, id: number, name: string) {
   await page.goto(`/dashboard/${id}/edit`);
+  await expect(page.getByLabel(/Nomor Registrasi Arsip/i)).toHaveCount(0);
   await page.getByLabel(/Nama Pekerjaan/).fill(name);
   const saved = projectRequest(page, "PUT", `/api/projects/${id}`);
   await page.getByRole("button", { name: "Simpan Perubahan" }).click();
@@ -100,26 +102,26 @@ test.describe("dashboard Super Admin", () => {
     const status = page.getByLabel("Filter status berkas");
     const search = page.getByLabel("Cari arsip dashboard");
     const reset = page.getByRole("button", { name: "Reset filter" });
-    const malioboro = rows.filter({ hasText: "ARS-2026-BM-001" });
+    const malioboro = rows.filter({ hasText: "Peningkatan Struktur Aspal dan Trotoar Jalan Malioboro" });
     await showAllFixtureRows(page);
     await expect(malioboro).toBeVisible();
     const initialCount = await rows.count();
 
     await test.step("FT-12 cari arsip berdasarkan kode", async () => {
-      await search.fill("ARS-2026-BM-001");
+      await search.fill("600.1.8.3");
       await expect(rows).toHaveCount(1);
       await expect(malioboro).toBeVisible();
       await reset.click();
     });
     await test.step("FT-13 filter tahun", async () => {
       await year.selectOption("2025");
-      await expect(rows.filter({ hasText: "ARS-2025-PB-001" })).toBeVisible();
+      await expect(rows.filter({ hasText: "Konservasi Bangunan Warisan Budaya Balai Pertemuan" })).toBeVisible();
       await expect(malioboro).toHaveCount(0);
       await reset.click();
     });
     await test.step("FT-14 filter bidang", async () => {
       await division.selectOption("2");
-      await expect(rows.filter({ hasText: "ARS-2026-SDA-001" })).toBeVisible();
+      await expect(rows.filter({ hasText: "Pembangunan Saluran Drainase U-Ditch Tertutup Kotabaru" })).toBeVisible();
       await expect(malioboro).toHaveCount(0);
       await reset.click();
     });
@@ -136,8 +138,8 @@ test.describe("dashboard Super Admin", () => {
       await year.selectOption("2026");
       await division.selectOption("1");
       await expect(malioboro).toBeVisible();
-      await expect(rows.filter({ hasText: "ARS-2026-SDA-001" })).toHaveCount(0);
-      await expect(rows.filter({ hasText: "ARS-2024-BM-001" })).toHaveCount(0);
+      await expect(rows.filter({ hasText: "Pembangunan Saluran Drainase U-Ditch Tertutup Kotabaru" })).toHaveCount(0);
+      await expect(rows.filter({ hasText: "Pemeliharaan Struktur Gelagar Baja Jembatan Sayidan" })).toHaveCount(0);
     });
     await test.step("FT-17 reset mengembalikan tabel ke semua arsip", async () => {
       await reset.click();
@@ -152,10 +154,10 @@ test.describe("dashboard Super Admin", () => {
   test("FT-23 dan FT-52 tambah arsip lintas bidang dan temukan catatannya di log", async ({ page }) => {
     const input = archiveInput(2, "Peningkatan Saluran Air Percontohan");
     const project = await addArchive(page, input);
-    const response = await page.request.get("/api/activity-logs", { params: { action: "CREATE_PROJECT", search: project.kode_arsip } });
+    const response = await page.request.get("/api/activity-logs", { params: { action: "CREATE_PROJECT", search: project.nama_proyek } });
     const { logs } = await json<{ logs: { description: string }[] }>(response);
     expect(logs).toEqual([expect.objectContaining({ description: expect.stringContaining(project.nama_proyek) })]);
-    expect(logs[0].description).toContain(project.kode_arsip);
+    expect(logs[0].description).toContain(input.kode_klasifikasi_arsip);
   });
 
   test("FT-29 Super Admin mengubah proyek bidang lain", async ({ page }) => {
@@ -164,10 +166,10 @@ test.describe("dashboard Super Admin", () => {
   });
 
   test("FT-33 dan FT-53 pindahkan arsip ke kotak sampah lalu pulihkan", async ({ page }) => {
-    const project = await createArchiveViaApi(page, archiveInput(1));
+    const project = await createArchiveViaApi(page, archiveInput(1, "Perawatan Jalan Uji Pulihkan Arsip"));
     await page.goto("/dashboard");
-    const row = page.getByRole("row").filter({ hasText: project.kode_arsip });
-    await page.getByLabel("Cari arsip dashboard").fill(project.kode_arsip);
+    const row = page.getByRole("row").filter({ hasText: project.nama_proyek });
+    await page.getByLabel("Cari arsip dashboard").fill(project.nama_proyek);
     await row.getByRole("button", { name: /Hapus Data/ }).click();
     const remove = page.getByRole("dialog", { name: "Pindahkan Arsip ke Kotak Sampah" });
     await remove.getByLabel(/Alasan Pemindahan/).fill("Pemeriksaan pemulihan arsip fixture");
@@ -177,7 +179,7 @@ test.describe("dashboard Super Admin", () => {
     await expect(row).toBeVisible();
     const trashed = await json<ProjectDataWithDivision>(await page.request.get(`/api/projects/${project.id}?trash=true`));
     expect(trashed).toMatchObject({ is_deleted: true, deleted_at: expect.any(String) });
-    await row.getByRole("button", { name: "Pulihkan" }).click();
+    await row.getByRole("button", { name: "Pulihkan", exact: true }).click();
     await page.getByRole("button", { name: "Ya, Pulihkan Arsip" }).click();
     await expect(row).toHaveCount(0);
     await page.getByRole("button", { name: "Aktif", exact: true }).click();
@@ -193,8 +195,8 @@ test.describe("dashboard staf", () => {
     await showAllFixtureRows(page);
     await expect(page.getByText(/Arsip pekerjaan · Bidang Bina Marga/)).toBeVisible();
     await expect(page.getByRole("heading", { name: "Ringkasan Arsip Proyek" })).toHaveCount(0);
-    await expect(page.getByRole("row").filter({ hasText: "ARS-2026-BM-001" })).toBeVisible();
-    const other = page.getByRole("row").filter({ hasText: "ARS-2026-SDA-001" });
+    await expect(page.getByRole("row").filter({ hasText: "Peningkatan Struktur Aspal dan Trotoar Jalan Malioboro" })).toBeVisible();
+    const other = page.getByRole("row").filter({ hasText: "Pembangunan Saluran Drainase U-Ditch Tertutup Kotabaru" });
     await expect(other.getByText("Akses terbatas")).toBeVisible();
     await expect(other.getByRole("link", { name: "Ubah Data Proyek" })).toHaveCount(0);
   });

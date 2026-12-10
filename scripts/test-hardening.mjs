@@ -22,10 +22,9 @@ let divisionId;
 let child;
 let rateKey;
 
-const projectBody = (kode_arsip) => ({ kode_arsip, kode_klasifikasi_arsip: "600.1.8", tahun: 2026, division_id: 1,
+const projectBody = (code) => ({ kode_klasifikasi_arsip: code, tahun: 2026, division_id: 1,
   program: "Program Pembangunan", kegiatan: "Pemeliharaan Jalan", lokasi: "Yogyakarta",
   nilai_proyek: 15000000, nama_proyek: "Pemeliharaan Jalan Kota" });
-const freshCode = () => "R" + randomBytes(4).toString("hex").toUpperCase();
 
 async function create(code) {
   const response = await postJson(base, "/api/projects", projectBody(code), Cookie);
@@ -88,28 +87,29 @@ try {
     { code: "23514", constraint: "divisions_code_letters_check" });
   console.log("[PASS] Division migration, letters-only create/edit validation, uppercase normalization, and database check.");
 
-  // New codes stay manual; the database decides concurrent create/update races.
-  const code = freshCode();
-  const attempts = await Promise.all(Array.from({ length: 16 }, (_, i) => create(i % 2 ? code.toLowerCase() : code)));
-  assert.equal(attempts.filter((r) => r.status === 201).length, 1);
-  assert.equal(attempts.filter((r) => r.status === 409).length, 15);
-  const [{ id: firstId }] = (await db.query("SELECT id FROM project_data WHERE upper(btrim(kode_arsip)) = $1", [code])).rows;
-  // A legacy lower-case/padded identifier must also reserve its canonical code.
-  await db.query("UPDATE project_data SET kode_arsip = $1 WHERE id = $2", [` ${code.toLowerCase()} `, firstId]);
-  assert.equal((await create(code)).status, 409);
-  await db.query("UPDATE project_data SET kode_arsip = $1 WHERE id = $2", [code, firstId]);
-  const second = await create(freshCode());
-  assert.equal(second.status, 201);
-  const updateCode = freshCode();
-  const updates = await Promise.all([firstId, second.data.project.id].map(async (id) => postJson(base,
-    `/api/projects/${id}`, { kode_arsip: updateCode, version: await archiveVersion(base, id, Cookie) }, Cookie, "PUT")));
-  assert.deepEqual(updates.map((r) => r.status).sort(), [200, 409]);
-  assert.equal(Number((await db.query("SELECT count(*) FROM project_data WHERE kode_arsip = $1", [updateCode])).rows[0].count), 1);
-  const winner = (await db.query("SELECT id FROM project_data WHERE kode_arsip = $1", [updateCode])).rows[0].id;
-  assert.equal((await postJson(base, `/api/projects/${winner}`, { version: await archiveVersion(base, winner, Cookie) }, Cookie, "DELETE")).status, 200);
-  assert.equal((await create(updateCode)).status, 409, "A soft-deleted archive must retain its identifier.");
+  const code = "600.1.8";
+  assert.equal((await create("600.9999")).status, 400);
+  const attempts = await Promise.all(Array.from({ length: 16 }, () => create(code)));
+  assert.ok(attempts.every(({ status }) => status === 201));
+  const projects = attempts.map(({ data }) => data.project);
+  assert.equal(new Set(projects.map(({ id }) => id)).size, projects.length);
+  assert.ok(projects.every((project) => project.kode_klasifikasi_arsip === code && !("kode_arsip" in project)));
+  const updateCode = "600.1.9";
+  const targets = projects.slice(0, 2).map(({ id }) => id);
+  const updates = await Promise.all(targets.map(async (id) => postJson(base,
+    `/api/projects/${id}`, { kode_klasifikasi_arsip: updateCode, version: await archiveVersion(base, id, Cookie) }, Cookie, "PUT")));
+  assert.deepEqual(updates.map((response) => response.status), [200, 200]);
+  const { rows: updated } = await db.query(
+    "SELECT kode_klasifikasi_arsip, kode_arsip FROM project_data WHERE id = ANY($1::bigint[])",
+    [targets],
+  );
+  assert.equal(updated.length, 2);
+  assert.ok(updated.every((project) => project.kode_klasifikasi_arsip === updateCode && project.kode_arsip === null));
+  const [firstId] = targets;
+  assert.equal((await postJson(base, `/api/projects/${firstId}`, { version: await archiveVersion(base, firstId, Cookie) }, Cookie, "DELETE")).status, 200);
+  assert.equal((await create(updateCode)).status, 201);
   assert.equal((await fetch(`${base}/api/projects/next-kode`, { headers: { Cookie } })).status, 410);
-  console.log("[PASS] Concurrent manual create/update, normalized legacy identifiers, trash uniqueness and retired next-kode.");
+  console.log("[PASS] Official classification validation, shared codes, distinct IDs, and retired next-kode.");
 
   // Real HTTP coverage of EVERY mutation handler; no helper injects Origin here.
   const mutations = [

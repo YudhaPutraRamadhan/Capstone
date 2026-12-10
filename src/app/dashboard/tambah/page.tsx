@@ -9,7 +9,6 @@ import ArchiveClassificationField from "@/components/dashboard/ArchiveClassifica
 import {
   formatRupiah,
   parseRupiah,
-  validateKodeArsip,
   validateProjectText,
   validateNilaiProyek,
   validateUploadedFile,
@@ -55,7 +54,6 @@ export default function TambahProyekPage() {
 
   // Form state
   const [formData, setFormData] = useState({
-    kode_arsip: "",
     kode_klasifikasi_arsip: "",
     tahun: new Date().getFullYear(),
     division_id: "",
@@ -126,7 +124,6 @@ export default function TambahProyekPage() {
   const activeDivisionCode = selectedDivision?.code || "";
 
   // Real-time field validations
-  const kodeCheck = validateKodeArsip(formData.kode_arsip);
   const namaCheck = validateProjectText("Nama Proyek", formData.nama_proyek, 8, true, 2);
   const lokasiCheck = validateProjectText("Lokasi Pelaksanaan", formData.lokasi, 4, true, 1);
   const programCheck = validateProjectText("Program", formData.program, 6, true, 2);
@@ -147,16 +144,7 @@ export default function TambahProyekPage() {
   ) => {
     const { name, value } = e.target;
 
-    setFormData((prev) => {
-      const next = { ...prev, [name]: value };
-
-      // Nomor registrasi manual hanya menerima huruf, angka, dan tanda hubung.
-      if (name === "kode_arsip") {
-        next.kode_arsip = value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 10);
-      }
-
-      return next;
-    });
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleNilaiChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -215,7 +203,6 @@ export default function TambahProyekPage() {
 
     // Tandai semua field sebagai touched agar error muncul jika ada yang belum valid
     setTouched({
-      kode_arsip: true,
       division_id: true,
       nama_proyek: true,
       nilai_proyek: true,
@@ -232,11 +219,6 @@ export default function TambahProyekPage() {
       return;
     }
 
-    // Validasi Kode Arsip
-    if (!kodeCheck.valid) {
-      setErrorMessage(kodeCheck.message);
-      return;
-    }
     if (!formData.kode_klasifikasi_arsip) {
       setErrorMessage("Kode klasifikasi arsip wajib dipilih.");
       return;
@@ -332,7 +314,6 @@ export default function TambahProyekPage() {
 
       // 2. Submit project payload
       const payload = {
-        kode_arsip: formData.kode_arsip.trim(),
         kode_klasifikasi_arsip: formData.kode_klasifikasi_arsip,
         tahun: Number(formData.tahun),
         division_id: Number(formData.division_id),
@@ -441,7 +422,7 @@ export default function TambahProyekPage() {
 
       {/* Main Form */}
       <form onSubmit={handleSubmit} className="dash-archive-form space-y-5">
-        {/* Section 1: Informasi Registrasi & Identitas */}
+        {/* Identitas arsip */}
         <div className="dash-panel space-y-5 p-4 sm:p-6">
           <div className="flex items-center gap-3 pb-4 border-b border-[#dee3e9]">
             <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-soft text-cobalt-deep">
@@ -449,15 +430,15 @@ export default function TambahProyekPage() {
             </div>
             <div>
               <h2 className="text-lg font-semibold tracking-tight text-ink-deep">
-                Registrasi & Identitas Arsip
+                Identitas Arsip
               </h2>
               <p className="text-sm text-steel">
-                Nomor arsip, tahun anggaran, dan unit kerja.
+                Tahun anggaran, unit kerja, dan klasifikasi arsip.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {/* Tahun Anggaran */}
             <div>
               <label htmlFor="archive-add-tahun" className="dash-label mb-2">
@@ -524,57 +505,6 @@ export default function TambahProyekPage() {
               )}
             </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label htmlFor="archive-add-kode_arsip" className="dash-label mb-2">
-                  Nomor Registrasi Arsip <span className="text-[#e41e3f]">*</span>
-                </label>
-              </div>
-              <input id="archive-add-kode_arsip"
-                type="text"
-                name="kode_arsip"
-                required
-                value={formData.kode_arsip}
-                onChange={handleChange}
-                onBlur={() => markTouched("kode_arsip")}
-                maxLength={10}
-                placeholder="Contoh: 01-123456 atau BM-001"
-                className={`dash-field font-mono uppercase ${
-                  formData.kode_arsip.trim()
-                    ? kodeCheck.valid
-                      ? "border-[#31a24c] focus:border-[#31a24c]"
-                      : "border-[#e41e3f] focus:border-[#e41e3f]"
-                    : touched.kode_arsip
-                    ? "border-[#e41e3f]"
-                    : "border-[#dee3e9] focus:border-[#0064e0]"
-                }`}
-              />
-              <div className="mt-1.5 flex items-center justify-between">
-                <span className="text-[10px] text-[#5d6c7b]">
-                  Nomor registrasi unik, maksimal 10 karakter.
-                </span>
-                <span className="text-xs text-steel font-mono">
-                  {formData.kode_arsip.length}/10
-                </span>
-              </div>
-              <div className="mt-1">
-                {formData.kode_arsip.trim() ? (
-                  kodeCheck.valid ? (
-                    <span className="text-[11px] text-[#31a24c] flex items-center gap-1 font-medium">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> {kodeCheck.message}
-                    </span>
-                  ) : (
-                    <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
-                      <AlertCircle className="w-3.5 h-3.5" /> {kodeCheck.message}
-                    </span>
-                  )
-                ) : touched.kode_arsip ? (
-                  <span className="text-[11px] text-[#e41e3f] flex items-center gap-1 font-medium">
-                    <AlertCircle className="w-3.5 h-3.5" /> Nomor registrasi wajib diisi
-                  </span>
-                ) : null}
-              </div>
-            </div>
             <ArchiveClassificationField
               required
               value={formData.kode_klasifikasi_arsip}

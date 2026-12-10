@@ -1,5 +1,4 @@
 import { describe, expect, test } from "@jest/globals";
-import { isArchiveCodeConflict } from "@/lib/archive-code";
 import { ArchiveVersionError, assertArchiveVersion, requireArchiveVersion } from "@/lib/archive-version";
 
 describe("versi arsip", () => {
@@ -41,18 +40,4 @@ describe("versi arsip", () => {
       code: "ARCHIVE_VERSION_CONFLICT", currentVersion: 3, updatedAt: current.updated_at,
     });
   });
-});
-
-describe("konflik kode arsip", () => {
-  test.each(["project_data_kode_arsip_key", "project_data_kode_arsip_normalized_key"])(
-    "mengenali pelanggaran unik pada constraint %s", (constraint) => {
-      expect(isArchiveCodeConflict({ code: "23505", constraint })).toBe(true);
-    },
-  );
-
-  test.each([null, { code: "23505" }, { code: "23505", constraint: "users_username_key" }, { code: "23503", constraint: "project_data_kode_arsip_key" }])(
-    "membedakan error lain dari konflik kode arsip (%j)", (error) => {
-      expect(isArchiveCodeConflict(error)).toBe(false);
-    },
-  );
 });

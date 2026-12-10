@@ -6,7 +6,6 @@ import { canArchive } from "@/lib/archive-authorization";
 
 export interface PublicProjectItem {
   id: number;
-  kode_arsip: string;
   kode_klasifikasi_arsip: string | null;
   tahun: number;
   division_id: number;
@@ -49,17 +48,16 @@ export async function GET(request: Request) {
     if (search) {
       conditions.push(`(
         p.nama_proyek ILIKE $${paramIdx} OR 
-        p.kode_arsip ILIKE $${paramIdx + 1} OR 
+        p.kode_klasifikasi_arsip ILIKE $${paramIdx + 1} OR
         p.program ILIKE $${paramIdx + 2} OR 
         p.kegiatan ILIKE $${paramIdx + 3} OR 
         p.sub_kegiatan ILIKE $${paramIdx + 4} OR 
         p.lokasi ILIKE $${paramIdx + 5} OR 
-        p.deskripsi_singkat ILIKE $${paramIdx + 6} OR
-        p.kode_klasifikasi_arsip ILIKE $${paramIdx + 7}
+        p.deskripsi_singkat ILIKE $${paramIdx + 6}
       )`);
       const term = `%${search}%`;
-      params.push(term, term, term, term, term, term, term, term);
-      paramIdx += 8;
+      params.push(term, term, term, term, term, term, term);
+      paramIdx += 7;
     }
 
     if (tahun && tahun !== "all") {
@@ -92,7 +90,6 @@ export async function GET(request: Request) {
     const selectQuery = `
       SELECT
         p.id,
-        p.kode_arsip,
         p.kode_klasifikasi_arsip,
         p.tahun,
         p.division_id,
@@ -135,7 +132,7 @@ export async function GET(request: Request) {
 
       const headers = [
         "No",
-        "Nomor Registrasi Arsip",
+        "Kode Klasifikasi Arsip",
         "Tahun Anggaran",
         "Bidang / Unit Kerja",
         "Program",
@@ -152,13 +149,12 @@ export async function GET(request: Request) {
         "Berkas RAB",
         "Berkas As-Built Drawing",
         "Tanggal Registrasi",
-        "Kode Klasifikasi Arsip",
       ];
 
       // Baris data mentah (belum di-escape) — dipakai baik untuk CSV maupun Excel.
       const rawRows = allProjects.map((p, idx) => [
         idx + 1,
-        p.kode_arsip,
+        p.kode_klasifikasi_arsip ?? "",
         p.tahun,
         `${p.division_name} (${p.division_code})`,
         p.program || "-",
@@ -175,7 +171,6 @@ export async function GET(request: Request) {
         p.has_rab ? "Tercatat" : "Belum tercatat",
         p.has_asb_drawing ? "Tercatat" : "Belum tercatat",
         p.uploaded_at ? String(p.uploaded_at).slice(0, 10) : "-",
-        p.kode_klasifikasi_arsip ?? "",
       ]);
 
       // --- Format Excel (.xlsx) ---

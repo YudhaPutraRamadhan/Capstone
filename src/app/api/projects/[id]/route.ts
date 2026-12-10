@@ -10,8 +10,7 @@ import { ArchiveAccessError, requireArchiveAccess, withArchiveWrite } from "@/li
 import { archiveDto, canArchive } from "@/lib/archive-authorization";
 import { authorizeAttachments } from "@/lib/attachment-access";
 import type { ProjectData, ProjectDataWithDivision } from "@/types";
-import { validateKodeArsip, validateProjectText, validateNilaiProyek } from "@/lib/utils";
-import { ARCHIVE_CODE_CONFLICT, isArchiveCodeConflict } from "@/lib/archive-code";
+import { validateProjectText, validateNilaiProyek } from "@/lib/utils";
 import { requireArchiveClassification } from "@/lib/archive-classification";
 import { ArchiveVersionError, requireArchiveVersion, assertArchiveVersion } from "@/lib/archive-version";
 
@@ -131,20 +130,12 @@ export async function PUT(
       }
     }
 
-    const kodeArsip = body.kode_arsip !== undefined ? String(body.kode_arsip).trim().toUpperCase() : existingProject.kode_arsip;
     const namaProyek = body.nama_proyek !== undefined ? String(body.nama_proyek).trim() : existingProject.nama_proyek;
     const tahunNum = body.tahun !== undefined ? parseInt(body.tahun, 10) : existingProject.tahun;
 
     if (!namaProyek) {
       return NextResponse.json(
         { error: "Nama proyek tidak boleh kosong" },
-        { status: 400 }
-      );
-    }
-
-    if (!kodeArsip) {
-      return NextResponse.json(
-        { error: "Nomor registrasi arsip tidak boleh kosong" },
         { status: 400 }
       );
     }
@@ -162,11 +153,6 @@ export async function PUT(
     const lokasi = body.lokasi !== undefined ? String(body.lokasi).trim() : existingProject.lokasi;
     const nilaiProyek = body.nilai_proyek !== undefined ? (Number(body.nilai_proyek) || 0) : existingProject.nilai_proyek;
     const deskripsiSingkat = body.deskripsi_singkat !== undefined ? String(body.deskripsi_singkat).trim() : existingProject.deskripsi_singkat;
-
-    const kodeCheck = validateKodeArsip(kodeArsip);
-    if (!kodeCheck.valid) {
-      return NextResponse.json({ error: kodeCheck.message }, { status: 400 });
-    }
 
     const classificationCode = body.kode_klasifikasi_arsip === undefined
       ? existingProject.kode_klasifikasi_arsip
@@ -228,7 +214,7 @@ export async function PUT(
       await client.query(
       `
       UPDATE project_data SET
-        kode_arsip = $1,
+        kode_klasifikasi_arsip = $1,
         tahun = $2,
         division_id = $3,
         program = $4,
@@ -243,12 +229,11 @@ export async function PUT(
         file_ba = $13,
         file_spektek = $14,
         file_rab = $15,
-        file_asb_drawing = $16,
-        kode_klasifikasi_arsip = $17
-      WHERE id = $18 AND version = $19
+        file_asb_drawing = $16
+      WHERE id = $17 AND version = $18
       `,
       [
-        kodeArsip,
+        classificationCode,
         tahunNum,
         finalDivisionId,
         program,
@@ -264,7 +249,6 @@ export async function PUT(
         attachments.file_spektek,
         attachments.file_rab,
         attachments.file_asb_drawing,
-        classificationCode,
         projectId,
         expectedVersion,
       ]
@@ -296,7 +280,7 @@ export async function PUT(
         action: "UPDATE_PROJECT",
         entityType: "PROJECT",
         entityId: projectId,
-        description: `Memperbarui data arsip '${updatedProject.nama_proyek}' (${updatedProject.kode_arsip})`,
+        description: `Memperbarui data arsip '${updatedProject.nama_proyek}'${classificationCode ? ` (${classificationCode})` : ""}`,
       });
     }
 
@@ -309,9 +293,6 @@ export async function PUT(
     if (error instanceof ArchiveAccessError) return NextResponse.json({ error: error.message }, { status: error.status });
     if ((error as { code?: string }).code === "P0002") {
       return NextResponse.json({ error: "Lampiran telah dihapus. Unggah kembali berkas tersebut." }, { status: 409 });
-    }
-    if (isArchiveCodeConflict(error)) {
-      return NextResponse.json({ error: ARCHIVE_CODE_CONFLICT }, { status: 409 });
     }
     console.error("Update project error:", error);
     return NextResponse.json(

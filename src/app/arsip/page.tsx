@@ -351,7 +351,7 @@ export default function PublicArchivePage() {
                 <thead className="bg-surface-soft text-charcoal">
                   <tr>
                     <th scope="col" className="w-[67%] rounded-tl-xl px-3 py-3 font-semibold sm:w-[42%] sm:px-5">Nama proyek</th>
-                    <th scope="col" className="rounded-tr-xl px-2 py-3 font-semibold sm:w-[17%] sm:rounded-tr-none sm:px-4">Registrasi arsip</th>
+                    <th scope="col" className="rounded-tr-xl px-2 py-3 font-semibold sm:w-[17%] sm:rounded-tr-none sm:px-4">Kode klasifikasi</th>
                     <th scope="col" className="hidden w-[11%] px-3 py-3 font-semibold sm:table-cell">Tahun</th>
                     <th scope="col" className="hidden w-[30%] rounded-tr-xl px-3 py-3 font-semibold sm:table-cell">Bidang / UPT</th>
                   </tr>
@@ -374,10 +374,7 @@ export default function PublicArchivePage() {
                         </button>
                       </th>
                       <td className="border-t border-hairline-soft px-2 py-2 text-sm wrap-anywhere text-charcoal sm:px-4">
-                        <span className="font-mono">{item.kode_arsip}</span>
-                        {item.kode_klasifikasi_arsip && (
-                          <span className="mt-1 block text-xs text-steel">Klasifikasi <span className="font-mono">{item.kode_klasifikasi_arsip}</span></span>
-                        )}
+                        <span className="font-mono">{item.kode_klasifikasi_arsip ?? "–"}</span>
                       </td>
                       <td className="hidden border-t border-hairline-soft px-3 py-2 text-charcoal tabular-nums sm:table-cell">{item.tahun}</td>
                       <td className="hidden border-t border-hairline-soft px-3 py-2 wrap-anywhere text-charcoal sm:table-cell">{item.division_name}</td>

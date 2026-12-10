@@ -122,7 +122,7 @@ Pada 3 Desember 2026, **36 tes Playwright lulus** dan memverifikasi **59 skenari
 
 | ID | Fitur yang Diuji | Skenario Pengujian | Langkah Pengujian | Hasil yang Diharapkan | Status |
 |:---:|:---|:---|:---|:---|:---:|
-| FT-12 | Pencarian kata kunci | Cari proyek berdasarkan kode arsip | Ketik `ARS-2026-BM-001` di kolom pencarian | Tabel hanya menampilkan satu arsip dengan kode tersebut | Lulus |
+| FT-12 | Pencarian kata kunci | Cari proyek berdasarkan kode klasifikasi | Ketik `600.1.8.3` di kolom pencarian | Tabel menampilkan arsip dengan kode yang cocok | Lulus |
 | FT-13 | Filter berdasarkan tahun | Filter proyek tahun 2025 | Pilih Tahun = `2025` | Arsip fixture tahun 2025 tampil dan arsip pembanding tahun 2026 tidak tampil | Lulus |
 | FT-14 | Filter berdasarkan bidang/divisi | Filter proyek Bidang SDA | 1. Pilih dropdown Bidang = `SDA` (`division_id=2`) | Tabel hanya menampilkan proyek milik divisi SDA | Lulus |
 | FT-15 | Filter berdasarkan status berkas | Filter proyek dengan status "Lengkap" | 1. Pilih dropdown Status Berkas = `Lengkap` | Tabel hanya menampilkan proyek dengan 6/6 berkas terisi (SPK, SPMK, BA, Spektek, RAB, As-Built Drawing) | Lulus |
@@ -147,7 +147,7 @@ Pada 3 Desember 2026, **36 tes Playwright lulus** dan memverifikasi **59 skenari
 | FT-24 | Staf tambah proyek divisi sendiri | Staf menambah proyek pada bidangnya | Buka Tambah Arsip, isi metadata dan lampirkan SPK, SPMK, dan Berita Acara | Data disimpan (201) dengan bidang staf yang terkunci pada formulir | Lulus |
 | FT-25 | User Biasa tambah proyek divisi lain | User mencoba menambah proyek untuk divisi lain | 1. Login User Biasa (Bidang BM, `division_id=1`) 2. POST dengan `division_id=2` (SDA) | Ditolak (403), pesan "Anda hanya memiliki hak untuk menambah data proyek pada divisi Anda sendiri" | Lulus |
 | FT-26 | Validasi field wajib kosong | Kirim form tanpa nama proyek | 1. POST `/api/projects` tanpa field `nama_proyek` | Ditolak (400), pesan "Nama proyek wajib diisi" | Lulus |
-| FT-27 | Validasi kode arsip kosong | Kirim form tanpa kode arsip | 1. POST tanpa `kode_arsip` | Ditolak (400), pesan "Kode arsip wajib diisi" | Lulus |
+| FT-27 | Klasifikasi arsip wajib | Kirim arsip baru tanpa klasifikasi | POST dengan `kode_klasifikasi_arsip` kosong | Ditolak (400) dengan pesan "Kode klasifikasi arsip wajib dipilih" | Lulus |
 | FT-28 | Validasi tahun tidak valid | Kirim form dengan tahun di luar rentang | 1. POST dengan `tahun=1800` | Ditolak (400), pesan "Tahun proyek tidak valid" | Lulus |
 
 ### 2.7 Fitur Edit Data Proyek (*Update*)

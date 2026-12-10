@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
 import { access } from "node:fs/promises";
 import { basename, join } from "node:path";
 import ExcelJS from "exceljs";
@@ -45,7 +44,6 @@ assert.equal((await upload(xlsx, "valid.xlsx")).status, 200);
 const original = await uploadPdf();
 const replacement = await uploadPdf();
 const makeProject = () => project("", "POST", {
-  kode_arsip: "T-" + randomBytes(3).toString("hex").toUpperCase(),
   kode_klasifikasi_arsip: "600.1.8",
   tahun: 2026,
   division_id: 1,

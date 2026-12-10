@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
 import { access, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -21,8 +20,7 @@ const ids = new Set();
 const uploaded = new Set();
 let checks = 0;
 function equal(actual, expected, message) { assert.equal(actual, expected, message); checks++; }
-const code = () => "V" + randomBytes(4).toString("hex").toUpperCase();
-const body = () => ({ kode_arsip: code(), kode_klasifikasi_arsip: "600.1.8", tahun: 2026, division_id: 1, program: "Program Pembangunan",
+const body = () => ({ kode_klasifikasi_arsip: "600.1.8", tahun: 2026, division_id: 1, program: "Program Pembangunan",
   kegiatan: "Pemeliharaan Jalan", lokasi: "Yogyakarta", nilai_proyek: 15000000, nama_proyek: "Pemeliharaan Jalan Kota" });
 async function read(id, cookie = admin) {
   const response = await apiFetch(`${base}/api/projects/${id}`, { headers: { Cookie: cookie }, cache: "no-store" });

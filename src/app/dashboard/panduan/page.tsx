@@ -214,7 +214,7 @@ export default function PanduanPenggunaPage() {
                 Menambah Arsip Proyek Baru
               </h3>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Buka menu <strong className="text-slate-800">Tambah Arsip</strong>. Isi nomor registrasi yang unik, pilih kode klasifikasi berdasarkan jenis pekerjaan, lalu lengkapi data proyek. Staf wajib melampirkan SPK, SPMK, dan Berita Acara.
+                Buka menu <strong className="text-slate-800">Tambah Arsip</strong>. Pilih kode klasifikasi berdasarkan jenis pekerjaan, lalu lengkapi data proyek. Staf wajib melampirkan SPK, SPMK, dan Berita Acara.
               </p>
             </div>
           </div>
@@ -228,7 +228,7 @@ export default function PanduanPenggunaPage() {
                 Pencarian dan Filter Dokumen
               </h3>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Gunakan kotak pencarian untuk mencari nama proyek, lokasi, nomor registrasi, atau kode klasifikasi. Anda juga dapat memfilter daftar berdasarkan tahun anggaran dan bidang.
+                Gunakan kotak pencarian untuk mencari nama proyek, lokasi, atau kode klasifikasi. Anda juga dapat memfilter daftar berdasarkan tahun anggaran dan bidang.
               </p>
             </div>
           </div>

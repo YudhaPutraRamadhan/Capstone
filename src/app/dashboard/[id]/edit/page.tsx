@@ -11,7 +11,6 @@ import { ARCHIVE_VERSION_CONFLICT, ARCHIVE_CONFLICT_MESSAGE } from "@/lib/archiv
 import {
   formatRupiah,
   parseRupiah,
-  validateKodeArsip,
   validateProjectText,
   validateNilaiProyek,
   validateUploadedFile,
@@ -79,7 +78,6 @@ export default function EditProyekPage() {
 
   // Form state
   const [formData, setFormData] = useState({
-    kode_arsip: "",
     kode_klasifikasi_arsip: "",
     tahun: new Date().getFullYear(),
     division_id: "",
@@ -182,7 +180,6 @@ export default function EditProyekPage() {
 
         // Populate fields
         setFormData({
-          kode_arsip: project.kode_arsip || "",
           kode_klasifikasi_arsip: project.kode_klasifikasi_arsip ?? "",
           tahun: project.tahun || new Date().getFullYear(),
           division_id: String(project.division_id || ""),
@@ -223,13 +220,6 @@ export default function EditProyekPage() {
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
     const { name, value } = e.target;
-    if (name === "kode_arsip") {
-      setFormData((prev) => ({
-        ...prev,
-        kode_arsip: value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 10),
-      }));
-      return;
-    }
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -305,15 +295,6 @@ export default function EditProyekPage() {
     }
 
     // Validation
-    const kodeCheck = validateKodeArsip(formData.kode_arsip);
-    if (!kodeCheck.valid) {
-      setErrorMessage(kodeCheck.message);
-      return;
-    }
-    if (!formData.kode_arsip.trim()) {
-      setErrorMessage("Kode Arsip wajib diisi.");
-      return;
-    }
     if (!formData.nama_proyek.trim()) {
       setErrorMessage("Nama Proyek wajib diisi.");
       return;
@@ -415,7 +396,6 @@ export default function EditProyekPage() {
       // 2. Submit PUT payload
       const payload = {
         version: projectVersion,
-        kode_arsip: formData.kode_arsip.trim(),
         kode_klasifikasi_arsip: formData.kode_klasifikasi_arsip || undefined,
         tahun: Number(formData.tahun),
         division_id: Number(formData.division_id),
@@ -604,7 +584,7 @@ export default function EditProyekPage() {
 
       {/* Main Edit Form */}
       <form onSubmit={handleSubmit} className="dash-archive-form space-y-5">
-        {/* Section 1: Informasi Registrasi & Identitas */}
+        {/* Identitas arsip */}
         <div className="dash-panel space-y-5 p-4 sm:p-6">
           <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
             <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-soft text-cobalt-deep">
@@ -612,37 +592,15 @@ export default function EditProyekPage() {
             </div>
             <div>
               <h2 className="text-lg font-semibold tracking-tight text-ink-deep">
-                Registrasi & Identitas Arsip
+                Identitas Arsip
               </h2>
               <p className="text-sm text-steel">
-                Nomor arsip, tahun anggaran, dan unit kerja.
+                Tahun anggaran, unit kerja, dan klasifikasi arsip.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label htmlFor="archive-edit-kode_arsip" className="dash-label mb-2">
-                  Nomor Registrasi Arsip <span className="text-red-500">*</span>
-                </label>
-              </div>
-              <input id="archive-edit-kode_arsip"
-                type="text"
-                name="kode_arsip"
-                required
-                value={formData.kode_arsip}
-                onChange={handleChange}
-                maxLength={10}
-                placeholder="Contoh: 01-123456 atau BM-001"
-                className="dash-field font-mono uppercase"
-              />
-              <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
-                <span>Nomor registrasi unik, maksimal 10 karakter.</span>
-                <span className="font-mono text-slate-400">{formData.kode_arsip.length}/10</span>
-              </div>
-            </div>
-
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {/* Tahun Anggaran */}
             <div>
               <label htmlFor="archive-edit-tahun" className="dash-label mb-2">

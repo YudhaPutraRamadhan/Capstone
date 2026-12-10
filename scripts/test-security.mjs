@@ -260,7 +260,7 @@ async function main() {
     method: "POST",
     headers: { "Content-Type": "application/json", Cookie: userCookie },
     body: JSON.stringify({
-      kode_arsip: "ARS-TEST-XSS-001",
+      kode_klasifikasi_arsip: "600.1.8",
       tahun: 2026,
       division_id: 2, // division_id milik User Biasa Bina Marga adalah 1
       nama_proyek: "Uji otorisasi lintas divisi",

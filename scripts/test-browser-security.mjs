@@ -202,16 +202,16 @@ try {
     const uploadResponse = await fetch(base + "/api/upload", { method: "POST", headers: { Cookie: archiveCookie, Origin: new URL(base).origin }, body: uploadBody });
     assert.equal(uploadResponse.status, 200);
     const file = await uploadResponse.json();
-    const created = await postJson(base, "/api/projects", { kode_arsip: "B" + randomBytes(4).toString("hex").toUpperCase(),
+    const created = await postJson(base, "/api/projects", {
       kode_klasifikasi_arsip: "600.1.8", tahun: 2026, division_id: 1, program: "Program Pembangunan", kegiatan: "Pemeliharaan Jalan", lokasi: "Yogyakarta",
       nilai_proyek: 15000000, nama_proyek: "Pemeliharaan Jalan Awal", file_spk: file.filePath, file_spmk: file.filePath, file_ba: file.filePath,
       uploadReceipts: { file_spk: file.uploadReceipt, file_spmk: file.uploadReceipt, file_ba: file.uploadReceipt } }, archiveCookie);
     assert.equal(created.status, 201);
     archiveFixture = (await created.json()).project;
     const catalogSearch = '[aria-label="Cari arsip publik"]';
-    await checkLatestSearch(catalogSearch, "/api/public/projects", archiveFixture.kode_arsip, "Tidak ada arsip ditemukan");
+    await checkLatestSearch(catalogSearch, "/api/public/projects", archiveFixture.kode_klasifikasi_arsip, "Tidak ada arsip ditemukan");
     await evaluate("history.back()");
-    await until(`document.querySelector('table tbody')?.innerText.includes(${JSON.stringify(archiveFixture.kode_arsip)})`);
+    await until(`document.querySelector('table tbody')?.innerText.includes(${JSON.stringify(archiveFixture.kode_klasifikasi_arsip)})`);
     await evaluate("history.forward()");
     await until("document.body.innerText.includes('Tidak ada arsip ditemukan')");
     await call("Page.reload");
@@ -222,7 +222,7 @@ try {
     await until("!!document.querySelector('table tbody tr')");
     await call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-    await call("Page.navigate", { url: `${base}/arsip?search=${archiveFixture.kode_arsip}` });
+    await call("Page.navigate", { url: `${base}/arsip?search=${archiveFixture.kode_klasifikasi_arsip}` });
     await until("!!document.querySelector('th[scope=row] button')");
     assert.equal(await evaluate("getComputedStyle(document.documentElement).scrollBehavior"), "auto");
     assert.equal(await evaluate("document.documentElement.scrollWidth"), 390, "Catalog fits the mobile viewport");
@@ -234,7 +234,7 @@ try {
     await until(`document.querySelector(${JSON.stringify(exportTrigger)}).getAttribute('aria-expanded') === 'true'`);
     await press("Tab", "Tab", 9);
     assert.equal(await evaluate("document.activeElement.textContent.trim()"), "Unduh CSV");
-    assert.equal(await evaluate("new URL(document.activeElement.href).searchParams.get('search')"), archiveFixture.kode_arsip);
+    assert.equal(await evaluate("new URL(document.activeElement.href).searchParams.get('search')"), archiveFixture.kode_klasifikasi_arsip);
     await press("Escape", "Escape", 27);
     await until(`document.activeElement.matches(${JSON.stringify(exportTrigger)}) && document.activeElement.getAttribute('aria-expanded') === 'false'`);
     await evaluate("document.querySelector('th[scope=row] button').focus(); document.activeElement.click()");
@@ -252,7 +252,7 @@ try {
     assert.equal(await evaluate("document.querySelector('dialog footer [role=status]').textContent.includes('Rincian proyek disalin.')"), false);
     await evaluate(`Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async (text) => { window.__copiedCatalogText = text; } }); [...document.querySelectorAll('dialog button')].find(button => button.textContent.includes('Salin rincian proyek')).click()`);
     await until("document.querySelector('dialog footer [role=status]').textContent.includes('Rincian proyek disalin.')");
-    assert.ok((await evaluate("window.__copiedCatalogText")).includes(archiveFixture.kode_arsip));
+    assert.ok((await evaluate("window.__copiedCatalogText")).includes(archiveFixture.kode_klasifikasi_arsip));
     await evaluate("delete navigator.clipboard.writeText; delete window.__copiedCatalogText");
     await press("Escape", "Escape", 27);
     await until("document.activeElement === document.querySelector('th[scope=row] button')");
@@ -281,7 +281,7 @@ try {
     await until("document.activeElement.textContent.trim() === 'Batal' && !!document.querySelector('dialog[open]')");
     await press("Escape", "Escape", 27);
     await until("document.activeElement.title.startsWith('Hapus Data')");
-    await checkLatestSearch('[aria-label="Cari arsip dashboard"]', "/api/projects", archiveFixture.kode_arsip, "Tidak ada data arsip ditemukan");
+    await checkLatestSearch('[aria-label="Cari arsip dashboard"]', "/api/projects", archiveFixture.kode_klasifikasi_arsip, "Tidak ada data arsip ditemukan");
     console.log("[PASS] Browser UI: catalog URL history, request ordering, keyboard dialogs/forms, mobile layout, and server-provided dashboard session.");
     await call("Page.navigate", { url: `${base}/dashboard/${archiveFixture.id}/edit` });
     await until("document.querySelector('[name=nama_proyek]')?.value === 'Pemeliharaan Jalan Awal'");

@@ -97,13 +97,14 @@ test("FT-54 pengunjung membuka katalog, melihat rincian, dan mengunduh CSV hasil
   await expect(guestBook).toBeVisible();
   await guestBook.getByRole("button", { name: "Buka katalog" }).click();
   await expect(guestBook).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Cari arsip publik" }).fill("ARS-2026-BM-001");
-  await expect(page).toHaveURL((url) => url.searchParams.get("search") === "ARS-2026-BM-001");
+  await page.getByRole("textbox", { name: "Cari arsip publik" }).fill("600.1.8.3");
+  await expect(page).toHaveURL((url) => url.searchParams.get("search") === "600.1.8.3");
   await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(1);
   const match = page.getByRole("button", { name: /Peningkatan Struktur Aspal dan Trotoar Jalan Malioboro Tahap III/ });
   await match.click();
   const detail = page.getByRole("dialog");
-  await expect(detail).toContainText("ARS-2026-BM-001");
+  await expect(detail).toContainText("600.1.8.3");
+  await expect(detail.getByText("Nomor registrasi arsip")).toHaveCount(0);
   await expect(detail.getByText(/Surat Perintah Kerja/).first()).toBeVisible();
   await expect(detail.locator('a[href^="/docs/"]')).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -114,8 +115,8 @@ test("FT-54 pengunjung membuka katalog, melihat rincian, dan mengunduh CSV hasil
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/\.csv$/);
   const contents = await readFile(await file.path(), "utf8");
-  expect(contents).toContain("ARS-2026-BM-001");
-  expect(contents).not.toContain("ARS-2026-SDA-001");
+  expect(contents).toContain("600.1.8.3");
+  expect(contents).not.toContain("Pembangunan Saluran Drainase U-Ditch Tertutup Kotabaru");
   expect(contents).not.toContain("SPK_Malioboro_2026.pdf");
 });
 
