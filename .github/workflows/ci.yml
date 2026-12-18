@@ -8,6 +8,36 @@ on:
     branches: [master]
 
 jobs:
+  expo-tests:
+    name: Azure Expo tests
+    if: github.repository == 'YudhaPutraRamadhan/Capstone' && github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit -- --runInBand
+      - name: Test deployment guards and rollback
+        run: python3 -m unittest discover -s deploy/azure-expo -v
+      - name: Test the Expo build with disposable PostgreSQL
+        env:
+          EXPO_BUILD: '1'
+          E2E_CHANNEL: chrome
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          export PG_BIN="$(pg_config --bindir)"
+          test -x "$PG_BIN/initdb"
+          python3 deploy/azure-expo/prepare.py
+          npm run test:functional
+
   windows-release:
     name: Windows standalone artifact
     runs-on: windows-latest

@@ -1,0 +1,18 @@
+[Unit]
+Description=Deploy tested master releases to Capstone Azure Expo
+After=network-online.target capstone-expo.service
+Wants=network-online.target
+ConditionHost=vm-capstone-expo
+ConditionPathExists=/etc/capstone-expo/cd.env
+
+[Service]
+Type=oneshot
+WorkingDirectory=/
+EnvironmentFile=/etc/capstone-expo/cd.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -I /usr/local/lib/capstone-expo/controller.py
+TimeoutStartSec=13min
+UMask=0077
+PrivateTmp=true
+ProtectHome=true
+NoNewPrivileges=true

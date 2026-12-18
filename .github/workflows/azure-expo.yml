@@ -1,0 +1,100 @@
+name: Deploy Azure Expo
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: azure-expo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Azure Expo only
+    if: >-
+      github.repository == 'YudhaPutraRamadhan/Capstone' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'master' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      CI_RUN: ${{ github.event.workflow_run.id }}
+      CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      ORIGIN: ${{ secrets.AZURE_EXPO_ORIGIN }}
+    steps:
+      # Never check out or execute repository code in this privileged job.
+      - name: Request deployment of the tested master commit
+        id: request
+        run: |
+          set -euo pipefail
+          [[ "$ORIGIN" == https://* && "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          if [[ "$(gh api "$repo/commits/master" --jq .sha)" != "$SHA" ]]; then
+            echo "A newer master commit superseded this run."
+            exit 0
+          fi
+          id=$(jq -n --arg sha "$SHA" --arg run "$CI_RUN" --arg attempt "$CI_ATTEMPT" \
+            '{ref:$sha, environment:"azure-expo", task:"deploy", auto_merge:false,
+              required_contexts:[], production_environment:false,
+              payload:{ci_run:$run,ci_attempt:$attempt}}' |
+            gh api "$repo/deployments" --method POST --input - --jq .id)
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          gh api "$repo/deployments/$id/statuses" -f state=in_progress \
+            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
+
+      - name: Verify release and HTTPS health
+        if: steps.request.outputs.id != ''
+        env:
+          DEPLOY_ID: ${{ steps.request.outputs.id }}
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 900))
+          acknowledged=false
+          while (( SECONDS < deadline )); do
+            report=$(curl -fsS --max-time 10 "$ORIGIN/expo-deployment.json?check=$DEPLOY_ID-$SECONDS" || true)
+            if jq -e --arg id "$DEPLOY_ID" --arg sha "$SHA" \
+                '.id == $id and .sha == $sha' <<< "$report" >/dev/null 2>&1 && [[ -n "$report" ]]; then
+              case "$(jq -r .state <<< "$report")" in
+                verifying)
+                  if [[ "$acknowledged" == false ]]; then
+                    curl -fsS --retry 2 --max-time 10 "$ORIGIN/api/health" |
+                      jq -e '.status == "ok" and .checks.app == "ok" and .checks.database == "ok"'
+                    gh api "repos/$GITHUB_REPOSITORY/deployments/$DEPLOY_ID/statuses" \
+                      -f state=in_progress -f description="Expo HTTPS verified" --silent
+                    acknowledged=true
+                  fi ;;
+                success)
+                  [[ "$acknowledged" == true ]]
+                  echo "Azure Expo verified at $SHA"
+                  exit 0 ;;
+                failed|rolled_back|rollback_failed|superseded)
+                  echo "::error::Azure Expo reported $(jq -r .state <<< "$report")"
+                  exit 1 ;;
+              esac
+            fi
+            sleep 12
+          done
+          echo "::error::Azure Expo has not confirmed deployment. Check VM availability and deployment logs."
+          exit 1
+
+      - name: Record result on GitHub
+        if: always() && steps.request.outputs.id != ''
+        env:
+          DEPLOY_ID: ${{ steps.request.outputs.id }}
+          RESULT: ${{ job.status }}
+        run: |
+          if [[ "$RESULT" != success ]]; then RESULT=failure; fi
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$DEPLOY_ID/statuses" \
+            -f state="$RESULT" -F auto_inactive=false \
+            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
