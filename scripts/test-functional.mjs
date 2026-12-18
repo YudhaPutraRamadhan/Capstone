@@ -52,6 +52,11 @@ try {
   postgres("initdb", ["-D", data, "-U", "postgres", "-A", "scram-sha-256", "--pwfile", passwordFile,
     "--locale=C", "--encoding=UTF8", "--no-instructions"]);
   await rm(passwordFile);
+  // The disposable cluster only needs TCP loopback. Ubuntu's system socket directory
+  // belongs to postgres and is not writable by the GitHub Actions runner.
+  if (process.platform === "linux") {
+    await writeFile(join(data, "postgresql.conf"), "\nunix_socket_directories = ''\n", { flag: "a" });
+  }
   postgres("pg_ctl", ["-D", data, "-l", join(fixture, "postgres.log"), "-o", `-h ${loopback} -p ${pgPort}`, "-w", "start"]);
   postgresStarted = true;
 
