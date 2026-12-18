@@ -259,6 +259,49 @@ test.describe("dashboard Super Admin", () => {
     await expect(row).toHaveCount(0);
     await page.getByRole("button", { name: "Aktif", exact: true }).click();
     await expect(row).toBeVisible();
+    await expect(row.getByRole("button", { name: "Hapus Permanen" })).toHaveCount(0);
+  });
+
+  test("hapus dari detail bisa dipulihkan, hapus permanen hanya dari Sampah setelah konfirmasi", async ({ page }) => {
+    const project = await createArchiveViaApi(page, archiveInput(1, "Perawatan Jalan Uji Hapus Permanen"));
+    const endpoint = `/api/projects/${project.id}`;
+    await page.goto(`/dashboard/${project.id}`);
+    await expect(page.getByRole("button", { name: "Hapus Permanen" })).toHaveCount(0);
+    const move = page.getByRole("button", { name: "Pindahkan ke Sampah", exact: true });
+    await move.click();
+    const soft = page.getByRole("dialog", { name: "Pindahkan Arsip ke Kotak Sampah" });
+    await expect(soft).toContainText(project.nama_proyek);
+    await expect(soft).toContainText("Super Admin dapat memulihkan arsip");
+    await expect(soft).not.toContainText("tidak dapat dibatalkan");
+    await soft.getByRole("button", { name: "Batal" }).click();
+    await move.click();
+    const removed = projectRequest(page, "DELETE", endpoint);
+    await soft.getByRole("button", { name: "Pindahkan ke Kotak Sampah" }).click();
+    const response = await removed;
+    expect(response.status()).toBe(200);
+    expect(new URL(response.url()).searchParams.has("permanent")).toBe(false);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.getByRole("button", { name: "Sampah", exact: true }).click();
+    const row = page.getByRole("row").filter({ hasText: project.nama_proyek });
+    await row.getByRole("button", { name: project.nama_proyek }).click();
+    const purge = { name: "Hapus Permanen", exact: true };
+    await page.getByRole("dialog").getByRole("button", purge).click();
+    const confirm = page.getByRole("dialog", { name: "Hapus Arsip Secara Permanen?" });
+    await expect(confirm).toContainText(project.nama_proyek);
+    await expect(confirm).toContainText("Tindakan ini tidak dapat dibatalkan");
+    await expect(confirm.getByRole("button", { name: "Batal" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toHaveCount(0);
+    const trash = await json<ProjectDataWithDivision>(await page.request.get(`${endpoint}?trash=true`));
+    expect(trash.is_deleted).toBe(true);
+    await row.getByRole("button", purge).click();
+    const deleted = projectRequest(page, "DELETE", endpoint, { permanent: "true" });
+    await confirm.getByRole("button", { name: "Ya, Hapus Permanen" }).click();
+    const result = await deleted;
+    expect(result.status()).toBe(200);
+    expect(result.request().postDataJSON()).toEqual({ version: trash.version });
+    await expect(row).toHaveCount(0);
+    expect((await page.request.get(`${endpoint}?trash=true`)).status()).toBe(404);
   });
 });
 
@@ -270,6 +313,8 @@ test.describe("dashboard staf", () => {
     await showAllFixtureRows(page);
     await expect(page.getByText(/Arsip pekerjaan · Bidang Bina Marga/)).toBeVisible();
     await expect(page.getByRole("heading", { name: "Ringkasan Arsip Proyek" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sampah", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Hapus Permanen" })).toHaveCount(0);
     await expect(page.getByRole("row").filter({ hasText: "Peningkatan Struktur Aspal dan Trotoar Jalan Malioboro" })).toBeVisible();
     const other = page.getByRole("row").filter({ hasText: "Pembangunan Saluran Drainase U-Ditch Tertutup Kotabaru" });
     await expect(other.getByText("Akses terbatas")).toBeVisible();
