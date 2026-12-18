@@ -328,9 +328,18 @@ function DashboardPageContent() {
     }
   };
 
-  // Handle Permanent Delete (Hard Delete dari Kotak Sampah)
+  const canManageTrashItem = (project: ProjectDataWithDivision) =>
+    isSuperAdmin && viewMode === "trash" && project.is_deleted;
+
+  const openHardDelete = (project: ProjectDataWithDivision) => {
+    if (!canManageTrashItem(project)) return;
+    setNotification(null);
+    setDetailProject(null);
+    setProjectToHardDelete(project);
+  };
+
   const handleHardDeleteConfirm = async () => {
-    if (!projectToHardDelete || !isSuperAdmin) return;
+    if (!projectToHardDelete || !canManageTrashItem(projectToHardDelete) || isHardDeleting) return;
     try {
       setIsHardDeleting(true);
       const res = await fetch(`/api/projects/${projectToHardDelete.id}?permanent=true`, {
@@ -523,7 +532,7 @@ function DashboardPageContent() {
             </div>
           </div>
 
-          {viewMode === "trash" && <p className="text-sm text-steel">Super Admin dapat memulihkan arsip dari daftar ini.</p>}
+          {viewMode === "trash" && <p className="text-sm text-steel">Super Admin dapat memulihkan arsip atau menghapusnya secara permanen.</p>}
 
           <div role="search" aria-label="Filter arsip" className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-[1.5fr_0.75fr_1fr_0.85fr]">
             <div className="relative col-span-2 min-w-0 md:col-span-3 xl:col-span-1">
@@ -641,13 +650,24 @@ function DashboardPageContent() {
                     <td className="px-2 py-3">
                       <div className="flex flex-wrap justify-center gap-1">
                         {viewMode === "trash" ? (
-                          <button
-                            type="button"
-                            onClick={() => { setNotification(null); setProjectToRestore(project); }}
-                            className="dash-button px-2 text-xs text-emerald-800"
-                          >
-                            Pulihkan
-                          </button>
+                          canManageTrashItem(project) && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => { setNotification(null); setProjectToRestore(project); }}
+                                className="dash-button w-full px-1 text-xs text-emerald-800"
+                              >
+                                Pulihkan
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openHardDelete(project)}
+                                className="dash-button w-full px-1 text-xs text-red-800 hover:bg-red-50"
+                              >
+                                Hapus Permanen
+                              </button>
+                            </>
+                          )
                         ) : (
                           <>
                             <Link href={`/dashboard/${project.id}`} className="dash-icon-button min-h-9 w-9" title="Lihat Detail Proyek" aria-label="Lihat Detail Proyek">
@@ -1015,7 +1035,7 @@ function DashboardPageContent() {
             </div>
 
             {/* Modal Footer */}
-            <div className="flex items-center justify-between border-t border-[#dee3e9] bg-[#f8fafc] px-6 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#dee3e9] bg-[#f8fafc] px-6 py-4">
               <button
                 type="button"
                 onClick={() => setDetailProject(null)}
@@ -1024,6 +1044,16 @@ function DashboardPageContent() {
                 Tutup
               </button>
 
+              {canManageTrashItem(detailProject) && (
+                <button
+                  type="button"
+                  onClick={() => openHardDelete(detailProject)}
+                  className="dash-button border-red-200 text-red-800 hover:bg-red-50"
+                >
+                  <Trash2 aria-hidden="true" className="size-4" />
+                  Hapus Permanen
+                </button>
+              )}
               {canUserEdit(detailProject) && (
                 <Link
                   href={`/dashboard/${detailProject.id}/edit`}
@@ -1063,7 +1093,7 @@ function DashboardPageContent() {
                 Arsip <strong className="text-[#0a1317]">{projectToDelete.nama_proyek}</strong> akan dinonaktifkan dan disembunyikan dari tabel aktif serta katalog publik.
               </p>
               <div className="mt-2.5 rounded-[14px] bg-[#eff6ff] border border-[#bfdbfe] p-3 text-[11px] text-[#1e40af]">
-                ℹ️ Data ini masih dapat dipulihkan sewaktu-waktu melalui tab <strong>Kotak Sampah</strong> oleh Super Admin.
+                Super Admin dapat memulihkan arsip ini melalui tab <strong>Sampah</strong>.
               </div>
 
               <div className="mt-4">
@@ -1119,6 +1149,7 @@ function DashboardPageContent() {
       {projectToHardDelete && isSuperAdmin && (
         <ModalDialog
           labelledBy="archive-permanent-delete-title"
+          describedBy="archive-permanent-delete-description"
           onDismiss={() => {
             setProjectToHardDelete(null);
             if (actionError) setNotification(null);
@@ -1131,22 +1162,19 @@ function DashboardPageContent() {
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fff0f2] text-[#e41e3f] border border-[#fca5a5]">
               <Trash2 className="h-5 w-5" />
             </div>
-            <div className="flex-1">
+            <div className="min-w-0 flex-1 wrap-anywhere">
               <h3 id="archive-permanent-delete-title" className="text-base font-bold text-[#0a1317]">
-                Hapus Permanen dari Basis Data
+                Hapus Arsip Secara Permanen?
               </h3>
-              <p className="mt-1 text-xs text-[#5d6c7b] leading-relaxed">
-                Apakah Anda yakin ingin menghapus arsip{" "}
-                <strong className="text-[#0a1317]">{projectToHardDelete.nama_proyek}</strong> secara permanen?
-              </p>
-              <div className="mt-3 rounded-[14px] bg-[#fff0f2] border border-[#fca5a5] p-3 text-[11px] text-[#e41e3f] font-semibold">
-                ⚠️ PERINGATAN: Tindakan ini permanen dan BENAR-BENAR TIDAK DAPAT DIBATALKAN. Seluruh data proyek dan file lampirannya akan dibersihkan dari server.
+              <div id="archive-permanent-delete-description" className="mt-2 text-sm leading-relaxed text-slate-700">
+                <p>Arsip <strong>{projectToHardDelete.nama_proyek}</strong> dan lampiran yang hanya digunakan oleh arsip ini akan dihapus.</p>
+                <p className="mt-2 font-semibold text-red-800">Tindakan ini tidak dapat dibatalkan. Arsip tidak dapat dipulihkan dari Kotak Sampah.</p>
               </div>
             </div>
           </div>
 
           {actionError}
-          <div className="mt-6 flex items-center justify-end gap-2.5">
+          <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
             <button
               type="button"
               data-dialog-autofocus

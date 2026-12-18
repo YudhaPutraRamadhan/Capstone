@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import ModalDialog from "@/components/ModalDialog";
 import { useUser } from "@/lib/UserContext";
 import { canArchive, hasArchiveFile, type ArchiveFileField } from "@/lib/archive-authorization";
 import { ARCHIVE_VERSION_CONFLICT } from "@/lib/archive-version";
@@ -88,17 +89,17 @@ export default function DetailProyekPage() {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         if (data.code === ARCHIVE_VERSION_CONFLICT) setDeleteConflict(true);
-        throw new Error(data.error || "Gagal menghapus arsip proyek.");
+        throw new Error(data.error || "Gagal memindahkan arsip ke Kotak Sampah.");
       }
 
       setDeleteModalOpen(false);
       router.push("/dashboard");
     } catch (err: unknown) {
-      console.error("Gagal menghapus proyek:", err);
+      console.error("Gagal memindahkan arsip ke Kotak Sampah", err);
       if (err instanceof Error) {
         setDeleteError(err.message);
       } else {
-        setDeleteError("Terjadi kesalahan saat menghapus arsip proyek.");
+        setDeleteError("Gagal memindahkan arsip ke Kotak Sampah.");
       }
       setDeleting(false);
     }
@@ -255,7 +256,7 @@ export default function DetailProyekPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-sm font-semibold transition"
             >
               <Trash2 className="w-4 h-4" />
-              <span>Hapus</span>
+              <span>Pindahkan ke Sampah</span>
             </button>
           )}
         </div>
@@ -555,28 +556,31 @@ export default function DetailProyekPage() {
         </div>
       </div>
 
-      {/* Delete Confirmation Modal */}
-      {deleteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
-            <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto">
-              <Trash2 className="w-6 h-6" />
+      {deleteModalOpen && canDelete && (
+        <ModalDialog
+          labelledBy="archive-trash-title"
+          describedBy="archive-trash-description"
+          onDismiss={() => setDeleteModalOpen(false)}
+          busy={deleting}
+          className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 animate-fade-in"
+        >
+          <div className="space-y-4">
+            <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-700 flex items-center justify-center mx-auto">
+              <Trash2 aria-hidden="true" className="w-6 h-6" />
             </div>
 
             <div className="text-center space-y-2">
-              <h3 className="text-lg font-bold text-slate-900">
-                Hapus Arsip Proyek Ini?
+              <h3 id="archive-trash-title" className="text-lg font-bold text-slate-900">
+                Pindahkan Arsip ke Kotak Sampah
               </h3>
-              <p className="text-sm text-slate-600">
-                Apakah Anda yakin ingin menghapus arsip{" "}
-                <strong className="text-slate-800 font-semibold">
-                  {project.nama_proyek}
-                </strong>? Tindakan ini tidak dapat dibatalkan.
+              <p id="archive-trash-description" className="text-sm text-slate-600 wrap-anywhere">
+                Arsip <strong className="text-slate-800">{project.nama_proyek}</strong> akan dipindahkan ke Kotak Sampah
+                dan tidak lagi tampil di daftar aktif maupun katalog publik. Super Admin dapat memulihkan arsip ini melalui tab Sampah.
               </p>
             </div>
 
             {deleteError && (
-              <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg">
+              <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg">
                 {deleteError}
               </div>
             )}
@@ -584,12 +588,13 @@ export default function DetailProyekPage() {
               <button type="button" onClick={() => window.location.reload()} className="w-full rounded-lg border border-amber-400 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-950">Muat rincian terbaru</button>
             )}
 
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
               <button
                 type="button"
+                data-dialog-autofocus
                 disabled={deleting}
                 onClick={() => setDeleteModalOpen(false)}
-                className="flex-1 px-4 py-2.5 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+                className="dash-button"
               >
                 Batal
               </button>
@@ -597,20 +602,20 @@ export default function DetailProyekPage() {
                 type="button"
                 disabled={deleting || deleteConflict}
                 onClick={handleDelete}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold transition disabled:opacity-50"
+                className="dash-primary bg-orange-700 hover:bg-orange-800"
               >
                 {deleting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Menghapus...</span>
+                    <span>Memindahkan...</span>
                   </>
                 ) : (
-                  <span>Ya, Hapus Data</span>
+                  <span>Pindahkan ke Kotak Sampah</span>
                 )}
               </button>
             </div>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );
